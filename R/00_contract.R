@@ -145,8 +145,11 @@ DIR_DIAG    <- file.path(PROJ_ROOT, "output", "diagnostics")
 #
 # \input resolves relative to the .tex being compiled, so the table folder
 # is the manuscript's neighbour and is derived rather than named twice.
+# v-v8, 8 December 2026: the v8 draft. FINAL_PASS stops when the
+# manuscript cites an appendix table that 05 did not write, and v5 cites the
+# earnings table that v8 drops.
 MANUSCRIPT   <- file.path(PROJ_ROOT, "els-cas-templates",
-                          "Motherhood_training_v5.tex")
+                          "Motherhood_training_v8.tex")
 PAPER_TABLES <- file.path(dirname(MANUSCRIPT), "tables")
 
 # AND ITS FIGURES FOLDER, for the same reason and after the same failure.

@@ -1590,7 +1590,7 @@ CARRIED_TABLES <- list(
     "Outcome & Estimate & $|t|$ & Estimate & $|t|$ & Difference \\\\",
     "\\midrule",
     "\\multicolumn{6}{l}{\\emph{Workplace items, as estimated throughout}} \\\\",
-    "\\quad Employer-financed training & $-0.104$ & 6.13 & $+0.009$ & 0.63 & $-0.113$ \\\\",
+    "\\quad Paid-time training & $-0.104$ & 6.13 & $+0.009$ & 0.63 & $-0.113$ \\\\",
     "\\quad Own-time training          & $-0.022$ & 2.40 & $+0.001$ & 0.16 & $-0.023$ \\\\",
     "\\addlinespace",
     "\\multicolumn{6}{l}{\\emph{All places, as drawn in Figures~\\ref{fig:ordering} and~\\ref{fig:whichside}}} \\\\",
@@ -1697,7 +1697,7 @@ build_training_coverage <- function() {
 # typed table did for mothers' own-time training at -0.0505.
 .WS_ROWS <- list(
   list(block = "Workplace items, as estimated throughout",
-       outcome = "jttpewt_any",           label = "Employer-financed training"),
+       outcome = "jttpewt_any",           label = "Paid-time training"),
   list(block = NULL, outcome = "jttpeot_any",           label = "Own-time training"),
   list(block = "All places, as drawn in Figures~\\ref{fig:ordering} and~\\ref{fig:whichside}",
        outcome = "training_paid_time",    label = "Paid-time training"),
@@ -4431,7 +4431,7 @@ if (.use4L && .use3) {
     list("Hourly wage (\\$)",           NA,                     d2),
     list("Weekly hours",               "hours_worked_clean",   d1),
     list("Full time (\\%)",             "fulltime",             function(x) d1(100*x)),
-    list("Employer-financed training (\\%)", NA,                  function(x) d1(100*x)),
+    list("Paid-time training (\\%)",         NA,                  function(x) d1(100*x)),
     list("Own-time training (\\%)",     NA,                     function(x) d1(100*x)),
     list("Partnered (\\%)",             "married",              function(x) d1(100*x)))
   .rows[[4]][[2]] <- intersect(c("hourly_wage_clean","hourly_wage"), names(dt))[1]
@@ -4522,13 +4522,15 @@ if (.use4L) {
     x$female == 0 & x$ever_parent_life == 1       ~ "Fathers",
     x$group_4way_women_life == "never_mothers"    ~ "Never-mothers",
     x$group_4way_women_life == "pre_mothers"      ~ "Pre-mothers",
-    x$group_4way_women_life == "active_mothers"   ~ "Active mothers",
+    x$group_4way_women_life == "active_mothers"   ~ "Mothers",
     x$group_4way_women_life == "post_mothers"     ~ "Post-mothers",
     TRUE                                          ~ NA_character_)
   .make_desc(
     .wagef, .assign4,
-    cols = c("Childless men", "Fathers", "Never-mothers", "Pre-mothers",
-             "Active mothers", "Post-mothers"),
+    # v-v8, 8 December 2026: the v8 draft's Table 1 has four columns. Pre-
+    # and post-mothers are still assigned, so .make_desc() counts their
+    # person-waves as held out by design instead of pooling them.
+    cols = c("Childless men", "Fathers", "Never-mothers", "Mothers"),
     out = file.path(TEXDIR, "descriptives_table.tex"),
     caption = "Descriptive Statistics by Gender and Parenthood Status",
     label = "tab:panel_descriptives",
@@ -4536,17 +4538,12 @@ if (.use4L) {
       paste0("\\item \\textit{Notes}: Means over the wage sample, HILDA ",
              "Waves 12--24, ages 20--55, which conditions on employment and ",
              "a usable wage. ", .note_units),
-      paste0("\\item Women are split four ways on the lifetime indicator. ",
-             "\\emph{Pre-mothers} are women observed before a first birth ",
-             "that occurs later in the panel; an absorbing indicator places ",
-             "them among the never-mothers."),
-      paste0("\\item ", .note_post),
-      paste0("\\item Fathers, active mothers and post-mothers include parents ",
-             "who already had a child when they entered the panel. The ",
-             "event study drops these left-censored parents, so its mothers ",
-             "and fathers are earlier in the career than these columns."),
-      paste0("\\item Men are not split the same way, because the comparison ",
-             "the table makes concerns the women's columns.")))
+      paste0("\\item \\emph{Mothers} are women with a resident child under ",
+             "15. \\emph{Never-mothers} exclude women observed before a first ",
+             "birth that occurs later in the panel. The table leaves out those ",
+             "waves and the waves of mothers with no resident child under 15."),
+      paste0("\\item Fathers and mothers include parents who already had a ",
+             "child when they entered the panel; the event study drops them.")))
 }
 
 # v4. THE COMPANION TABLE IS GONE, and the run that was supposed to build
@@ -4707,11 +4704,12 @@ rm(.a5z)
 # the last digit.
 # =============================================================================
 cat("\n--- the conventional 30-49 window ---\n")
-.AGW_ARMS <- c(sa   = "Employer-financed training, Sun--Abraham average",
-              att  = "Employer-financed training, employed or on leave",
-              emp  = "Employer-financed training, employed only",
+# v-v8, 8 December 2026: "paid-time", as the paper says.
+.AGW_ARMS <- c(sa   = "Paid-time training, Sun--Abraham average",
+              att  = "Paid-time training, employed or on leave",
+              emp  = "Paid-time training, employed only",
               own  = "Own-time training, employed only",
-              ddd  = "Triple difference, employer-financed less own time",
+              ddd  = "Triple difference, paid-time less own-time",
               wage = "Wage gap, years 5--10 less years 0--4")
 .agw <- read_csv_if("robust_30_49.csv")
 .agw_ok <- FALSE
@@ -5208,7 +5206,8 @@ if (!is.na(.paper_tex) && dir.exists(.paper_tex) && dir.exists(TEXDIR)) {
   # have seen a stale copy. For them the bytes of the two copies decide, and
   # an exact match is reported as "external" rather than as a builder that
   # did not run.
-  .external   <- function(f) grepl("^PH_", f)
+  # v-v7, 7 December 2026: 07_v7_revision.R writes the v7_ fragments.
+  .external   <- function(f) grepl("^(PH|v7)_", f)
   .same_bytes <- function(f) {
     p <- c(file.path(TEXDIR, f), file.path(.paper_tex, f))
     all(file.exists(p)) &&
@@ -5350,12 +5349,14 @@ if (!is.na(.ml_tex) && file.exists(.ml_tex) && dir.exists(TEXDIR)) {
   .rows <- do.call(rbind, lapply(list.files(TEXDIR, pattern = "[.]tex$"), function(f) {
     stem <- sub("[.]tex$", "", f)
     frag <- paste(readLines(file.path(TEXDIR, f), warn = FALSE), collapse = "\n")
-    inp  <- grepl(paste0("\\\\input\\{tables/", stem, "\\}"), .src, fixed = FALSE)
+    # v-v8, 8 December 2026: the v8 draft includes most tables through
+    # \safeinput{tables/...}{fallback}, which counts as an input here.
+    inp  <- grepl(paste0("\\\\(safe)?input\\{tables/", stem, "\\}"), .src, fixed = FALSE)
     fl   <- .nm(.lab1(frag))
     # The manuscript's label for a body-only fragment is the one in the
     # float that inputs it: take the last label before the \input.
     ml <- NA_character_
-    i  <- regexpr(paste0("\\\\input\\{tables/", stem, "\\}"), .src)
+    i  <- regexpr(paste0("\\\\(safe)?input\\{tables/", stem, "\\}"), .src)
     if (i > 0) {
       before <- substr(.src, 1, i)
       ll <- .nm(.lab1(before)); if (length(ll)) ml <- tail(ll, 1)
@@ -5384,7 +5385,10 @@ if (!is.na(.ml_tex) && file.exists(.ml_tex) && dir.exists(TEXDIR)) {
     cat("  *** ", sum(.bad), " fragment(s) carry more than one table label.\n",
         "      LaTeX takes the last one and \\ref resolves to a row nobody\n",
         "      chose. Fix the builder.\n", sep = "")
-  .none <- .rows$owner == "NONE" & .rows$inputted
+  # v-v8, 8 December 2026: the two macro files hold no table, so they need no
+  # label; v8 inputs them through \safeinput, which the audit now sees.
+  .none <- .rows$owner == "NONE" & .rows$inputted &
+    !.rows$fragment %in% c("data_section_numbers", "paper_numbers")
   if (any(.none))
     cat("  *** inputted with no label anywhere: ",
         paste(.rows$fragment[.none], collapse = ", "), "\n",

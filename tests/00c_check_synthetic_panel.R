@@ -190,7 +190,8 @@ did <- function(y, d) {
   c(coef(m)[["post_f"]], se(m)[["post_f"]])
 }
 r <- did("jttpewt_any", emp_ev)
-add("Static DiD, employer-financed (employed)", r[1], r[2],
+# v-v8, 8 December 2026: "paid-time", as the paper says.
+add("Static DiD, paid-time (employed)", r[1], r[2],
     "-0.075 direct, plus the part-time shift")
 r <- did("jttpeot_any", emp_ev)
 add("Static DiD, own-time at the workplace", r[1], r[2], "-0.05 at k = 0, -0.012 after")
@@ -233,10 +234,10 @@ sa_gap <- function(d, y, kset) {
 }
 emp_sa <- emp_ev %>% filter(is.na(k) | (k >= -8 & k <= 9))
 r <- sa_gap(emp_sa, "jttpewt_any", 0:9)
-add("Sun-Abraham, employer-financed, average k >= 0", r[1], r[2],
+add("Sun-Abraham, paid-time, average k >= 0", r[1], r[2],
     "-0.075 direct, plus the part-time shift")
 r_pre <- sa_gap(emp_sa, "jttpewt_any", -8:-2)
-add("Sun-Abraham, employer-financed, leads k = -8..-2", r_pre[1], r_pre[2], "0 (no pre-trend)")
+add("Sun-Abraham, paid-time, leads k = -8..-2", r_pre[1], r_pre[2], "0 (no pre-trend)")
 
 wage <- ev %>% filter(in_wage_sample == 1, is.na(k) | (k >= -8 & k <= 10))
 early <- sa_gap(wage, "ln_hourly_wage_real", 0:4)

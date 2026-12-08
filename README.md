@@ -1,6 +1,6 @@
 # Replication Package
 
-## Whose Investment Falls? Employer-Financed Training After a First Birth
+## Which Training Do Mothers Lose? Paid-Time Training After a First Birth
 
 Ainura Tursunalieva (CSIRO) and Ratbek Dzhumashev (Monash University)
 
@@ -112,10 +112,10 @@ sensible signs:
 
 | Planted effect | Value in the generator |
 | --- | --- |
-| Employer-financed training, mothers after the birth | -0.075 from the birth wave to k = 7, then -0.06; part-time hours lower the rate further |
+| Paid-time training, mothers after the birth | -0.075 from the birth wave to k = 7, then -0.06; part-time hours lower the rate further |
 | Own-time training at the workplace, mothers | -0.05 at the birth wave, -0.012 after |
 | Fathers' training | no change |
-| Employer-financed training among the employed, before any birth | base rates of 0.29 for women and 0.19 for men, raised by public-sector jobs, union membership and longer hours |
+| Paid-time training among the employed, before any birth | base rates of 0.29 for women and 0.19 for men, raised by public-sector jobs, union membership and longer hours |
 | Mothers' log hourly wage | no direct change through k = 4, then a fall of 0.011 a year |
 
 Every number produced in synthetic mode is an artefact of the generator. These
@@ -238,9 +238,11 @@ reference machine (Section 4.1) at the published settings, its twenty DML arms
 took 103 and 110 minutes in two runs, with the forests on four threads. 05
 took 51 minutes, most of it in its two bootstraps. The master took 11 minutes,
 06 took 8 and the referee stage 5. Every other stage took under a minute. All
-seventeen stages of `RUN_ALL.R` took 2 hours 18 minutes. A full pass through
+seventeen stages of `RUN_ALL.R` took 2 hours 18 minutes. Stage 07, added for
+the v7 draft on 7 December 2026, adds about 25 minutes of computing on the
+authors' machine, most of it in its person bootstrap. A full pass through
 `run_all.R` adds 05 and two stages that were not timed, the Wave 24 check and
-`Pre_analysis_diagnostics2.R`, so it takes a little over three hours. Peak
+`Pre_analysis_diagnostics2.R`, so it takes about three and a half hours. Peak
 memory on the real data was not recorded. A workstation with at least 16 GB of
 RAM is recommended.
 
@@ -255,6 +257,9 @@ RAM. It took about 13 minutes:
 | 05 | 3.9 |
 | 06 | 2.7 |
 | each other stage | under 1 |
+
+Stage 07, added later, took 1.5 minutes in a synthetic run on a machine of the
+same size on 8 December 2026.
 
 Timings vary with load: an earlier run on the same machine, with other work
 running, took about 20 minutes. Peak memory was about 4 GB, in the master.
@@ -323,14 +328,15 @@ repo-root/
     ├── training_funding_divergence.R  the funding contrast
     ├── MASTER_paper_numbers.R         registers the master's numbers
     ├── REFEREE_RUN.R                  referee: checks A to G, the six-state bootstrap
-    ├── 05_review_response.R           05: post-hoc analyses and the Appendix I tables
+    ├── 05_review_response.R           05: further analyses and the Online Appendix H tables
     ├── w24_calendar_check.R           the Wave 24 leave check (real mode)
     ├── Pre_analysis_diagnostics2.R    pre_analysis: headline_figures.csv for the tables
     ├── robust_30_49.R                 robust: the conventional 30 to 49 age window
     ├── referee8_couple_clustering.R   referee8: couple-robust standard errors
     ├── 06_revision_inference.R        06: couple block bootstrap, event-study contrast
+    ├── 07_v7_revision.R               07: the estimates the v7 draft adds
     ├── screen_audit.R                 screen: estimates with and without the experience screen
-    ├── RUN_FIGURES_PAPER.R            figures: every figure
+    ├── RUN_FIGURES_PAPER.R            figures: every figure except the four 07 draws
     ├── paper_tables.R                 tables: every table fragment and the macro files
     │   # the authors' drivers (real mode)
     ├── FINAL_PASS.R                   the full build
@@ -349,11 +355,11 @@ synthetic mode it builds the panel with `00b_make_synthetic_hilda.R` if the
 panel is not on disk, and checks it with `tests/00c_check_synthetic_panel.R`.
 It then runs each stage in its own R process, in the order of the tree: 02,
 03a, 03b, 03c, 04, master, referee, 05, pre_analysis, robust, referee8, 06,
-screen, figures and tables. It leaves out the loader, the Wave 24 check and
+07, screen, figures and tables. It leaves out the loader, the Wave 24 check and
 the checks against the manuscript, because they need the raw release or the
 manuscript. In real mode it runs the loader through `RUN_ALL.R` if the panel
 is not on disk, then `FINAL_PASS.R`, then `RUN_ALL.R` for robust, referee8,
-06, screen, figures, tables, verify and counts.
+06, 07, screen, figures, tables, verify and counts.
 
 Several files are modules that other scripts source rather than stages that
 run on their own. Every stage loads `00_contract.R`; the three 03 stages
@@ -425,6 +431,39 @@ and changes no result.
 | --- | --- |
 | `05_review_response.R` | the introduction that block R16 writes for Online Appendix I says the post-hoc analyses carry no designation. It no longer says that they are not in the original specification ledger |
 
+One new script adds the estimates of the v7 draft, and three files carry edits
+that run it. The edits are marked `v-v7, 7 December 2026` and change no earlier
+result.
+
+| File | Edit |
+| --- | --- |
+| `07_v7_revision.R` | new stage 07: second births, estimates censored at a second birth, the index-scale contrast, the reweighting to pre-birth hours, job stage, the sharpest test, the censored recovery test, anticipation and the wage bound. It registers the `v7.*` keys and writes three table fragments and four figures |
+| `RUN_ALL.R` | stage 07, after 06 |
+| `run_all.R` | stage 07, after 06, in the synthetic pass and in the real pass's post-pass list |
+| `paper_tables.R` | the fragment audit compares the `v7_` fragments byte for byte, as it does the `PH_` ones, since 07 writes them |
+
+One set of edits brings the generated tables and figures in line with the
+current draft, which calls training during paid work time "paid-time
+training". The edits are marked `v-v8, 8 December 2026` and change no estimate.
+
+| File | Edit |
+| --- | --- |
+| `05_review_response.R` | Online Appendix H is headed "Further analyses of hours, leave and attachment", and its introduction says what the tables cover. No table note ends "Post hoc.", the earnings table (R5) is no longer written into the appendix, and "paid-time" replaces "employer-financed" in every caption, header, row and note. This replaces the introduction of `v-posthoc-ledger` |
+| `paper_tables.R` | Table 1 has four columns: childless men, fathers, never-mothers and mothers. Pre- and post-mothers are held out by design. Its training row and the which-side and age-window tables say "paid-time" |
+| `RUN_FIGURES_PAPER.R` | the margin-split and contrast figures say "paid-time" |
+| `00_contract.R` | `MANUSCRIPT` is the v8 draft, whose appendix tables 05 writes |
+| `paper_tables.R` | the fragment audit counts `\safeinput{tables/...}` as an input, as the v8 draft includes its tables that way, and does not ask the two macro files for a table label |
+| `vm_settings.R` | `\Lambda` is listed as LaTeX's own, so the macro report does not list it as a value a script owes |
+| `README.md`, `tests/00c_check_synthetic_panel.R` | the paper's title, and "paid-time" in the planted-effects table and in three check labels |
+
+One further edit, marked `v-v8b, 8 December 2026`, leaves two more tables out
+of Online Appendix H, because the current draft does not cite them. It changes
+no estimate.
+
+| File | Edit |
+| --- | --- |
+| `05_review_response.R` | the robustness checks (R10) and part time by whether more hours are wanted (R13) are no longer written into the appendix, and their fragments are removed |
+
 ---
 
 ## 6. Instructions to replicators
@@ -456,7 +495,7 @@ ok, ERROR or absent, and `R/run_logs/` holds each stage's log.
 
    `run_all.R` builds the panel with the loader if it is not on disk, runs
    `FINAL_PASS.R`, then the post-pass stages through `RUN_ALL.R`: robust,
-   referee8, 06, screen, figures, tables and the two checks against the
+   referee8, 06, 07, screen, figures, tables and the two checks against the
    manuscript, verify and counts. `RUN_ALL.R` compares each stage's log with
    the values from the verified run and stops at the first stage whose
    numbers differ. The Wave 24 calendar check reads the raw Wave 24 file from
@@ -464,7 +503,7 @@ ok, ERROR or absent, and `R/run_logs/` holds each stage's log.
 3. Three steps compare the results with the manuscript's text: the verifier
    step in `FINAL_PASS.R` and the verify and counts stages. They read the
    LaTeX source, which this repository does not hold, so put
-   `Motherhood_training_v5.tex` in `R/els-cas-templates/` before the run. The
+   `Motherhood_training_v8.tex` in `R/els-cas-templates/` before the run. The
    figures and tables do not need it.
 
 To run one stage, use the authors' driver. In R, from the repository root:
@@ -479,47 +518,54 @@ RUN_STAGES <- c("03a", "04"); source("RUN_ALL.R")
 
 ## 7. Exhibits and the code that produces them
 
-`paper_tables.R` writes every table fragment the manuscript inputs, to
-`R/output/tables/` and then `R/els-cas-templates/tables/`, and
-`RUN_FIGURES_PAPER.R` writes every figure, to `R/els-cas-templates/figures/`.
-Each reads results that an earlier stage writes, named below.
+This map follows the current draft, `Motherhood_training_v8.tex`. Table
+fragments go to `R/output/tables/` and then to `R/els-cas-templates/tables/`,
+the folder the manuscript reads. `paper_tables.R` writes most of them,
+`05_review_response.R` writes the `PH_` fragments of Online Appendix H, and
+`07_v7_revision.R` writes the `v7_` fragments. `RUN_FIGURES_PAPER.R` and
+`07_v7_revision.R` draw the figures, which end up in
+`R/els-cas-templates/figures/`. Each script reads results that an earlier stage
+writes, named below. The draft types Table 2 and the robustness table of
+Online Appendix D itself, partly from the registered numbers in
+`paper_numbers`.
 
 ### Tables
 
 | Fragment | Exhibit | Source |
 | --- | --- | --- |
 | `descriptives_table` | Table 1, descriptive statistics | the panel |
-| `tab_training_main` | Table 2, mothers minus fathers | rows held in `paper_tables.R`, checked against the ledger by `verify_manuscript_numbers.R`; the Sun and Abraham row reads `cs_post_period_att.csv` |
-| `tab_t2_profile` | raw training rate by event time | `T2_profile_by_event_time.csv` (03a) |
-| `tab_training_coverage` | module coverage by wave | `T0_module_coverage_by_wave.csv` (03a) |
-| `missingness_group` | missingness by group | `T0b_missingness_by_group.csv` (03a) |
-| `tab_which_side` | which side moves at the birth wave | the Sun and Abraham arms (master) |
-| `tab_hours_arms` | the hours arms | rows held in `paper_tables.R`, checked against `hours_robustness.csv` |
-| `tab_mde_ledger` | the specification ledger | `training_ledger.csv` (03a, 03b, 03c, 04) |
-| `tab_t11_investment` | employer investment by event time | `T11_investment_by_k.csv` (04) |
-| `wagepath_table` | the wage path | `cs_event_study_results.rds` (master) |
-| `app_age_window` | full and conventional age windows | `robust_30_49.R` |
-| `app_b2_profile` | the cross-partial at common experience | the master, block A5 |
-| `app_arms` | the twenty experience arms | `T8_dml_swap.csv` (03c) |
-| `app_screen_compare` | estimates with and without the experience screen | `screen_audit_sa.csv` (`screen_audit.R`) |
-| `PH_*` | Appendix I, post-hoc analyses | `05_review_response.R`, block R16 |
+| `v7_second_births` | Online Appendix A, parents with a second child | `07_v7_revision.R` |
+| `tab_training_coverage` | Online Appendix B, module coverage by wave | `T0_module_coverage_by_wave.csv` (03a) |
+| `tab_t2_profile` | Online Appendix C, paid-time training rate by event time | `T2_profile_by_event_time.csv` (03a) |
+| `app_age_window` | Online Appendix D, full and conventional age windows | `robust_30_49.R` |
+| `v7_censored` | Online Appendix D, estimates censored at a second birth | `07_v7_revision.R` |
+| `v7_job_stage` | Online Appendix E, paid-time training by job stage | `07_v7_revision.R` |
+| `tab_which_side` | Online Appendix E, which side moves at the birth wave | the Sun and Abraham arms (master) |
+| `tab_hours_arms` | Online Appendix E, the hours arms | rows held in `paper_tables.R`, checked against `hours_robustness.csv` |
+| `wagepath_table` | Online Appendix F, the wage path | `cs_event_study_results.rds` (master) |
+| `PH_appendix_section` and the `PH_` tables it inputs | Online Appendix H, further analyses of hours, leave and attachment | `05_review_response.R`, block R16 |
 | `data_section_numbers`, `paper_numbers` | the numbers the text quotes, as macros | the stage outputs and the registry in `output/numbers/` |
 
-`paper_tables.R` also writes three fragments that the current draft does not
-input: `tab_fee_horizon`, the fee margin by horizon (03b), and `app_gate` and
-`app_repro`, the divergence gate and the reproduction check behind the
-experience arms (03c).
+`paper_tables.R` also writes ten fragments that the current draft does not
+input: `tab_training_main` (an earlier Table 2), `missingness_group`,
+`tab_mde_ledger`, `tab_t11_investment`, `app_b2_profile`, `app_arms`,
+`app_screen_compare`, `tab_fee_horizon`, `app_gate` and `app_repro`.
 
 ### Figures
 
 | File | Exhibit | Source |
 | --- | --- | --- |
-| `P3_margin_split` | which margin moves | the panel |
-| `alt_T1_ordering_pooled` | training and wages around the birth | the Sun and Abraham paths (master) |
-| `alt_T1_which_side_pooled` | which side moves | the Sun and Abraham arms (master) |
-| `SA_financing_contrast` | the financing contrast | `06_revision_inference.R` |
-| `P4_wage_sample_selection` | wage-sample coverage | the panel |
-| `P2_training_experience_profile` | training against experience | the panel |
+| `v7_ordering` | Figure 1, paid-time training and wages around first birth | `07_v7_revision.R` |
+| `v7_which_side` | Figure 2, which side moves | `07_v7_revision.R` |
+| `v7_job_outcomes` | Figure 3, job outcomes around first birth | `07_v7_revision.R` |
+| `v7_wage_bound` | Figure 4, the wage gap that missed training implies | `07_v7_revision.R` |
+| `P4_wage_sample_selection` | Online Appendix A, wage-sample coverage | the panel |
+| `P3_margin_split` | Online Appendix C, the extensive and intensive margins | the panel |
+| `SA_financing_contrast` | Online Appendix E, paid-time less own-time training | `06_revision_inference.R` |
+
+`RUN_FIGURES_PAPER.R` also draws `alt_T1_ordering_pooled`,
+`alt_T1_which_side_pooled` and `P2_training_experience_profile`, which the
+current draft does not use.
 
 ---
 

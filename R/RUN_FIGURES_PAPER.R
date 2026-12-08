@@ -1310,7 +1310,8 @@ if (!is.na(.pew_c3b) && !is.na(.hr_c3b) &&
   both <- dplyr::bind_rows(
     ext %>% transmute(sex, k, y = p, lo = p - 1.96 * se, hi = p + 1.96 * se,
                       mean_pl = NA_real_,
-                      panel = "Extensive: employer-financed training (% of employed)"),
+                      # v-v8, 8 December 2026: "paid-time", as the paper says.
+                      panel = "Extensive: paid-time training (% of employed)"),
     int %>% transmute(sex, k, y = p50, lo = p25, hi = p75, mean_pl,
                       panel = "Intensive: hours among trainees"))
   
@@ -1353,7 +1354,7 @@ if (!is.na(.pew_c3b) && !is.na(.hr_c3b) &&
                        expand = ggplot2::expansion(add = 0.35)) +
     coord_cartesian(xlim = c(P3_KLO, P3_KHI)) +
     labs(title = "One margin moves and the other cannot be read",
-         subtitle = paste("Upper: employer-financed training, per cent of",
+         subtitle = paste("Upper: paid-time training, per cent of",
                           "employed person-waves, bars are 95 per cent",
                           "intervals.\nLower: hours among TRAINEES ONLY, point",
                           "is the median, bar the INTERQUARTILE RANGE, cross the",
@@ -2325,7 +2326,8 @@ cat("  float notes must reconcile the two, which Section 4.3 does.\n")
 # repeats it.
 # =============================================================================
 FC_FIG   <- "SA_financing_contrast"
-FC_PANEL <- "Employer-financed less own-time training"
+# v-v8, 8 December 2026: "paid-time", as the paper says.
+FC_PANEL <- "Paid-time less own-time training"
 FC_COL   <- "#B2182B"     # the gap's colour in the ordering figure
 FC_LEADS <- -8:-2         # the leads Section 7.1 tests jointly, 06's REV_LEADS
 FC_RULE  <- 3             # SE at most this multiple of the birth-wave SE
@@ -2509,7 +2511,7 @@ if (nzchar(.fc_withheld)) {
     labs(x = "Years from first birth", y = "Women \u2212 men",
          title = "The financing contrast around first birth",
          subtitle = .wrap(sprintf(paste(
-           "Women minus men, employer-financed less own-time training at the",
+           "Women minus men, paid-time less own-time training at the",
            "workplace, on employed person-waves that report both. Post-birth",
            "average %+.3f (SE %.3f); the joint test that the leads from k = %s",
            "to %s are zero gives p = %.3f. The contrast is significant %s."),

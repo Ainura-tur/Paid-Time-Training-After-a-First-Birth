@@ -95,7 +95,9 @@ if (DATA_MODE == "real") {
   cat("\n==== FINAL_PASS.R: 02 to 04, master, referee, 05, figures, tables and the verifier ====\n")
   source("FINAL_PASS.R")
   cat("\n==== Post-pass stages through RUN_ALL.R ====\n")
-  RUN_STAGES <- c("robust", "referee8", "06", "screen", "figures", "tables", "verify", "counts")
+  # v-v7, 7 December 2026: 07 runs after 06.
+  RUN_STAGES <- c("robust", "referee8", "06", "07", "screen", "figures", "tables", "verify",
+                  "counts")
   source("RUN_ALL.R")
   cat("\nReal-mode pipeline complete.\n")
 } else {
@@ -163,6 +165,8 @@ SYN_STAGES <- list(
                     "treated = length(unique(.ev$person_id[.ev$treated == 1])), ",
                     "rows = nrow(.ev)); rm(.ev); ")),
   list(id = "06",       script = "06_revision_inference.R"),
+  # v-v7, 7 December 2026: the estimates the v7 draft adds.
+  list(id = "07",       script = "07_v7_revision.R"),
   # screen_audit.R writes screen_audit_sa.csv, which paper_tables.R reads for
   # the screen comparison in the appendix.
   list(id = "screen",   script = "screen_audit.R"),

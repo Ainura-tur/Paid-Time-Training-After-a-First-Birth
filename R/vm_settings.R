@@ -184,5 +184,7 @@ VM_LATEX_OWN_NAMES <- c(
   "DeclareRobustCommand",     # LaTeX kernel; defines \authorfill
   "IfFileExists",             # LaTeX kernel; inputs Appendix I when it is present
   "Keywords",                 # AEA.cls, front matter
+  # v-v8, 8 December 2026: the v8 model section writes $\Lambda$.
+  "Lambda",                   # LaTeX kernel; the logistic distribution
   "PackageError"              # LaTeX kernel; \pn's error for an unknown key, in paper_numbers.tex
 )

@@ -2233,6 +2233,9 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
   # starts. The "h" lets them sit under its introduction; the "!" lets them
   # go to the top of that page rather than the next if they cannot.
   write_table <- function(file, caption, label, header, rows, notes, align, size = "\\footnotesize") {
+    # v-v8, 8 December 2026: no table note ends "Post hoc." any longer; the
+    # appendix heading and its introduction say what these analyses are.
+    notes <- sub("\\s*Post hoc\\.$", "", notes)
     body <- vapply(seq_len(nrow(rows)), function(i) {
       r <- unlist(rows[i, ], use.names = FALSE)
       if (startsWith(r[1], "\\multicolumn") || startsWith(r[1], "\\addlinespace")) r[1] else
@@ -2271,14 +2274,16 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
       tolower(paste(SAMPLE[s], collapse = ", ")), character(1)) else character(0)
     nob <- if (length(nob)) paste0(tolower(YEARS[names(nob)]), " rows of ", nob) else character(0)
     write_table("PH_R2_contrast.tex",
-      "Employer-Financed Training Less Own-Time Training, in Levels and in Proportions",
+      # v-v8, 8 December 2026: "paid-time" for "employer-financed" in the
+      # captions, headers, rows and notes below, as the paper says.
+      "Paid-Time Training Less Own-Time Training, in Levels and in Proportions",
       "tab:ph_contrast",
       c(" & & \\multicolumn{2}{c}{Own time at the workplace} & \\multicolumn{2}{c}{Own time at any place} \\\\",
         "\\cmidrule(lr){3-4} \\cmidrule(lr){5-6}",
         "Sample & Years & Level & Proportional & Level & Proportional \\\\"),
       rows,
       paste0("Stacked triple differences, mothers minus fathers, with person-by-source and ",
-             "wave-by-sex-by-source effects. Level: employer-financed training less the worker's ",
+             "wave-by-sex-by-source effects. Level: paid-time training less the worker's ",
              "margin, in probability units. Proportional: each margin divided by its own pre-birth ",
              "base among mothers before the difference is taken. ",
              if (is.finite(bB)) paste0("Standard errors come from a person bootstrap of ", bB,
@@ -2352,7 +2357,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
       "responding-person weight for its wave (\\texttt{", if (is.na(.wv)) .wc else .wv, "}). ")
     write_table("PH_R10_checks.tex",
       "Robustness of the Fall and of the Proportional Contrast", "tab:ph_checks",
-      c(" & \\multicolumn{2}{c}{Employer-financed} & \\multicolumn{2}{c}{Proportional contrast} \\\\",
+      c(" & \\multicolumn{2}{c}{Paid-time} & \\multicolumn{2}{c}{Proportional contrast} \\\\",
         "\\cmidrule(lr){2-3} \\cmidrule(lr){4-5}",
         " & All years & From year 2 & All years & From year 2 \\\\"),
       rows,
@@ -2417,9 +2422,9 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
              ": full time at every observed wave from the first year. Part time: the difference ",
              "between part-time and full-time waves among women before any birth (Panel B) and its ",
              "difference between women and men (Panel A). All rows select on hours ",
-             "after the birth. Level contrast: employer-financed training less own time at any ",
+             "after the birth. Level contrast: paid-time training less own time at any ",
              "place, in probability units, fitted as one outcome so that its standard error is ",
-             "that of the difference. Proportional contrast: employer-financed training less the worker's ",
+             "that of the difference. Proportional contrast: paid-time training less the worker's ",
              "margin, each over its own pre-birth base, bases treated as known. Standard errors ",
              "clustered by person. Unlike Table~\\ref{tab:ph_contrast}, which stacks the two ",
              "margins in one triple difference and bootstraps the bases, each margin here has its ",
@@ -2438,7 +2443,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
     if (!is.null(g)) for (o in intersect(c("E1", "O2"), g$outcome)) for (sx in c("women", "men")) {
       r <- g[g$outcome == o & g$sex == sx, , drop = FALSE]
       if (nrow(r)) rows[[length(rows) + 1L]] <- c(
-        paste0(if (o == "E1") "Employer-financed" else "Own time at any place", ", ", sx),
+        paste0(if (o == "E1") "Paid-time" else "Own time at any place", ", ", sx),
         num(r[["1-15"]]), num(r[["16-24"]]), num(r[["25-34"]]), num(r[["45+"]]))
     }
     rows[[length(rows) + 1L]] <- space(5)
@@ -2502,7 +2507,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
     rows <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
     write_table("PH_R3_R15_exposure.tex",
       "Exposure in the Reference Year: Calendar Share and Days of Leave", "tab:ph_exposure",
-      c(" & \\multicolumn{2}{c}{Employer-financed} & Own time & \\multicolumn{2}{c}{Proportional contrast} \\\\",
+      c(" & \\multicolumn{2}{c}{Paid-time} & Own time & \\multicolumn{2}{c}{Proportional contrast} \\\\",
         "\\cmidrule(lr){2-3} \\cmidrule(lr){5-6}",
         " & All years & From year 2 & All years & All years & From year 2 \\\\"),
       rows,
@@ -2533,7 +2538,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
       get_cell(xt, label = "(a) mothers minus never-mothers, k>=0", outcome = it),
       get_cell(xt, label = "(a) mothers minus never-mothers, k>=2", outcome = it))
     rows[[length(rows) + 1L]] <- space(5)
-    rows[[length(rows) + 1L]] <- panel("Panel B: employer-financed training, mothers minus fathers", 5)
+    rows[[length(rows) + 1L]] <- panel("Panel B: paid-time training, mothers minus fathers", 5)
     rows[[length(rows) + 1L]] <- c("", "Pre-birth rate", "All years", "From year 2", "Proportional")
     if (!is.null(xg) && nrow(xg)) for (gname in c("expect to stay", "expect to leave")) {
       r0 <- xg[xg$label == gname & xg$outcome == "E1" & xg$window == "k>=0", , drop = FALSE]
@@ -2581,9 +2586,9 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
     rows <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
     write_table("PH_R1_recovery.tex",
       "Does the Fall Recover? Later Years against Earlier Years", "tab:ph_recovery",
-      "Sample & Employer-financed training & Recovery & MDE & Pre-trend $p$ \\\\",
+      "Sample & Paid-time training & Recovery & MDE & Pre-trend $p$ \\\\",
       rows,
-      paste0("Sun--Abraham paths of employer-financed training, women minus men, estimated ",
+      paste0("Sun--Abraham paths of paid-time training, women minus men, estimated ",
              "separately by sex on employed person-waves. Recovery: the mean gap over years ",
              gsub("..", "--", unique(rc$late)[1], fixed = TRUE), " after the birth less the mean over years ",
              gsub("..", "--", unique(rc$early)[1], fixed = TRUE),
@@ -2622,7 +2627,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
     rows <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
     write_table("PH_R12_window_share.tex",
       "The Birth Wave by Share of the Reference Period after the Birth", "tab:ph_window_share",
-      c("Share of the & \\multicolumn{2}{c}{Employer-financed} & \\multicolumn{2}{c}{Own time at any place} \\\\",
+      c("Share of the & \\multicolumn{2}{c}{Paid-time training} & \\multicolumn{2}{c}{Own time at any place} \\\\",
         "\\cmidrule(lr){2-3} \\cmidrule(lr){4-5}",
         "period after birth & Birth wave & Next wave & Birth wave & Next wave \\\\"),
       rows,
@@ -2719,16 +2724,29 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
   # ---- the section file ---------------------------------------------------
   order <- c("PH_R2_contrast.tex", "PH_R10_checks.tex", "PH_R14_hours_fixed.tex",
              "PH_R7_hours_accounting.tex", "PH_R3_R15_exposure.tex", "PH_R12_window_share.tex",
-             "PH_R13_part_time_choice.tex", "PH_R11_exit.tex", "PH_R1_recovery.tex",
-             "PH_R5_earnings.tex")
-  written <- c(intersect(order, written), setdiff(written, order))
+             "PH_R13_part_time_choice.tex", "PH_R11_exit.tex", "PH_R1_recovery.tex")
+  # v-v8, 8 December 2026: the v8 draft has no earnings table, so R5's
+  # fragment is removed and kept out of the appendix.
+  # v-v8b, 8 December 2026: so are the robustness checks (R10) and part time
+  # by whether more hours are wanted (R13). The v8 draft cites neither.
+  dropped <- c("PH_R5_earnings.tex", "PH_R10_checks.tex", "PH_R13_part_time_choice.tex")
+  for (f in intersect(dropped, written)) {
+    # The paper's copy goes too, or the fragment audit reports a table on
+    # the page that no script writes.
+    for (d in unique(c(tdir, get0("PAPER_TABLES", ifnotfound = NULL)))) unlink(file.path(d, f))
+    cat("  ", f, ": not in the v8 appendix, removed\n", sep = "")
+  }
+  written <- c(intersect(order, setdiff(written, dropped)),
+               setdiff(written, c(order, dropped)))
   if (length(written)) {
-    sec <- c("\\section{I. Post-Hoc Analyses}", "\\label{sec:app_posthoc}",
-             # v-posthoc-ledger, 23 October 2026. The paper describes every post-hoc
-             # analysis one way: it carries no designation. Most, these among them,
-             # are not in the ledger file, so the sentence no longer says where they are.
-             paste0("The tables in this appendix report post-hoc analyses, which carry no designation. ",
-                    "Section~\\ref{sec:disc_limits} states their limits."), "",
+    sec <- c("\\section{Further analyses of hours, leave and attachment}",
+             "\\label{sec:app_posthoc}",
+             # v-v8, 8 December 2026: the introduction says what the tables cover,
+             # as the v8 draft's own fallback does.
+             paste0("The tables in this appendix report the analyses behind ",
+                    "Section~\\ref{sec:whatthisisnot}. Rows that keep only some person-waves ",
+                    "after the birth (full-time waves, no leave, a given answer) select on ",
+                    "an outcome of the birth."), "",
              paste0("\\input{tables/", sub("\\.tex$", "", written), "}"))
     writeLines(sec, file.path(tdir, "PH_appendix_section.tex"))
   }

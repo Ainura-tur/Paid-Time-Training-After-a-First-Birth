@@ -289,6 +289,16 @@ STAGES <- list(
                      "wage"     = "(?m)^  REPRODUCED: the wage window",
                      "summary"  = "(?m)^  wrote [^\\n]*revision_inference_summary\\.csv")),
 
+  # v-v7, 7 December 2026. THE ESTIMATES THE v7 DRAFT ADDS: second births,
+  # the hours reweighting, job stage, the sharpest test, the censored
+  # recovery test, anticipation and the wage bound. It reads ev and the
+  # outputs of CS_event_study.R and 05, so it runs after 06; the figures and
+  # tables stages carry its figures, keys and fragments to the paper. Its
+  # person bootstrap draws V7_BOOT_B replicates, 199 unless set.
+  list(id = "07", script = "07_v7_revision.R", mins = 25,
+       log = "^07_v7_revision_",
+       expect = list("headline" = "(?m)^  REPRODUCED: the headline Sun-Abraham average")),
+
   # v-screen, 14 October. THE SCREEN AUDIT, after MASTER, because it first
   # reproduces CS_event_study.R's post-birth averages on the rule in force
   # and then fits the same models on the other sample. Its csvs in
