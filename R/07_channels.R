@@ -17,6 +17,11 @@
 # (G, Q, L, T, below); Figures 1 and 2 draw the workplace item, as the
 # tables do; block H skips its bootstrap when block Q runs; the TEXT
 # CHECKS test the v9 readings.
+# v-v9c, 14 December 2026: the TEXT CHECKS test the readings of the
+# submitted v9 text, which changed after the HILDA run of 14 December
+# (the selection bounds, Figures 1 and 2, the hours shares and the contrast
+# at given hours), and name its sections. Blocks C, G and Q keep the values
+# the new rows read. No number changes and no new keys.
 #
 # WHAT IT ADDS. One block per result the v7 text quotes that no earlier
 # stage computes. Each block registers its numbers as v7.* keys for \pn{}
@@ -640,12 +645,23 @@ v7_block("C: headline and paths, censored at a second birth", local({
            note = "last horizon up to 9 at which the censored path clears the 5 percent level")
     v7_reg("v7.cens.nsig09", length(s), 0,
            note = "horizons 0..9 at which the censored path clears the 5 percent level")
-    # Section 5.2 says the dashed line stays within its own standard error of
-    # the solid one before the precision rule: keep the largest such distance.
-    kk <- is.finite(tb$se_censored) & tb$se_censored > 0 &
-      (if (is.finite(rk)) tb$event_time < rk else TRUE)
-    v7_keep("cens_maxz", if (any(kk))
-      max(abs(tb$gap_censored - tb$gap_all)[kk] / tb$se_censored[kk]) else NA_real_)
+    # v-v9c, 14 December 2026: Section 5.2 says the dashed line stays close to
+    # the solid one through the second year, then is noisier and mostly above
+    # it. Keep the largest distance through k = 2 in the dashed line's own
+    # standard errors; from k = 3, the share of horizons at which it lies
+    # above; and its standard error over the solid line's, early and late.
+    kk <- is.finite(tb$se_censored) & tb$se_censored > 0 & is.finite(tb$se_all) &
+      tb$se_all > 0
+    k2 <- kk & tb$event_time <= 2
+    v7_keep("cens_maxz_k2", if (any(k2))
+      max(abs(tb$gap_censored - tb$gap_all)[k2] / tb$se_censored[k2]) else NA_real_)
+    ke <- kk & tb$event_time %in% 0:2; kl <- kk & tb$event_time >= 3
+    v7_keep("cens_above_late", if (any(kl))
+      mean(tb$gap_censored[kl] > tb$gap_all[kl]) else NA_real_)
+    v7_keep("cens_seratio_early", if (any(ke))
+      mean(tb$se_censored[ke] / tb$se_all[ke]) else NA_real_)
+    v7_keep("cens_seratio_late", if (any(kl))
+      mean(tb$se_censored[kl] / tb$se_all[kl]) else NA_real_)
   }
   # Section 6.2 sets Figure 1's training path against the tenure path.
   if (!is.null(pu)) for (ks in list(0:3, 4:7, 6:9, 8:9))
@@ -660,6 +676,11 @@ v7_block("C: headline and paths, censored at a second birth", local({
       m <- m[m$event_time %in% V7_FIG_K, ]
       v7_reg("v7.fig.age.maxdiff", max(abs(m$gap_all - m$gap_age)), 3,
              note = "largest distance between the age-effects line and the solid line, k = -8..9")
+      # v-v9c, 14 December 2026: Section 5.2 says the dotted line stays close
+      # to the solid one; keep the largest distance in its own standard errors.
+      ok <- is.finite(m$se_age) & m$se_age > 0
+      v7_keep("age_maxz", if (any(ok))
+        max(abs(m$gap_age - m$gap_all)[ok] / m$se_age[ok]) else NA_real_)
     }
   }
   # Figure 2's arms, censored and not.
@@ -1541,6 +1562,8 @@ if (v7_run("G")) v7_block("G: index scale at given hours", local({
     v7_keep(sprintf("gidx_%s_%s", tab$pair[i], tab$version[i]), tab$beta[i])
     v7_keep(sprintf("gidx_%s_%s_se", tab$pair[i], tab$version[i]), tab$beta_se[i])
     v7_keep(sprintf("gidx_%s_%s_own", tab$pair[i], tab$version[i]), tab$own[i])
+    # v-v9c, 14 December 2026: own time's SE, for the reading in 6.1 and 6.5.
+    v7_keep(sprintf("gidx_%s_%s_own_se", tab$pair[i], tab$version[i]), tab$own_se[i])
   }
 }))
 
@@ -1679,6 +1702,9 @@ if (v7_run("Q")) v7_block("Q: hours, every share on one estimator and sample", l
       v7_reg(paste0(s, ".lo.pct"), r$lo, 0, 100, note = "bootstrap percentile")
       v7_reg(paste0(s, ".hi.pct"), r$hi, 0, 100, note = "bootstrap percentile")
       v7_keep(sprintf("hshare_%s_%s", m, w), r$share)
+      # v-v9c, 14 December 2026: the interval ends, for the reading in 6.1.
+      v7_keep(sprintf("hshare_%s_%s_lo", m, w), r$lo)
+      v7_keep(sprintf("hshare_%s_%s_hi", m, w), r$hi)
     }
   }
   if (!is.null(dif)) for (i in seq_len(nrow(dif))) {
@@ -1975,10 +2001,13 @@ v7_r14 <- v7_pn_value("R14.a_all_parents_kge2.E1.post_f.est") /
   v7_pn_value("R1R4.all.kge2.E1.paid_time_workplace_the_paper_s_measure.est")
 v7_lv  <- c(v7_pn_value("R15.a_no_leave_in_the_year.E1.post_f.all.kge0.TRUE.est"),
             v7_pn_value("R15.a_no_leave_in_the_year.E1.post_f.all.kge0.TRUE.se"))
-# v-v9, 14 December 2026: the hours rows are below, on one estimator.
-v7_t("6.1", "paid-time training still falls in full-time waves from year 2 (R14)",
+# v-v9c, 14 December 2026: the rows test the readings of the submitted v9
+# text, and the where column names its sections. After the run of 14
+# December the text changed its readings of the selection bounds, Figures 1
+# and 2, the hours shares and the contrast at given hours.
+v7_t("1, 6.1, 8", "paid-time training still falls in full-time waves from year 2 (R14)",
      v7_r14 > 0)
-v7_t("abstract, 1, 5.1", "censoring at a second birth leaves the headline almost unchanged",
+v7_t("5.1", "censoring at a second birth leaves the headline almost unchanged",
      abs(v7_tx("cens_rel") - 1) < 0.1)
 v7_t("abstract, 1, 6.2, 6.5, 8",
      "job stage accounts for little: 80 percent or more of the fall survives each test",
@@ -2001,16 +2030,19 @@ v7_t("5.2", "Figure 2: both sides' leads positive and of similar size (ratio 0.5
      v7_tx("arm_w_lead") > 0 && v7_tx("arm_m_lead") > 0 &&
        v7_tx("arm_w_lead") / v7_tx("arm_m_lead") >= 0.5 &&
        v7_tx("arm_w_lead") / v7_tx("arm_m_lead") <= 2)
-v7_t("5.2", "Figure 2: from 8 both sides drop by similar amounts and the gap changes little",
-     v7_dw < 0 && v7_dm < 0 && v7_dw / v7_dm >= 0.5 && v7_dw / v7_dm <= 2 &&
-       abs(v7_tx("tr_k89") - v7_tx("tr_k47")) < 0.25 * abs(v7_tx("tr_k47")))
-v7_t("5.2", "Figure 1: before the precision rule, the dashed line within its own SE of the solid",
-     v7_tx("cens_maxz") < 1)
-v7_t("1, 5.3, 6.5",
-     "index contrast negative on both pairs; significant on the workplace pair only",
+v7_t("5.2", "Figure 2: in years 8 and 9 both sides drift down, fathers 1 to 3 times as far",
+     v7_dw < 0 && v7_dm < 0 && v7_dm / v7_dw > 1 && v7_dm / v7_dw <= 3)
+v7_t("5.2", "Figure 1: the dotted line (age effects) within its own SE of the solid",
+     v7_tx("age_maxz") < 1)
+v7_t("5.2", "Figure 1: the dashed line within its own SE of the solid through year 2",
+     v7_tx("cens_maxz_k2") < 1)
+v7_t("5.2", "Figure 1: from year 3 the dashed line noisier and mostly above the solid",
+     v7_tx("cens_seratio_late") > v7_tx("cens_seratio_early") &&
+       v7_tx("cens_above_late") > 0.5)
+v7_t("5.3", "index contrast negative on both pairs; significant on the workplace pair only",
      v7_tx("idx_beta") < 0 && v7_tx("idx_wp_beta") < 0 && v7_tx("idx_p") >= 0.05 &&
        v7_tx("idx_wp_p") < 0.05)
-v7_t("1, 6.3, 6.5",
+v7_t("6.3",
      "sharpest test about half the fall, its interval holding both zero and the full fall",
      v7_tx("sharp_est") / v7_hl >= 0.3 && v7_tx("sharp_est") / v7_hl <= 0.7 &&
        v7_tx("sharp_est") - 1.96 * v7_tx("sharp_se") <= v7_hl &&
@@ -2018,45 +2050,56 @@ v7_t("1, 6.3, 6.5",
 v7_rc <- c(v7_pn_value("R1rec.all.E1.2pp4.5pp8.recovery"),
            v7_pn_value("R1rec.all.E1.2pp4.5pp8.recovery_se"),
            v7_pn_value("R1rec.all.E1.2pp4.5pp8.recovery_mde"))
-v7_t("abstract, 1, 6.3",
+v7_t("abstract, 1, 6.3, 6.5, 8",
      "no significant recovery, and its MDE about two-thirds of the fall",
      v7_p(v7_rc[1], v7_rc[2]) >= 0.05 && v7_rc[3] / abs(v7_hl) >= 0.55 &&
        v7_rc[3] / abs(v7_hl) <= 0.8)
 v7_t("6.4", "no fall detectable at k = -1 against k = -3", v7_tx("ant_p") >= 0.05)
-v7_t("abstract, 1, 7.2, 8",
-     "missed training explains under half of the ten-year wage gap at the top of its interval",
-     v7_tx("bound_shi10") < 0.5 && v7_tx("bound_implied10") < 0 && v7_tx("bound_est10") < 0)
+v7_t("abstract, 7.2",
+     "missed training a small part of the ten-year wage gap: under a quarter of it",
+     v7_tx("bound_implied10") < 0 && v7_tx("bound_est10") < 0 &&
+       v7_tx("bound_implied10") / v7_tx("bound_est10") < 0.25)
 v7_t("7.2", "our return well below Ma et al.'s 5 percent, and our three-year gap below theirs",
      v7_tx("ret_r") < 0.025 && v7_tx("bound_k3") < 0.012)
-v7_t("6.5", "a fall remains in years without leave (R15)",
+v7_t("1, 6.3, 6.5", "a fall remains in years without leave (R15)",
      v7_lv[1] < 0 && v7_p(v7_lv[1], v7_lv[2]) < 0.05)
 v7_t("Online Appendix A", "the unmatched transitions show a fall distinguishable from zero",
      v7_tx("unm_est") < 0 && v7_tx("unm_p") < 0.05)
-# v-v9, 14 December 2026: the readings the v9 draft adds.
-v7_sh <- function(m, w) v7_tx(sprintf("hshare_%s_%s", m, w))
-v7_k0 <- vapply(c("dfl5", "dfl11", "transport", "gest"), v7_sh, 0, w = "k0")
-v7_k2 <- vapply(c("dfl5", "dfl11", "transport", "gest"), v7_sh, 0, w = "k2")
-v7_t("abstract, 1, 6.1, 6.5, 8",
-     "under every method, most of the fall over all years remains at given hours",
+# The hours rows, every share on one estimator (block Q).
+v7_ms <- c("dfl5", "dfl11", "transport", "gest")
+v7_sh <- function(w, s = "") vapply(v7_ms, function(m)
+  v7_tx(sprintf("hshare_%s_%s%s", m, w, s)), 0)
+v7_k0 <- v7_sh("k0"); v7_k2 <- v7_sh("k2"); v7_hi <- v7_sh("k0", "_hi")
+v7_t("6.1", "under every method, the point estimate leaves most of the all-years fall",
      all(v7_k0 < 0.5))
-v7_t("6.1", "five bands give the smallest all-years share, transport the largest",
-     v7_k0[["dfl5"]] == min(v7_k0) && v7_k0[["transport"]] == max(v7_k0))
+v7_t("6.1", "over all years the shares run from reweighting (smallest) to transport (largest)",
+     min(v7_k0) <= min(v7_k2) && min(v7_k0[c("dfl5", "dfl11")]) == min(v7_k0) &&
+       v7_k0[["transport"]] == max(v7_k0))
 v7_t("6.1", "the largest share of all is a from-year-2 share", max(v7_k2) >= max(v7_k0))
-v7_t("6.1", "on one estimator, transport and five-band reweighting differ by 15 points+",
-     v7_k0[["transport"]] - v7_k0[["dfl5"]] >= 0.15)
-v7_t("6.1", "eleven bands give a larger reweighting share than five",
-     v7_k0[["dfl11"]] > v7_k0[["dfl5"]])
+v7_t("6.1", "on one estimator, transport and both reweightings differ by 15 points or more",
+     v7_k0[["transport"]] - max(v7_k0[c("dfl5", "dfl11")]) >= 0.15)
+v7_t("6.1", "eleven bands barely change the share: within a quarter of five, not significant",
+     abs(v7_k0[["dfl11"]] - v7_k0[["dfl5"]]) <= 0.25 * v7_k0[["dfl5"]] &&
+       v7_tx("hshare_diff_dfl11_k0") >= 0.05)
+v7_t("6.1", "the intervals pass one half for transport and g-estimation, not for reweighting",
+     v7_hi[["transport"]] > 0.5 && v7_hi[["gest"]] > 0.5 &&
+       v7_hi[["dfl5"]] <= 0.5 && v7_hi[["dfl11"]] <= 0.5)
+# The contrast at given hours (block G).
 v7_gp <- function(v) v7_p(v7_tx(paste0("gidx_wp_", v)), v7_tx(paste0("gidx_wp_", v, "_se")))
+v7_gd <- function(v) abs(v7_tx(paste0("gidx_wp_", v)) - v7_tx("gidx_wp_hrs"))
 v7_t("1, 6.1, 6.5, 8", "at given hours the log-odds contrast cannot be told from zero",
      v7_gp("rw") >= 0.05 && v7_gp("ft") >= 0.05)
-v7_t("6.1", "the log-odds contrast shrinks at given hours",
-     abs(v7_tx("gidx_wp_rw")) < abs(v7_tx("gidx_wp_hrs")) &&
-       abs(v7_tx("gidx_wp_ft")) < abs(v7_tx("gidx_wp_hrs")))
-v7_t("1, 6.1, 6.5", "own-time log-odds fall at pre-birth hours", v7_tx("gidx_wp_rw_own") < 0)
-v7_t("5.1, 8", "the selection bounds hold zero", v7_tx("lee_lo") < 0 && v7_tx("lee_hi") > 0)
-v7_t("5.1, 8", "mothers who left and came back lost more training than those who stayed",
+v7_t("6.1", "reweighting moves the log-odds contrast under a quarter, full-time waves more",
+     v7_gd("rw") <= 0.25 * abs(v7_tx("gidx_wp_hrs")) && v7_gd("ft") > v7_gd("rw"))
+v7_t("6.1, 6.5", "own-time training at pre-birth hours cannot be told from zero",
+     v7_p(v7_tx("gidx_wp_rw_own"), v7_tx("gidx_wp_rw_own_se")) >= 0.05)
+# Selection into employment (block L).
+v7_t("5.1, 8", "the selection bounds exclude zero and are wider than the headline",
+     v7_tx("lee_hi") < 0 && v7_tx("lee_hi") - v7_tx("lee_lo") > abs(v7_hl))
+v7_t("5.1", "returners and stayers lost about the same: within a quarter, not significant",
      v7_tx("lee_back_left") < 0 && v7_tx("lee_back_stay") < 0 &&
-       v7_tx("lee_back_diff") < 0)
+       abs(v7_tx("lee_back_left") - v7_tx("lee_back_stay")) <=
+         0.25 * abs(v7_tx("lee_back_stay")) && v7_tx("lee_back_p") >= 0.05)
 v7_t("5.2", "Figure 1's leads are jointly indistinguishable from zero",
      v7_tx("fig_leads_p") >= 0.05)
 v7_t("Online Appendix D.1", "the precision rule first fails at k = 10",
@@ -2066,7 +2109,7 @@ v7_own <- abs(v7_pn_value(paste0("R1R4.all.kge0.O1.",
 v7_paid <- abs(v7_pn_value("R1R4.all.kge0.E1.paid_time_workplace_the_paper_s_measure.prop"))
 v7_t("abstract, 1, 5.3, 8", "own-time training falls by a smaller share of its base",
      v7_own < v7_paid)
-suppressWarnings(rm(v7_sh, v7_k0, v7_k2, v7_gp, v7_own, v7_paid, v7_rc))
+suppressWarnings(rm(v7_ms, v7_sh, v7_k0, v7_k2, v7_hi, v7_gp, v7_gd, v7_own, v7_paid, v7_rc))
 cat("\n  TEXT CHECKS: the readings the draft types (? = an input is missing)\n")
 for (v7_i in seq_len(nrow(v7$tc)))
   cat(sprintf("    %-4s %-26s %s\n", v7$tc$holds[v7_i], v7$tc$where[v7_i], v7$tc$says[v7_i]))
