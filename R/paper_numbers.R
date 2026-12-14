@@ -192,7 +192,7 @@ pn_register_table <- function(df, id, values, prefix, scale = 1, sign = FALSE, n
 # the other numeric columns are values. A part is replaced whenever its table
 # is written again, so a run that writes some tables refreshes only those.
 #   pn_register_csv(tab, prefix = "R14", part = "R14_hours_fixed_fathers",
-#                   script = "05_review_response.R", build_tag = bt,
+#                   script = "05_mechanisms.R", build_tag = bt,
 #                   digits = c(est = 3, se = 3))
 pn_register_csv <- function(df, prefix, part, script, build_tag = NA_character_,
                             id = NULL, digits = NULL, default_digits = 3L) {

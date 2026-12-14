@@ -1100,7 +1100,7 @@ LEDGER_PANELS <- list(
   T6  = "T6. Within couples",
   T7  = "T7. Anticipation",
   T9  = "T9. Substitution into formal study",
-  # The ledger reached 90 rows once 03c and 04financing_space began
+  # The ledger reached 90 rows once 03c and 04_place_time_fees began
   # contributing, and the panels they add had no titles. A missing title
   # is not an error and the tag prints on its own; these are supplied so
   # the table reads as prose rather than as a list of keys.
@@ -1174,7 +1174,7 @@ build_ledger_table <- function() {
   # THE TABLE IS THE PRE-ANALYSIS LEDGER, NOT THE WHOLE LEDGER. Its caption
   # says "pre-committed status" and the status paragraph beside it says one
   # post-hoc arm is tabulated and no other. The file has grown to 90 rows
-  # since 03c and 04financing_space started contributing, and emitting all of
+  # since 03c and 04_place_time_fees started contributing, and emitting all of
   # them put 24 rows of financing-space state names into a table about
   # pre-commitment, ran it off the page and under the footer.
   #
@@ -1493,6 +1493,10 @@ rm(.fh)
 # sit on a rounding boundary at four decimals, T3_ddd_saturated (0.01425)
 # and T3b_among_trainees (0.04725); their MDEs, at 2.8016 SE, put both just
 # above it, so they print as 0.0143 and 0.0473.
+# v-v9b, 14 December 2026: since v9 the figures draw the workplace item, so
+# Online Appendix Table 10 heads its second panel "All places"; Table 5
+# heads its paid-time column "Paid time"; and the fragment audit counts the
+# ch_ tables that 07_channels.R writes with the PH_ ones.
 CARRIED_TABLES <- list(
   tab_training_coverage = c(
     "\\begin{tabular}{rrrrrrr}",
@@ -1500,7 +1504,7 @@ CARRIED_TABLES <- list(
     " & \\multicolumn{2}{c}{Person-waves} & \\multicolumn{2}{c}{Asked (\\%)} &",
     " \\multicolumn{2}{c}{Incidence} \\\\",
     "\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}",
-    "Wave & All & Employed & All & Employed & Employer & Own time \\\\",
+    "Wave & All & Employed & All & Employed & Paid time & Own time \\\\",
     "\\midrule",
     "12 & 4,068 & 3,427 & 92.0 & 100 & 0.232 & 0.058 \\\\",
     "13 & 4,347 & 3,602 & 91.4 & 100 & 0.228 & 0.053 \\\\",
@@ -1593,7 +1597,7 @@ CARRIED_TABLES <- list(
     "\\quad Paid-time training & $-0.104$ & 6.13 & $+0.009$ & 0.63 & $-0.113$ \\\\",
     "\\quad Own-time training          & $-0.022$ & 2.40 & $+0.001$ & 0.16 & $-0.023$ \\\\",
     "\\addlinespace",
-    "\\multicolumn{6}{l}{\\emph{All places, as drawn in Figures~\\ref{fig:ordering} and~\\ref{fig:whichside}}} \\\\",
+    "\\multicolumn{6}{l}{\\emph{All places}} \\\\",
     "\\quad Paid-time training         & $-0.127$ & 7.19 & $-0.005$ & 0.35 & $-0.122$ \\\\",
     "\\quad Own-time training          & $-0.0505$ & 3.95 & $-0.003$ & 0.35 & $-0.047$ \\\\",
     "\\addlinespace",
@@ -1699,7 +1703,7 @@ build_training_coverage <- function() {
   list(block = "Workplace items, as estimated throughout",
        outcome = "jttpewt_any",           label = "Paid-time training"),
   list(block = NULL, outcome = "jttpeot_any",           label = "Own-time training"),
-  list(block = "All places, as drawn in Figures~\\ref{fig:ordering} and~\\ref{fig:whichside}",
+  list(block = "All places",
        outcome = "training_paid_time",    label = "Paid-time training"),
   list(block = NULL, outcome = "training_own_time",     label = "Own-time training"),
   list(block = "Dosage",
@@ -1779,7 +1783,7 @@ for (.bn in c("tab_training_coverage", "tab_which_side")) {
     c(" & \\multicolumn{2}{c}{Person-waves} & \\multicolumn{2}{c}{Asked (\\%)} &",
       " \\multicolumn{2}{c}{Incidence} \\\\",
       "\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}",
-      "Wave & All & Employed & All & Employed & Employer & Own time \\\\")
+      "Wave & All & Employed & All & Employed & Paid time & Own time \\\\")
   else
     # v-which-side, 16 October: the carried table's own header.
     c(" & \\multicolumn{2}{c}{Mothers} & \\multicolumn{2}{c}{Fathers} & \\\\",
@@ -2916,7 +2920,7 @@ rm(.agec)
 #
 # THE CONDITION IS ON ever_parent, IN THE PERSON'S FIRST OBSERVED WAVE.
 # Someone already a parent when the panel first sees them has no observed
-# transition, so no k = 0 to count from. Pre_analysis_diagnostics2.R types
+# transition, so no k = 0 to count from. pre_analysis_diagnostics.R types
 # the same three-way split and its 9 September run returned 4,285 men and
 # 4,726 women left-censored on the 20-55 window, which is the 9,011 Section 4
 # types, and 4,171 + 3,775 never-treated with 1,282 + 1,422 transitioners,
@@ -3379,7 +3383,7 @@ if (!is.null(.sa) && all(c("sex", "outcome", "att", "se") %in% names(.sa))) {
 # WHAT THE THREE FIGURES SAY. gap() in CS_event_study.R adds the two arms'
 # variances, which is right only if they are independent. They are not: the
 # individuals are disjoint but many of the births are shared, so a shock to
-# one couple enters both arms. referee8_couple_clustering.R measures the
+# one couple enters both arms. couple_clustering.R measures the
 # overlap, signs the covariance, and bootstraps the gap's standard error
 # over couples.
 #
@@ -3393,7 +3397,7 @@ if (!is.null(.sa) && all(c("sex", "outcome", "att", "se") %in% names(.sa))) {
 # all three fall to \tofill, and Check 10 reports them. The alternative,
 # typing 72.7 and 0.051 into the paper, is how a figure comes to outlive the
 # run that produced it.
-.r8 <- read_csv_if("referee8_summary.csv")
+.r8 <- read_csv_if("couple_clustering_summary.csv")
 if (!is.null(.r8) && all(c("quantity", "value") %in% names(.r8))) {
   .r8v <- function(q) {
     v <- .r8$value[.r8$quantity == q]
@@ -3420,8 +3424,8 @@ if (!is.null(.r8) && all(c("quantity", "value") %in% names(.r8))) {
         sep = "")
   rm(.r8v, .ov, .rc, .br)
 } else {
-  cat("  referee8_summary.csv not found, so the three point-8 macros stay\n",
-      "  \\tofill. Run referee8_couple_clustering.R.\n", sep = "")
+  cat("  couple_clustering_summary.csv not found, so the three point-8 macros stay\n",
+      "  \\tofill. Run couple_clustering.R.\n", sep = "")
 }
 rm(.r8)
   } else {
@@ -3443,7 +3447,7 @@ rm(.sa)
 # PART 2. Paste after the line rm(.sa) that closes the Sun-Abraham block, at
 # top level, before "02's outputs, which nothing has ever read by name".
 # =============================================================================
-# --- the revision's inference, from 06_revision_inference.R ----------------
+# --- the revision's inference, from 06_inference.R ----------------
 #
 # Couple-robust standard errors for the four key contrasts, the event-study
 # version of the financing contrast with its lead test, the one-model stay-
@@ -3458,7 +3462,7 @@ rm(.sa)
 # MATH MODE DECIDES THE FORMATTER, as above. Each macro sits in running text
 # except SADddPreP, which the text writes inside $p = ...$, so it carries no
 # dollars. Digits follow the number each one is set beside.
-.rv <- read_csv_if("revision_inference_summary.csv")
+.rv <- read_csv_if("inference_summary.csv")
 .RV_FMT <- list(
   SATrainingPostN     = function(x) if (is.finite(x)) n_fmt(x) else TOFILL,  # Table 2, n
   DiDSECouple         = function(x) fmt_plain(x, 4),    # beside \pn{ledger.T1_attached.se.d4}
@@ -3498,7 +3502,7 @@ if (!is.null(.rv) && all(c("macro", "value", "status", "block", "checked", "buil
   for (.m in names(.RV_FMT)) {
     .r <- .rv[!is.na(.rv$macro) & .rv$macro == .m, , drop = FALSE]
     .w <- if (nrow(.r) != 1L)
-      sprintf("%d row(s) in revision_inference_summary.csv", nrow(.r)) else .rv_why(.r)
+      sprintf("%d row(s) in inference_summary.csv", nrow(.r)) else .rv_why(.r)
     if (nzchar(.w)) {
       cat("  ", .m, ": ", .w, ", so it stays \\tofill\n", sep = "")
       if (nrow(.r) == 1L && (isTRUE(.r$status %in% "ok") || isTRUE(startsWith(.r$status, "stale"))))
@@ -3508,7 +3512,7 @@ if (!is.null(.rv) && all(c("macro", "value", "status", "block", "checked", "buil
     }
   }
   if (.rv_stale)
-    cat("  *** Rerun 06_revision_inference.R with REV_BOOT_B=0, which reruns every block\n",
+    cat("  *** Rerun 06_inference.R with REV_BOOT_B=0, which reruns every block\n",
         "      but the bootstrap and checks the bootstrap rows again. If those then say\n",
         "      \"stale (inputs changed)\", rerun it with REV_BLOCKS=BOOT as well.\n", sep = "")
   .p <- suppressWarnings(as.numeric(.rv$value[.rv$macro %in% "SADddPreP"]))
@@ -3519,11 +3523,11 @@ if (!is.null(.rv) && all(c("macro", "value", "status", "block", "checked", "buil
   if (exists(".r")) rm(.r)
   if (exists(".w")) rm(.w)
 } else if (!is.null(.rv)) {
-  cat("  revision_inference_summary.csv has an older layout, so the revision's inference\n",
-      "  macros stay \\tofill. Rerun 06_revision_inference.R.\n", sep = "")
+  cat("  inference_summary.csv has an older layout, so the revision's inference\n",
+      "  macros stay \\tofill. Rerun 06_inference.R.\n", sep = "")
 } else {
-  cat("  revision_inference_summary.csv not found, so the revision's inference macros\n",
-      "  stay \\tofill. Run 06_revision_inference.R.\n", sep = "")
+  cat("  inference_summary.csv not found, so the revision's inference macros\n",
+      "  stay \\tofill. Run 06_inference.R.\n", sep = "")
 }
 rm(.rv, .RV_FMT, .rv_why)
 
@@ -4059,7 +4063,7 @@ if (has("ever_parent", "person_id", "wave")) {
     # TWO SOURCES COMPUTE THIS AND THEY DISAGREED. The block above warns,
     # about the transition counts, that emitting a second source creates
     # one that can quietly disagree, and then this block did exactly that:
-    # Pre_analysis_diagnostics2_v7.R ITEM 12 writes the same two shares
+    # pre_analysis_diagnostics_v7.R ITEM 12 writes the same two shares
     # into headline_figures.csv, and the manuscript carried 77.7 and 78.1
     # against its 88.0 and 88.4 for long enough that neither side noticed.
     #
@@ -4096,7 +4100,7 @@ if (has("ever_parent", "person_id", "wave")) {
     # a second opinion on the right one.
     .hf <- read_csv_if("headline_figures.csv")
     .owned <- NULL
-    # The writer, Pre_analysis_diagnostics2.R ITEM 12, emits a wide table:
+    # The writer, pre_analysis_diagnostics.R ITEM 12, emits a wide table:
     # one row per window and sample, with the shares as columns. Take the
     # birth-item columns from the 20-55 rows; they repeat across samples.
     if (!is.null(.hf) &&
@@ -4786,11 +4790,11 @@ rm(.agw, .agw_ok, .agw_rows, .AGW_ARMS)
 # v-armleadsp, 19 October. SECTION 7.3'S ARM LEAD TESTS, \SAMothersPreP AND
 # \SAFathersPreP: the joint test that each arm's Sun--Abraham leads, k = -8 to
 # -2, are zero, mothers against never-mothers and fathers against childless
-# men. 05_review_response.R block R1 fits them on the same models as the
+# men. 05_mechanisms.R block R1 fits them on the same models as the
 # difference's test in Table I.9, all employed, any place (E2), and registers
 # them; this reads the registry file. Three decimals, as 7.1 prints p.
 # =============================================================================
-.alp <- read_csv_if("05_review_response__R1_recovery_test.csv")
+.alp <- read_csv_if("05_mechanisms__R1_recovery_test.csv")
 .alp_get <- function(s) {
   if (is.null(.alp) || !all(c("key", "value") %in% names(.alp))) return(NA_real_)
   v <- .alp$value[.alp$key == paste0("R1rec.all.E2.2pp4.5pp8.leads_p_", s)]
@@ -4800,7 +4804,7 @@ for (.s in c("women", "men")) {
   .nm <- if (.s == "women") "SAMothersPreP" else "SAFathersPreP"
   .v  <- .alp_get(.s)
   if (!is.finite(.v)) {
-    cat("  *** \\", .nm, " not written: 05_review_response__R1_recovery_test.csv lacks\n",
+    cat("  *** \\", .nm, " not written: 05_mechanisms__R1_recovery_test.csv lacks\n",
         "      R1rec.all.E2.2pp4.5pp8.leads_p_", .s, ". Rerun 05 with RR_BLOCKS = R1,R16\n",
         "      after apply_05_arm_leads.R. The red rule stays.\n", sep = "")
     next
@@ -5199,15 +5203,15 @@ if (!is.na(.paper_tex) && dir.exists(.paper_tex) && dir.exists(TEXDIR)) {
     m <- regmatches(x, regexpr("content: [0-9a-f]+", x))
     if (length(m)) sub("content: ", "", m) else sub("^[0-9-]+ [0-9:]+\\s*", "", x)
   }
-  # v41. 05_review_response.R WRITES THE PH_ FRAGMENTS, NOT THIS FILE. Its
+  # v41. 05_mechanisms.R WRITES THE PH_ FRAGMENTS, NOT THIS FILE. Its
   # block R16 puts them in TEXDIR before this file runs, so the clock test
   # called all eleven NOT REBUILT on 1 October. They also carry no content
   # stamp, so the hash test compared "no stamp" with "no stamp" and could not
   # have seen a stale copy. For them the bytes of the two copies decide, and
   # an exact match is reported as "external" rather than as a builder that
   # did not run.
-  # v-v7, 7 December 2026: 07_v7_revision.R writes the v7_ fragments.
-  .external   <- function(f) grepl("^(PH|v7)_", f)
+  # v-v7, 7 December 2026: 07_channels.R writes the v7_ fragments.
+  .external   <- function(f) grepl("^(PH|ch)_", f)
   .same_bytes <- function(f) {
     p <- c(file.path(TEXDIR, f), file.path(.paper_tex, f))
     all(file.exists(p)) &&
@@ -5261,7 +5265,7 @@ if (!is.na(.paper_tex) && dir.exists(.paper_tex) && dir.exists(TEXDIR)) {
   cat(sprintf("\n  fragment audit: %d of %d in the paper match this build",
               sum(.cmp$state == "ok"), sum(!.is_ext)))
   if (any(.is_ext))
-    cat(sprintf("; %d of %d written by 05_review_response.R match their page copies",
+    cat(sprintf("; %d of %d written by 05_mechanisms.R or 07_channels.R match their page copies",
                 sum(.cmp$state == "external"), sum(.is_ext)))
   cat(".\n")
   rm(.is_ext, .external, .same_bytes)
@@ -5326,7 +5330,7 @@ if (!is.na(.ml_tex) && file.exists(.ml_tex) && dir.exists(TEXDIR)) {
   .src  <- paste(readLines(.ml_tex, warn = FALSE), collapse = "\n")
   # Comments out, or a label the author parked in a note counts as live.
   .src  <- gsub("(?<!\\\\)%.*", "", .src, perl = TRUE)
-  # v40. ONE LEVEL OF \input FOLLOWED, FOR SECTION FILES. 05_review_response.R
+  # v40. ONE LEVEL OF \input FOLLOWED, FOR SECTION FILES. 05_mechanisms.R
   # writes PH_appendix_section.tex beside these fragments, and that file
   # inputs the appendix tables, so the paper inputs them without the
   # manuscript naming them. The text of any inputted fragment that itself

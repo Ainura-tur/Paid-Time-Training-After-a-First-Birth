@@ -3,7 +3,7 @@
 #
 # Why the pre-birth employer-financed base is 0.298 in
 # T0_pre_birth_base_rates.csv (03_common.R) and 0.2867 / 0.3085 in the
-# `bases` attribute of training_funding_divergence.R.
+# `bases` attribute of paid_own_divergence.R.
 #
 # The two differ on six things. This applies them one at a time, in the
 # order they bite, and reports the base and the n after each step, so the
@@ -38,7 +38,7 @@ lag       <- dplyr::lag
 # including the two target checks that warn when a figure no longer
 # reproduces.
 #
-# THE SAME PATTERN AS referee8_couple_clustering.R, tested there on both
+# THE SAME PATTERN AS couple_clustering.R, tested there on both
 # paths. The branch td_log_open() took is read from the registry, not
 # inferred from the sink count, which cannot tell a nested log from an
 # orphan that was closed and replaced.
@@ -97,7 +97,7 @@ PRE_HI <- -1L
 # 10.0 per cent. Those were typed. Written here they are checked.
 #
 # DESIGNS RATHER THAN DIAGNOSTICS, and the distinction is the one
-# Pre_analysis_diagnostics2.R draws: a fragment nobody reads twice is
+# pre_analysis_diagnostics.R draws: a fragment nobody reads twice is
 # triage, and a csv a later stage or a check reads is data. Both of these
 # are read, so both go where the ledgers go.
 .rp_dir <- if (exists("DIR_DESIGNS") && is.character(DIR_DESIGNS) &&
@@ -131,7 +131,7 @@ cat(sprintf("Frame: %s person-waves, %s persons\n",
 #
 # rule A is 03_common.R: drop anyone already a parent at entry, birth
 # wave is the first wave the indicator is 1.
-# rule B is training_funding_divergence.R: the first positive first
+# rule B is paid_own_divergence.R: the first positive first
 # difference, with first()/last() endpoints and no missing filter.
 # ---------------------------------------------------------------------
 coh_A <- .p %>%
@@ -358,7 +358,7 @@ if (!is.na(.obs_col) && !is.na(.own_obs)) {
 # joining the household". That is testable, and it has not been tested.
 #
 # THE SPLIT THE PAPER'S FIGURES USE. A transition is ever_parent going from
-# 0 to 1 within person, the rule in Pre_analysis_diagnostics2.R. Of 2,704,
+# 0 to 1 within person, the rule in pre_analysis_diagnostics.R. Of 2,704,
 # the birth item is observed on 2,388 and reports a birth on 2,102, which is
 # the 77.7 percent. So the 602 unmatched are two different things: 316 with
 # no birth item at all, and 286 with an item that says no birth. The paper

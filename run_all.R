@@ -11,9 +11,9 @@
 # runs the analysis stages in the order the authors' build runs them, each in
 # its own R process:
 #
-#     02 -> 03a -> 03b -> 03c -> 04 -> master -> referee -> 05
-#        -> pre_analysis -> robust -> referee8 -> 06 -> screen -> figures
-#        -> tables
+#     02 -> 03a -> 03b -> 03c -> 04 -> master -> employer_checks -> 05
+#        -> pre_analysis -> robust -> couple_clustering -> 06 -> 07 -> screen
+#        -> figures -> tables
 #
 # It skips the stages that need the raw release or the manuscript: the
 # loader, the Wave 24 calendar check, and the number verifiers and their
@@ -22,9 +22,9 @@
 # illustrative, not the paper's estimates.
 #
 # REAL MODE follows the authors' verified sequence: the loader (if the panel
-# is not on disk), FINAL_PASS.R, then the post-pass stages through RUN_ALL.R
-# (robust, referee8, 06, screen, figures, tables, verify, counts), whose
-# checks compare every stage's log with the verified run.
+# is not on disk), clean_session_run.R, then the post-pass stages through
+# RUN_ALL.R (robust, couple_clustering, 06, 07, screen, figures, tables, verify,
+# counts), whose checks compare every stage's log with the verified run.
 #
 # LAYOUT. The pipeline sits in R/ and every stage runs with R/ as its working
 # directory, because the authors' scripts source one another by bare file
@@ -85,18 +85,18 @@ PANEL <- "hilda_panel_data_W12_W24_slim.rds"
 # REAL MODE
 # ═════════════════════════════════════════════════════════════════════════════
 if (DATA_MODE == "real") {
-  for (f in c("RUN_ALL.R", "FINAL_PASS.R", "LOADING_ND3_v3.R"))
+  for (f in c("RUN_ALL.R", "clean_session_run.R", "01_build_panel.R"))
     if (!file.exists(f)) stop("Real mode needs ", f, " in R/.", call. = FALSE)
   if (!file.exists(PANEL)) {
     cat("\n==== Building the panel from the restricted release (loader) ====\n")
     RUN_STAGES <- "loader"
     source("RUN_ALL.R")
   }
-  cat("\n==== FINAL_PASS.R: 02 to 04, master, referee, 05, figures, tables and the verifier ====\n")
-  source("FINAL_PASS.R")
+  cat("\n==== clean_session_run.R: 02 to 04, master, employer checks, 05, figures, tables and the verifier ====\n")
+  source("clean_session_run.R")
   cat("\n==== Post-pass stages through RUN_ALL.R ====\n")
   # v-v7, 7 December 2026: 07 runs after 06.
-  RUN_STAGES <- c("robust", "referee8", "06", "07", "screen", "figures", "tables", "verify",
+  RUN_STAGES <- c("robust", "couple_clustering", "06", "07", "screen", "figures", "tables", "verify",
                   "counts")
   source("RUN_ALL.R")
   cat("\nReal-mode pipeline complete.\n")
@@ -132,13 +132,13 @@ r <- run_child("00c", file.path(REPO_ROOT, "tests", "00c_check_synthetic_panel.R
 if (r$status != 0) { show_tail(r$console); stop("tests/00c_check_synthetic_panel.R failed.", call. = FALSE) }
 cat("  schema and invariant checks passed (R/run_logs/run_all_00c_console.log)\n")
 
-# The stage table, in the order of FINAL_PASS.R and the post-pass stages.
-# FINAL_PASS.R draws the figures and tables before robust, referee8 and 06,
-# and RUN_ALL.R redraws them after; here they run once, at the end. `pre`
-# mirrors what the authors' drivers run before each script: the referee
-# stage and the figures need the contract in scope, and 05 runs every
+# The stage table, in the order of clean_session_run.R and the post-pass stages.
+# clean_session_run.R draws the figures and tables before the post-pass
+# stages, and RUN_ALL.R redraws them after; here they run once, at the end. `pre`
+# mirrors what the authors' drivers run before each script: the employer
+# checks and the figures need the contract in scope, and 05 runs every
 # block. TD03_LEDGER_RESET goes to the first ledger contributor, as
-# RUN_ALL.R does on a full pass. Pre_analysis_diagnostics2.R writes
+# RUN_ALL.R does on a full pass. pre_analysis_diagnostics.R writes
 # headline_figures.csv, which paper_tables.R reads.
 SYN_STAGES <- list(
   list(id = "02",       script = "02fte_experience.R"),
@@ -146,27 +146,27 @@ SYN_STAGES <- list(
   list(id = "03b",      script = "03b_fee_descriptives.R"),
   list(id = "03c",      script = "03c_experience_units.R",
        pre = if (SYNTH_FULL) "" else "DML_FAST <- TRUE; DML_REPS <- 1L; DML_FOLDS <- 2L; "),
-  list(id = "04",       script = "04financing_space.R"),
+  list(id = "04",       script = "04_place_time_fees.R"),
   list(id = "master",   script = "MASTER_training_y.R"),
-  # The referee bootstrap draws 1000 replicates in the published run.
-  list(id = "referee",  script = "REFEREE_RUN.R",
-       pre = paste0('source("00_contract.R"); panel <- td_frame(context = "referee"); ',
+  # The employer checks' bootstrap draws 1000 replicates in the published run.
+  list(id = "employer_checks",  script = "employer_profile_checks.R",
+       pre = paste0('source("00_contract.R"); panel <- td_frame(context = "employer_checks"); ',
                     if (SYNTH_FULL) "" else "BOOT_R <- 49L; ")),
-  list(id = "05",       script = "05_review_response.R", pre = 'Sys.setenv(RR_BLOCKS = "all"); '),
-  list(id = "pre_analysis", script = "Pre_analysis_diagnostics2.R"),
+  list(id = "05",       script = "05_mechanisms.R", pre = 'Sys.setenv(RR_BLOCKS = "all"); '),
+  list(id = "pre_analysis", script = "pre_analysis_diagnostics.R"),
   list(id = "robust",   script = "robust_30_49.R"),
-  # referee8 checks its roster against fixed real-data counts unless
+  # couple_clustering checks its roster against fixed real-data counts unless
   # R8_ROSTER is set; here it is set from 03a's own roster, so the check
   # still tests that both scripts draw the same roster.
-  list(id = "referee8", script = "referee8_couple_clustering.R",
+  list(id = "couple_clustering", script = "couple_clustering.R",
        pre = paste0(if (SYNTH_FULL) "" else "R8_B <- 49L; ",
                     '.ev <- readRDS(file.path("handoff", "ev.rds")); ',
                     "R8_ROSTER <- c(persons = length(unique(.ev$person_id)), ",
                     "treated = length(unique(.ev$person_id[.ev$treated == 1])), ",
                     "rows = nrow(.ev)); rm(.ev); ")),
-  list(id = "06",       script = "06_revision_inference.R"),
+  list(id = "06",       script = "06_inference.R"),
   # v-v7, 7 December 2026: the estimates the v7 draft adds.
-  list(id = "07",       script = "07_v7_revision.R"),
+  list(id = "07",       script = "07_channels.R"),
   # screen_audit.R writes screen_audit_sa.csv, which paper_tables.R reads for
   # the screen comparison in the appendix.
   list(id = "screen",   script = "screen_audit.R"),
@@ -176,9 +176,9 @@ SYN_STAGES <- list(
   list(id = "tables",   script = "paper_tables.R"))
 
 # Bootstrap sizes. The published runs use 199 or more replicates. A synthetic
-# run only has to exercise the code, so every bootstrap (05, 06, referee and
-# referee8) uses 49 unless SYNTH_FULL=1. For 05 and 06 a value already in
-# the environment wins.
+# run only has to exercise the code, so every bootstrap (employer_checks, 05,
+# couple_clustering, 06 and 07, which falls back on RR_BOOT_B) uses 49 unless
+# SYNTH_FULL=1. For 05, 06 and 07 a value already in the environment wins.
 if (!SYNTH_FULL)
   for (.v in c("REV_BOOT_B", "RR_BOOT_B"))
     if (!nzchar(Sys.getenv(.v))) do.call(Sys.setenv, stats::setNames(list("49"), .v))

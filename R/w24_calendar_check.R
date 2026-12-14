@@ -1,7 +1,7 @@
 # =============================================================================
 # w24_calendar_check.R  -  does the HILDA calendar count leave as time in a job?
 # -----------------------------------------------------------------------------
-# WHY THIS EXISTS. The review-response analyses (R3 in 05_review_response.R)
+# WHY THIS EXISTS. The review-response analyses (R3 in 05_mechanisms.R)
 # control for the share of the year in a job, fy_share_employed, built from
 # _capj, and read it as exposure to the employer. That reading needs the
 # calendar to count a spell of leave as time in a job. If it counted leave as
@@ -49,14 +49,14 @@ arrange   <- dplyr::arrange;   count     <- dplyr::count
 lag       <- dplyr::lag
 
 # ---- the input file, resolved before any log opens ---------------------------
-# The default is the loader's own folder: LOADING_ND3_v3.R sets project_dir to
-# the HILDA_project folder below and reads file.path(project_dir, "dta_files").
+# The default is the folder of raw .dta files that 01_build_panel.R reads:
+# HILDA_DATA_DIR when it is set, and dta_files/ in the working directory if not.
 # Two overrides let the path travel to another machine without a diff, as
 # HILDA_ROOT does for the project root. A W24_FILE assigned before sourcing
 # wins, then the HILDA_W24_FILE environment variable, then the default. A
 # missing file stops here, so no log is left open behind the error.
-W24_DEFAULT <- file.path("C:/Users/tur277/OneDrive - CSIRO/Documents - Copy",
-                         "Y2025/HILDA_project/dta_files/Combined_x240c.dta")
+W24_DEFAULT <- file.path(Sys.getenv("HILDA_DATA_DIR", "dta_files"),
+                         "Combined_x240c.dta")
 W24_FILE <- if (exists("W24_FILE")) W24_FILE else
   Sys.getenv("HILDA_W24_FILE", unset = W24_DEFAULT)
 if (!nzchar(W24_FILE) || !file.exists(W24_FILE))

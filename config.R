@@ -33,7 +33,7 @@ if (!file.exists(file.path(PIPELINE_DIR, "00_contract.R")))
 #   with the real panel's schema, so the pipeline runs without the restricted
 #   HILDA release. Results are illustrative and are NOT the paper's estimates.
 # "real": the panel comes from the restricted release through
-#   LOADING_ND3_v3.R. Only approved HILDA users can run this mode.
+#   01_build_panel.R. Only approved HILDA users can run this mode.
 # Override without editing: DATA_MODE=real Rscript run_all.R
 DATA_MODE <- tolower(Sys.getenv("DATA_MODE", unset = "synthetic"))
 if (!DATA_MODE %in% c("synthetic", "real"))
@@ -80,8 +80,8 @@ if (!nzchar(Sys.getenv("SYNTH_SEED"))) Sys.setenv(SYNTH_SEED = "20261021")
 # ── Synthetic run options ────────────────────────────────────────────────────
 # SYNTH_FULL=1 runs the slow steps at the published settings: 03c's twenty
 # DML arms with random forests instead of a quick lasso pass, and the
-# bootstraps in 05, 06, the referee stage and referee8 at their published
-# sizes instead of 49 replicates.
+# bootstraps in the employer checks, 05, couple clustering, 06 and 07 at
+# their published sizes instead of 49 replicates.
 # SYNTH_KEEP_GOING=1 runs every stage even after one fails.
 SYNTH_FULL       <- identical(Sys.getenv("SYNTH_FULL"), "1")
 SYNTH_KEEP_GOING <- identical(Sys.getenv("SYNTH_KEEP_GOING"), "1")

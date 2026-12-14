@@ -21,8 +21,8 @@
 #
 # HOW IT CONNECTS. Nothing here fits a model. It reads two fitted
 # fixest::feols(... ~ sunab(cohort, wave) | ...) objects, one per sex, which
-# CS_event_study.R, training_event_study.R, 05_review_response.R and
-# 06_revision_inference.R already produce. sa_patches.R says where each call
+# CS_event_study.R, training_event_study.R, 05_mechanisms.R and
+# 06_inference.R already produce. sa_patches.R says where each call
 # goes.
 #
 #   sa_cells(m)                 the cohort-by-event cells of one fit: est, n, V
@@ -37,7 +37,7 @@
 # stops if it does not reproduce coef(m), so a fixest version that aggregates
 # differently fails here rather than producing a wrong gap. sa_common_gap()
 # reports the separate-weight estimate, which must equal what the pipeline
-# published before this change; 06_revision_inference.R checks that.
+# published before this change; 06_inference.R checks that.
 # =============================================================================
 
 suppressPackageStartupMessages(library(dplyr))

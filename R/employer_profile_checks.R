@@ -1,5 +1,5 @@
 # =====================================================================
-# REFEREE_RUN.R   revision 4
+# employer_profile_checks.R   revision 4
 #
 # Produces the numbers the referee response needs and cannot supply from
 # the existing artefacts. Nothing here is a rewrite; each block answers
@@ -96,7 +96,7 @@ suppressPackageStartupMessages({ library(dplyr) })
 # 03a's session, and a module that errored before its finisher leaves a
 # sink open; opening another on top writes this run into that module's
 # transcript and names it for a script that was not running. The pattern
-# is 04financing_space.R's: record the incoming depth, open only at zero,
+# is 04_place_time_fees.R's: record the incoming depth, open only at zero,
 # unwind only to what was recorded.
 #
 # rr_log_close() IS EXPOSED because a block that stops mid-run leaves the
@@ -113,7 +113,7 @@ if (.rr_owns_sink) {
     file.path(if (exists("PROJ_ROOT")) PROJ_ROOT else getwd(), "run_logs")
   dir.create(.rr_dir, showWarnings = FALSE, recursive = TRUE)
   .rr_log <- file.path(.rr_dir, paste0(
-    "REFEREE_RUN_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".log"))
+    "employer_profile_checks_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".log"))
   sink(.rr_log, split = TRUE)
   cat("Log: ", .rr_log, "\n", sep = "")
   cat("  (standalone run; this file owns the sink and will close it)\n")
@@ -206,7 +206,7 @@ if (!(exists("panel") && is.data.frame(panel))) {
     cat("NOTE: event_col() is still not in scope, so block B will skip.\n")
   if (exists("td_frame", mode = "function"))
     panel <- td_frame(need_cols = c("person_id", "wave", "female", "ever_parent"),
-                      context = "REFEREE_RUN")
+                      context = "employer_profile_checks")
 }
 .panel <- if (exists("panel") && is.data.frame(panel)) panel else NULL
 if (is.null(.panel))
@@ -414,8 +414,8 @@ if (!all(.need_a %in% names(.panel))) {
   cat("  of experience. It is constant, which is the point: the table is a\n")
   cat("  line evaluated at six places and should be presented as one.\n")
 
-  .out(.d,  "referee_A_crosspartial_se.csv")
-  .out(.co, "referee_A_crosspartial_coefs.csv")
+  .out(.d,  "empcheck_A_crosspartial_se.csv")
+  .out(.co, "empcheck_A_crosspartial_coefs.csv")
   rm(.w, .want, .ctrl, .alt, .missing_ctrl, .one, .fits, .prof, .co, .d)
 }
 
@@ -424,7 +424,7 @@ if (!all(.need_a %in% names(.panel))) {
 #
 # THE REFEREE'S 22.3 PER CENT IS RIGHT, and revision 1's comment here was
 # wrong to call the manuscript figure superseded. The two numbers are one
-# quantity on two denominators. Pre_analysis_diagnostics2_v7.R ITEM 12
+# quantity on two denominators. pre_analysis_diagnostics_v7.R ITEM 12
 # computes the match rate over the 2,388 transitions where the life-event
 # item is OBSERVED and gets 88.0 per cent same-wave, so 12 unmatched. The
 # manuscript computes it over all 2,704 transitions, counting an
@@ -455,7 +455,7 @@ if (!all(.need_a %in% names(.panel))) {
 
 .bcol <- tryCatch(
   if (exists("event_col", mode = "function"))
-    event_col("had_birth_this_wave", site = "REFEREE_RUN.R", want = "birth")
+    event_col("had_birth_this_wave", site = "employer_profile_checks.R", want = "birth")
   else NA_character_, error = function(e) NA_character_)
 .need_b <- c("person_id", "wave", "female", "ever_parent", "employed")
 .ycol <- intersect(c("jttpewt_any", "jttpewt_obs"), names(.panel))[1]
@@ -509,7 +509,7 @@ if (is.na(.ycol) || !all(.need_b %in% names(.panel))) {
   cat("  frame is employed-gated and uses its own cohort rule, so neither\n")
   cat("  row need equal ITEM 12 exactly. A large divergence on either row\n")
   cat("  is a frame problem worth chasing; a point or two is not.\n")
-  .out(.share, "referee_B_validation_share.csv")
+  .out(.share, "empcheck_B_validation_share.csv")
 
   .fit <- function(dd, lab) {
     m <- fixest::feols(
@@ -587,7 +587,7 @@ if (is.na(.ycol) || !all(.need_b %in% names(.panel))) {
     cat("  female, employed or the outcome, so only the wide frame is fitted.\n")
   }
   .res <- rbind(.res, .evb)
-  .out(.res, "referee_B_validated_births.csv")
+  .out(.res, "empcheck_B_validated_births.csv")
   rm(.b, .hit, .seen, .tr, .share, .fit, .e, .res)
   rm(list = intersect(c(".evb", ".eb", ".ee"), ls(all.names = TRUE)))
 }
@@ -626,7 +626,7 @@ if (!all(c("person_id", "wave", "female", "ever_parent") %in% names(.panel))) {
   cat("  A small D means the two arms aggregate over nearly the same cohorts\n")
   cat("  and the difference is a treatment difference. A large one means the\n")
   cat("  paper has to say which cohorts each arm is weighted toward.\n")
-  .out(.cw, "referee_C_cohort_weights.csv")
+  .out(.cw, "empcheck_C_cohort_weights.csv")
   rm(.tr, .cw, .ks)
 }
 
@@ -688,7 +688,7 @@ if (is.na(.static) || is.na(.sa)) {
   cat(sprintf("\n  absolute difference: %.6f\n", abs(.static - .sa)))
   cat(sprintf("  they agree to %d decimal places\n",
               as.integer(max(0, floor(-log10(max(abs(.static - .sa), 1e-12)))))))
-  .out(.cmp, "referee_D_estimator_comparison.csv")
+  .out(.cmp, "empcheck_D_estimator_comparison.csv")
   rm(.cmp)
 }
 cat("\n  The recommendation stands on its own: lead with the cohort-robust\n")
@@ -743,7 +743,7 @@ if (!length(.cand)) {
   cat("  weaker version: restrict to person-waves with no job change since\n")
   cat("  the wave before the birth, which holds the employer fixed without\n")
   cat("  identifying it. Either is more than the paper currently offers.\n")
-  .out(.tab, "referee_E_job_identifiers.csv")
+  .out(.tab, "empcheck_E_job_identifiers.csv")
   rm(.tab, .empty)
 }
 rm(.pat, .cand)
@@ -895,7 +895,7 @@ if (!exists(".ycol") || is.na(.ycol)) .skip(3, "no jttpewt outcome resolved") el
     cat("  block's own frame and only their ratio belongs in the paper.\n")
   }
   .r <- rbind(.r, .rev)
-  .out(.r, "referee_F_stable_employer.csv")
+  .out(.r, "empcheck_F_stable_employer.csv")
   rm(.g, .fit2, .rows, .r)
   rm(list = intersect(c(".rev", ".gev", ".rows_e", ".jc_ev", ".tn_ev"),
                       ls(all.names = TRUE)))
@@ -935,7 +935,7 @@ rm(.jc, .tn)
 # THE FRAME, said once. Rows are employed person-waves with both training
 # items observed, and the SELF-EMPLOYED ARE RETAINED, which matches
 # 03_common.R and the headline arm and differs from
-# training_funding_divergence.R, whose make_arm() drops them. That is a
+# paid_own_divergence.R, whose make_arm() drops them. That is a
 # contract difference and not an error, but it is the reason the base
 # here will not equal the base there, and it should be stated wherever
 # these shares are quoted. The pre-birth window is k in [-3, -1] on
@@ -1067,7 +1067,7 @@ if (any(is.na(c(.fee, .rel, .own)))) {
   print(.states, row.names = FALSE, digits = 4)
   cat("\n  point estimates:\n")
   print(round(.pt, 3))
-  .out(.states, "referee_G_fee_states.csv")
+  .out(.states, "empcheck_G_fee_states.csv")
 
   # -------------------------------------------------------------------
   # CLUSTER BOOTSTRAP ON PERSONS. The four estimates come off the same
@@ -1239,9 +1239,9 @@ if (any(is.na(c(.fee, .rel, .own)))) {
                 isTRUE(.v_fee$excludes_zero),
                 .p_ord >= 0.5),
       stringsAsFactors = FALSE)
-    .out(.ci,      "referee_G_fee_states_boot.csv")
-    .out(.probs,   "referee_G_fee_states_probs.csv")
-    .out(.verdict, "referee_G_fee_states_verdict.csv")
+    .out(.ci,      "empcheck_G_fee_states_boot.csv")
+    .out(.probs,   "empcheck_G_fee_states_probs.csv")
+    .out(.verdict, "empcheck_G_fee_states_verdict.csv")
     rm(.ids, .rowi, .len, .bs, .ok, .ci, .lo, .hi, .t0, .p_ord, .probs,
        .g1, .v_conc, .v_share, .v_fee, .verdict)
   }
@@ -1414,8 +1414,8 @@ if (any(is.na(c(.fee, .rel, .own)))) {
     .states_r$dshare <- unname(.ptr[paste0("dshare_", .wk)])
     cat("\n  Roster states, base against fall:\n")
     print(.states_r, row.names = FALSE, digits = 4)
-    .out(.states_r, "referee_G_fee_states_roster.csv")
-    .out(.gr_fit,   "referee_G_fee_states_roster_fit.csv")
+    .out(.states_r, "empcheck_G_fee_states_roster.csv")
+    .out(.gr_fit,   "empcheck_G_fee_states_roster_fit.csv")
 
     # ---- the frames, counted -----------------------------------------
     # Parents whose birth the wider arm never sees, so post stays 0 for
@@ -1442,7 +1442,7 @@ if (any(is.na(c(.fee, .rel, .own)))) {
     cat("  n_parent_controls counts persons who are parents in the wider arm but\n",
         "  whose birth it never sees, so it treats all their waves as untreated.\n",
         sep = "")
-    .out(.frames, "referee_G_fee_states_frames.csv")
+    .out(.frames, "empcheck_G_fee_states_frames.csv")
 
     # ---- the bootstrap, as above, on the roster ----------------------
     if (.B > 0) {
@@ -1501,8 +1501,8 @@ if (any(is.na(c(.fee, .rel, .own)))) {
       cat(sprintf("\n  Roster verdict: index %.3f [%.3f, %.3f], %s one.\n",
                   .vc$point, .vc$lo, .vc$hi,
                   if (.vc$lo > 1) "EXCLUDES" else "includes"))
-      .out(.ci_r,    "referee_G_fee_states_roster_boot.csv")
-      .out(.probs_r, "referee_G_fee_states_roster_probs.csv")
+      .out(.ci_r,    "empcheck_G_fee_states_roster_boot.csv")
+      .out(.probs_r, "empcheck_G_fee_states_roster_probs.csv")
     }
 
     # ---- v-G-roster-4, 18 October: the own-time arm, split on these rows ----
@@ -1544,8 +1544,8 @@ if (any(is.na(c(.fee, .rel, .own)))) {
     print(.own_sum, row.names = FALSE, digits = 4)
     cat(sprintf("  own time alone plus mixed: %+.4f against the arm's %+.4f%s\n", .ow_pm, .ow_tot,
                 if (abs(.ow_pm - .ow_tot) > 1e-8) "  *** CHECK: they should be equal" else ""))
-    .out(.own_split, "referee_G_owntime_split.csv")
-    .out(.own_sum,   "referee_G_owntime_summary.csv")
+    .out(.own_split, "empcheck_G_owntime_split.csv")
+    .out(.own_sum,   "empcheck_G_owntime_summary.csv")
     rm(.gse, .gb, .grp, .ow_tot, .ow_pm, .ow_bsh)
 
     # ---- the paper's registry ----------------------------------------
@@ -1560,7 +1560,7 @@ if (any(is.na(c(.fee, .rel, .own)))) {
         if (is.null(.bt)) .bt <- attr(.evframe, "build_tag")
         if (is.null(.bt)) .bt <- NA_character_
         .reg <- function(df, prefix, part, digits = NULL)
-          pn_register_csv(df, prefix = prefix, part = part, script = "REFEREE_RUN.R",
+          pn_register_csv(df, prefix = prefix, part = part, script = "employer_profile_checks.R",
                           build_tag = .bt, id = names(df)[1], digits = digits)
         .reg(.gr_fit[, c("state", "est", "se", "ci_lo", "ci_hi", "base_rate", "n")],
              "Gr", "G_roster_fit", digits = c(n = 0))
@@ -1615,25 +1615,25 @@ cat("third: read against its own base the fee decomposition reverses its\n")
 cat("second conclusion. C, E and F change what the paper admits. D is a\n")
 cat("decision already made and only needs carrying out.\n")
 cat("\nWhat this run wrote, if WRITE_REPORT was TRUE:\n")
-cat("  referee_A_crosspartial_se.csv        the six evaluated horizons\n")
-cat("  referee_A_crosspartial_coefs.csv     the two coefficients behind them\n")
-cat("  referee_B_validation_share.csv       both denominators\n")
-cat("  referee_B_validated_births.csv       three arms\n")
-cat("  referee_C_cohort_weights.csv         birth-wave shares by sex\n")
-cat("  referee_D_estimator_comparison.csv   static against cohort-robust\n")
-cat("  referee_E_job_identifiers.csv        the column probe\n")
-cat("  referee_F_stable_employer.csv        three arms\n")
-cat("  referee_G_fee_states.csv             base, fall and index by state\n")
-cat("  referee_G_fee_states_boot.csv        intervals with explicit flags\n")
-cat("  referee_G_fee_states_probs.csv       directional probabilities\n")
-cat("  referee_G_fee_states_verdict.csv     what the intervals license\n")
-cat("  referee_G_fee_states_roster.csv      the same, on the event-study roster\n")
-cat("  referee_G_fee_states_roster_fit.csv  every roster state, with clustered SEs\n")
-cat("  referee_G_fee_states_roster_boot.csv roster intervals\n")
-cat("  referee_G_fee_states_roster_probs.csv roster directional probabilities\n")
-cat("  referee_G_fee_states_frames.csv      the two frames, counted\n")
-cat("  referee_G_owntime_split.csv          the own-time arm split, roster\n")
-cat("  referee_G_owntime_summary.csv        its shares of base and decline\n")
+cat("  empcheck_A_crosspartial_se.csv        the six evaluated horizons\n")
+cat("  empcheck_A_crosspartial_coefs.csv     the two coefficients behind them\n")
+cat("  empcheck_B_validation_share.csv       both denominators\n")
+cat("  empcheck_B_validated_births.csv       three arms\n")
+cat("  empcheck_C_cohort_weights.csv         birth-wave shares by sex\n")
+cat("  empcheck_D_estimator_comparison.csv   static against cohort-robust\n")
+cat("  empcheck_E_job_identifiers.csv        the column probe\n")
+cat("  empcheck_F_stable_employer.csv        three arms\n")
+cat("  empcheck_G_fee_states.csv             base, fall and index by state\n")
+cat("  empcheck_G_fee_states_boot.csv        intervals with explicit flags\n")
+cat("  empcheck_G_fee_states_probs.csv       directional probabilities\n")
+cat("  empcheck_G_fee_states_verdict.csv     what the intervals license\n")
+cat("  empcheck_G_fee_states_roster.csv      the same, on the event-study roster\n")
+cat("  empcheck_G_fee_states_roster_fit.csv  every roster state, with clustered SEs\n")
+cat("  empcheck_G_fee_states_roster_boot.csv roster intervals\n")
+cat("  empcheck_G_fee_states_roster_probs.csv roster directional probabilities\n")
+cat("  empcheck_G_fee_states_frames.csv      the two frames, counted\n")
+cat("  empcheck_G_owntime_split.csv          the own-time arm split, roster\n")
+cat("  empcheck_G_owntime_summary.csv        its shares of base and decline\n")
 rm(.fmt, .hdr, .skip, .out, .outdir, .find_art, .panel, .need_a, .need_b,
    .bcol, .have_fixest, .have_tidyr)
 if (exists(".ycol")) rm(.ycol)

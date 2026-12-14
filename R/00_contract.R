@@ -6,7 +6,7 @@
 # WHY THIS EXISTS. Three failures in this project were the same failure:
 #
 #   mde()   defined in 03training_designs.R (vectorised, parameterised on
-#           POWER/ALPHA) and again in training_funding_divergence.R (scalar,
+#           POWER/ALPHA) and again in paid_own_divergence.R (scalar,
 #           hard-coded 5%/80%). The second sourced later, so it won, and the
 #           master died 1,300 lines away in a block that uses neither script.
 #   ev      built by 03training_designs.R and picked up by MASTER_training.R
@@ -68,14 +68,9 @@ arrange <- dplyr::arrange;     count     <- dplyr::count;  lag <- dplyr::lag
 # environment variable rather than by editing the default, so the path
 # travels to another machine without a diff.
 #
-# v26. TWO COPIES, ONE ROOT PER RUN, AND A SPLIT STOPS. The project exists
-# twice, in C:/Users/tur277/TG and in OneDrive under Desktop/WG/TG. The
-# default used to be the OneDrive copy, so a fresh session without
-# HILDA_ROOT wrote there even when it was started in the local copy. On 24
-# and 25 September 04, Referee 8 and paper_tables did exactly that, while
-# the master, the event studies and the manuscript used the local copy, and
-# one tables run built its macros from a stale frame it found there. The
-# default is now the local copy, and two rules stop it happening again:
+# ONE ROOT PER RUN, AND A SPLIT STOPS. With HILDA_ROOT unset, the root is the
+# working directory, so start R in the project folder. Two rules keep a run
+# from reading one copy of the project and writing another:
 #   1. The log says where the root came from, HILDA_ROOT or the default, so
 #      a stale environment variable shows in every run.
 #   2. A session whose working directory is itself a copy of the project,
@@ -85,8 +80,7 @@ arrange <- dplyr::arrange;     count     <- dplyr::count;  lag <- dplyr::lag
 #      allows a deliberate split.
 PROJ_ROOT_FROM <- if (nzchar(Sys.getenv("HILDA_ROOT"))) "HILDA_ROOT" else "default"
 PROJ_ROOT <- normalizePath(
-  Sys.getenv("HILDA_ROOT",
-             "C:/Users/tur277/TG"),
+  Sys.getenv("HILDA_ROOT", getwd()),
   winslash = "/", mustWork = FALSE)
 
 if (!dir.exists(PROJ_ROOT))
@@ -117,7 +111,7 @@ DIR_TABLES  <- file.path(PROJ_ROOT, "output", "tables")
 
 # WORK THAT IS NOT A DELIVERABLE, and needs somewhere that is not beside one.
 #
-# Pre_analysis_diagnostics2.R writes six .tex fragments and a csv, of which
+# pre_analysis_diagnostics.R writes six .tex fragments and a csv, of which
 # exactly one window's worth is ever kept: they are a triage step whose whole
 # purpose is that most of them are discarded. Sent to DIR_TABLES they sat
 # among the fragments the manuscript \input{}s, and the script's own v7.3
@@ -145,11 +139,12 @@ DIR_DIAG    <- file.path(PROJ_ROOT, "output", "diagnostics")
 #
 # \input resolves relative to the .tex being compiled, so the table folder
 # is the manuscript's neighbour and is derived rather than named twice.
-# v-v8, 8 December 2026: the v8 draft. FINAL_PASS stops when the
+# v-v8, 8 December 2026: the v8 draft. clean_session_run stops when the
 # manuscript cites an appendix table that 05 did not write, and v5 cites the
 # earnings table that v8 drops.
+# v-v9, 14 December 2026: the v9 draft.
 MANUSCRIPT   <- file.path(PROJ_ROOT, "els-cas-templates",
-                          "Motherhood_training_v8.tex")
+                          "Motherhood_training_v9.tex")
 PAPER_TABLES <- file.path(dirname(MANUSCRIPT), "tables")
 
 # AND ITS FIGURES FOLDER, for the same reason and after the same failure.
@@ -241,7 +236,7 @@ td_out <- function(kind = c("designs", "results", "figures", "tables",
 #
 # Three files defined this helper, identically at first and then not. The
 # master was corrected to write into output/results and nothing moved,
-# because training_funding_divergence.R and CS_event_study.R each define
+# because paid_own_divergence.R and CS_event_study.R each define
 # their own at top level and those definitions survive their source() and
 # shadow the caller's for every write that follows. On 9 September that was
 # every write the master makes: timing_paths.csv, training_decomposition.csv,
@@ -845,7 +840,7 @@ TD_FRAME_MUST_HAVE <- c("person_id", "wave", "female", "age",
 # v27. THE BOUNDS ARE SETTINGS NOW, and the reason is what the first run of
 # the removals breakdown showed.
 #
-# THE LOWER BOUND HAS NEVER REMOVED A ROW. LOADING_ND3_v3.R caps experience
+# THE LOWER BOUND HAS NEVER REMOVED A ROW. 01_build_panel.R caps experience
 # at pmax(0, age - 13), so age - experience_years cannot fall below 13 and a
 # bound at 10 cannot bind. The breakdown reports "below 10: 0". Methods
 # describes a two-sided screen of which one side is dead code.
@@ -923,7 +918,7 @@ TD_SAMPLE_RULE <- if (TD_SCREEN_ON) TD_SAMPLE_RULE_SCREEN else "none"
 if (TD_SCREEN_ON) {
   cat("\n  *** SCREENED RUN: ", TD_SAMPLE_RULE,
       "\n      This is the sensitivity run. Its estimates are NOT the paper's",
-      "\n      main estimates, and FINAL_PASS.R will not build the paper from it.\n",
+      "\n      main estimates, and clean_session_run.R will not build the paper from it.\n",
       sep = "")
 } else if (nzchar(Sys.getenv("TD_SAMPLE_LO")) || nzchar(Sys.getenv("TD_SAMPLE_HI"))) {
   cat("\n  NOTE: TD_SAMPLE_LO or TD_SAMPLE_HI is set, but TD_SCREEN is off, so\n",

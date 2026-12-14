@@ -41,7 +41,7 @@
 #                 four faults above would have caught.
 #
 # vm_gate() returns FALSE unless every expected check reported a
-# denominator above zero and none failed, so FINAL_PASS.R can stop on it.
+# denominator above zero and none failed, so clean_session_run.R can stop on it.
 #
 # ---------------------------------------------------------------------
 # HOW TO WIRE IT IN. Three steps, and the third can be done one check at
@@ -310,7 +310,7 @@ vm_summary <- function() {
 }
 
 # TRUE only when every expected check reported a non-empty denominator
-# and none failed. FINAL_PASS.R gates on this.
+# and none failed. clean_session_run.R gates on this.
 vm_gate <- function() {
   d <- if (exists("VM_VERDICTS", envir = globalenv()))
          get("VM_VERDICTS", envir = globalenv()) else vm_summary()
@@ -366,7 +366,7 @@ vm_gate <- function() {
 #  Check 11  ~2083 artefacts-> vm_verdict("11", <artefacts>, <duplicated>, "artefact(s)")
 #
 # Then at the foot of the file, before the footer: vm_summary()
-# And in FINAL_PASS.R, after sourcing the verifier:
+# And in clean_session_run.R, after sourcing the verifier:
 #   if (!vm_gate()) .fp_stop("the verifier did not return a clean denominator
 #                             for every check; see VERDICTS, WITH DENOMINATORS.")
 # =====================================================================

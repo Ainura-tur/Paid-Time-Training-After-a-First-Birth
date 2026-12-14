@@ -1,7 +1,7 @@
 # =============================================================================
 # 00b_make_synthetic_hilda.R
 #
-# Writes SYNTHETIC stand-ins for the analysis panels that LOADING_ND3_v3.R
+# Writes SYNTHETIC stand-ins for the analysis panels that 01_build_panel.R
 # (build v21.49) writes from the restricted HILDA release:
 #
 #   hilda_panel_data_W12_W24_slim.rds   every design (waves 12 to 24)
@@ -1050,7 +1050,7 @@ D$period <- dplyr::case_when(D$year %in% 2015:2019 ~ "Pre_COVID",
 D$female <- as.numeric(D$female)
 
 # ── 19. FINAL SELECT, IN THE LOADER'S ORDER ──────────────────────────────────
-# The 414 columns of LOADING_ND3_v3.R v21.49, in the order of its final
+# The 414 columns of 01_build_panel.R v21.49, in the order of its final
 # select(). The generator stops if any of them is missing.
 col_order <- c(
   "person_id", "xwaveid", "wave", "year", "age", "age_sq", "female",

@@ -50,7 +50,7 @@ cat("=====================================================================\n")
 # TD03_LEDGER_MODULE at the moment it is built, so a row that already
 # names its producer keeps that name and only unowned rows inherit the
 # module that happens to be finishing. The old unconditional assignment
-# is how thirty of 04financing_space.R's rows came to be labelled
+# is how thirty of 04_place_time_fees.R's rows came to be labelled
 # 03a_design_audit, and it would have done it again on the next
 # hand-sourced run of this file.
 if (!is.null(.fin_led) && nrow(.fin_led)) {
@@ -251,7 +251,7 @@ td_check_seals(TD03_MODULE)
 # That guard stops when TD03_MODULE is ABSENT. It cannot stop when the
 # name is STALE, because a leftover value is indistinguishable from a
 # fresh one. On 7 September a session that had finished 03c sourced
-# 03_logging.R by hand before running 04financing_space.R, which sets no
+# 03_logging.R by hand before running 04_place_time_fees.R, which sets no
 # module name of its own; the guard saw 03c's name still sitting there,
 # opened a transcript called 03c_experience_units_20260907_152731.log,
 # and 04's entire run was written into it. Nothing errored and the file

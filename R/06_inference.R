@@ -1,5 +1,5 @@
 # =============================================================================
-# 06_revision_inference.R   The contrasts and standard errors the revision adds
+# 06_inference.R   The contrasts and standard errors the revision adds
 #
 # WHAT IT COMPUTES. The revised manuscript defines twelve macros that no
 # script writes yet. Two are arithmetic on the headline, and paper_tables.R
@@ -28,15 +28,15 @@
 # COUPLE CLUSTERS. A cluster joins each person with every partner the cross-
 # wave partner identifier links to them in any wave, and with the partners of
 # those partners: the connected components of the partner graph. A person
-# never partnered is a cluster alone. referee8_couple_clustering.R keys on the
+# never partnered is a cluster alone. couple_clustering.R keys on the
 # first partner only, so the two definitions differ for anyone with more than
-# one partner, and the log counts them. revision_couple_clusters.csv holds
-# the clusters, so referee8 can read the same ones.
+# one partner, and the log counts them. couple_clusters.csv holds
+# the clusters, so couple_clustering can read the same ones.
 #
 # TWO FRAMES, EACH THE ONE ITS PUBLISHED ESTIMATE USED. The Sun-Abraham blocks
 # rebuild CS_event_study.R's roster from td_frame() with CS's cohort rule. The
 # static designs and the attachment groups use 03a's event frame,
-# handoff/ev.rds, as 05_review_response.R does; without it they fall back to
+# handoff/ev.rds, as 05_mechanisms.R does; without it they fall back to
 # the CS roster and say so.
 #
 # REPRODUCE FIRST. Each value rests on a published estimate, and the script
@@ -56,12 +56,12 @@
 # CS may have run its binned branch on another fixest version.
 #
 # OUTPUTS, in output/diagnostics:
-#   revision_inference_summary.csv   one row per quantity: quantity, macro, value,
+#   inference_summary.csv   one row per quantity: quantity, macro, value,
 #                                    status, block, basis, written, checked (UTC),
 #                                    build_tag, inputs, files. paper_tables.R reads it.
-#   revision_inference_boot.csv      the bootstrap replicates
-#   revision_couple_clusters.csv     person_id, couple, persons in the cluster
-#   revision_financing_path.csv      the Sun-Abraham financing contrast by event
+#   inference_boot.csv      the bootstrap replicates
+#   couple_clusters.csv     person_id, couple, persons in the cluster
+#   paid_own_path.csv      the Sun-Abraham financing contrast by event
 #                                    time, for a figure
 # A run of some blocks replaces their rows and keeps the others. Each kept row
 # is checked again: "inputs" records the published values its block was
@@ -74,7 +74,7 @@
 # groups, which carry the build of handoff/ev.rds, the frame they were fitted
 # on, so an ev.rds older than the panel cannot pass as current.
 #
-# SETTINGS are environment variables, as in 05_review_response.R:
+# SETTINGS are environment variables, as in 05_mechanisms.R:
 #   REV_BOOT_B   couple-bootstrap replicates (default 199; 0 skips the bootstrap).
 #                Below 199 the bootstrap rows are marked "test run" and stay
 #                off the page.
@@ -83,8 +83,8 @@
 #                against them.
 #
 # RUN from the project root after 03a, 03b, CS_event_study.R,
-# training_event_study.R, 05_review_response.R (R11) and MASTER:
-#   source("06_revision_inference.R")
+# training_event_study.R, 05_mechanisms.R (R11) and MASTER:
+#   source("06_inference.R")
 # then paper_tables.R. Each bootstrap replicate fits six Sun-Abraham models,
 # so 199 replicates fit 1,194; the log reports the time to go after the first
 # ten. On one core and a roster of about 63,000 person-waves, a replicate took
@@ -136,11 +136,11 @@ sa_try <- function(m, label) tryCatch(sa_cells(m), error = function(e) {
   NULL })
 
 # ---- the log ------------------------------------------------------------------
-# The contract's logger, as in referee8: it inherits a caller's sink rather
+# The contract's logger, as in couple_clustering: it inherits a caller's sink rather
 # than opening a rival, and the body below closes it on every exit.
 .rv_log <- exists("td_log_open", mode = "function")
 if (.rv_log) {
-  .rv_try <- try(td_log_open("06_revision_inference.R"), silent = TRUE)
+  .rv_try <- try(td_log_open("06_inference.R"), silent = TRUE)
   if (inherits(.rv_try, "try-error"))
     cat("  td_log_open() failed: ", conditionMessage(attr(.rv_try, "condition")),
         "\n  Output goes to the console only.\n", sep = "")
@@ -181,10 +181,10 @@ REV_LEAVE  <- c("on_maternity_leave", "on_parental_leave", "nlf_reason_maternity
 
 DIAG <- if (exists("DIR_DIAG")) DIR_DIAG else file.path(PROJ_ROOT, "output", "diagnostics")
 dir.create(DIAG, showWarnings = FALSE, recursive = TRUE)
-OUT_SUMMARY  <- file.path(DIAG, "revision_inference_summary.csv")
-OUT_BOOT     <- file.path(DIAG, "revision_inference_boot.csv")
-OUT_CLUSTERS <- file.path(DIAG, "revision_couple_clusters.csv")
-OUT_PATH     <- file.path(DIAG, "revision_financing_path.csv")
+OUT_SUMMARY  <- file.path(DIAG, "inference_summary.csv")
+OUT_BOOT     <- file.path(DIAG, "inference_boot.csv")
+OUT_CLUSTERS <- file.path(DIAG, "couple_clusters.csv")
+OUT_PATH     <- file.path(DIAG, "paid_own_path.csv")
 # Times are UTC to the millisecond, so paper_tables.R can compare them with
 # file dates on any machine and in any time zone.
 .rv_now <- function() format(Sys.time(), "%Y-%m-%d %H:%M:%OS3", tz = "UTC")
@@ -195,12 +195,12 @@ cat("  blocks: ", paste(REV_BLOCKS, collapse = ", "), " | bootstrap replicates: 
 # =============================================================================
 # THE PUBLISHED ARTEFACTS, FOUND BY NAME
 # =============================================================================
-# review_response before diagnostics, so a stray copy of an R11 table in
+# mechanisms before diagnostics, so a stray copy of an R11 table in
 # diagnostics/ cannot win over the one 05 writes.
 .rv_dirs <- unique(normalizePath(c(
   get0("DIR_RESULTS", ifnotfound = file.path(PROJ_ROOT, "output", "results")),
   get0("DIR_DESIGNS", ifnotfound = file.path(PROJ_ROOT, "output", "designs")),
-  file.path(DIAG, "review_response"), DIAG, PROJ_ROOT), winslash = "/", mustWork = FALSE))
+  file.path(DIAG, "mechanisms"), DIAG, PROJ_ROOT), winslash = "/", mustWork = FALSE))
 .rv_file <- function(name, quiet = FALSE) {
   p <- file.path(.rv_dirs, name)
   p <- p[file.exists(p)]
@@ -501,7 +501,7 @@ clean_num <- function(x) { x <- unclass(x); attributes(x) <- NULL
 # =============================================================================
 # THE FRAME AND THE COUPLES
 # =============================================================================
-fr <- td_frame(context = "06_revision_inference")
+fr <- td_frame(context = "06_inference")
 if (is.null(attr(fr, "rows_before_screen"))) {
   cat("  the frame carries no screen stamp; applying td_apply_sample_rule()\n")
   fr <- td_apply_sample_rule(fr)
@@ -589,17 +589,17 @@ if (is.finite(.off) && .off > 0.5)
   cat(sprintf(paste0("  *** %.0f%% of partner ids match no person on the frame. Partners outside\n",
                      "      ages 20-55 explain some; most suggests the two id columns differ in\n",
                      "      format. Compare a few values of person_id and partner_id.\n"), 100 * .off))
-# Against referee8's key, the first partner observed: the two agree for a
+# Against couple_clustering's key, the first partner observed: the two agree for a
 # person whose cluster holds at most that one partner.
 .multi <- names(.nodes_per)[.nodes_per >= 3]
 cat(sprintf(paste0("  %s persons sit in a cluster with three or more members, counting ",
-                   "partners off the frame.\n  For them the first-partner key of referee8 ",
+                   "partners off the frame.\n  For them the first-partner key of couple_clustering ",
                    "is narrower than the cluster used here.\n"),
             format(sum(.cl_p %in% .multi), big.mark = ",")))
 if (max(.size) > 20L)
   cat("  *** The largest cluster holds ", max(.size), " people. Serial partnering rarely\n",
       "      chains that many; check partner_id for a reused id before trusting the\n",
-      "      couple-robust standard errors. revision_couple_clusters.csv lists them.\n", sep = "")
+      "      couple-robust standard errors. couple_clusters.csv lists them.\n", sep = "")
 .ids <- pn$person_id[!duplicated(.pid)]
 .cl_o <- unname(CLUSTER[.rv_key(.ids)])
 utils::write.csv(data.frame(person_id = as.character(.ids), couple = .cl_o,

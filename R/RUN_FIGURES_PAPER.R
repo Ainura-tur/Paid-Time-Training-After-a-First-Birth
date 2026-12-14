@@ -18,10 +18,10 @@
 #                                caption are still in the .tex ready to be
 #                                uncommented, and because the block warns when
 #                                the conditional gap changes sign
-#   SA_financing_contrast        the financing contrast as an event study,
+#   SA_paid_own_contrast        the financing contrast as an event study,
 #                                Section 7.1. v28: new, so the .tex draws it
 #                                only once its float is pasted in. Read from
-#                                06_revision_inference.R's output and written
+#                                06_inference.R's output and written
 #                                only when 06's contrast checks out
 #
 # v26. THE INVENTORY HAD THE PAIR BACKWARDS, and said so in one place while
@@ -52,7 +52,7 @@
 # cell counts (sa_common_weights.R). This file computes none of it: it reads
 # gap and gap_se from training_decomposition.csv and timing_paths.csv, which
 # MASTER_training_y.R now fills from the common-weight series, and the
-# financing path from 06_revision_inference.R, which forms it the same way.
+# financing path from 06_inference.R, which forms it the same way.
 # The one place the old construction could leak in was the which-side band,
 # drawn from the fathers' line to the mothers' line: that is each arm on its
 # own weights. It is now drawn as the common-weight gap measured from the
@@ -871,7 +871,7 @@ if (!is.na(.exp) && !is.na(.pd) && "group_3way_women" %in% names(d)) {
   .n_pre <- sum(d$female == 1 & d$group_3way_women == "never_mothers",
                 na.rm = TRUE)
   # THE LOADER NOW SHIPS THIS. group_4way_women_life is built once in
-  # LOADING_ND3_v3.R after the cummax fix, with a pre_mothers level so a
+  # 01_build_panel.R after the cummax fix, with a pre_mothers level so a
   # future mother's pre-birth waves are neither a control nor pooled with
   # post-mothers. Rebuilt here only when an older panel is loaded, and the
   # local version is the same rule so the two cannot drift.
@@ -2299,8 +2299,8 @@ cat("  float notes must reconcile the two, which Section 4.3 does.\n")
 # leads. This figure draws the path that both numbers summarize: women less
 # men, by year from the first birth.
 #
-# IT DRAWS NOTHING FROM THE PANEL. The SADDD block of 06_revision_inference.R
-# writes the path to output/diagnostics/revision_financing_path.csv: each
+# IT DRAWS NOTHING FROM THE PANEL. The SADDD block of 06_inference.R
+# writes the path to output/diagnostics/paid_own_path.csv: each
 # sex's coefficients, and the gap with standard errors that add the two
 # sexes' covariance matrices. The panel's build tag is used only to check the
 # path's build. Like the T1 pairs, the figure goes to FIGDIR as pdf and png
@@ -2325,7 +2325,7 @@ cat("  float notes must reconcile the two, which Section 4.3 does.\n")
 # folder for all of them. A failure is reported instead, and the manifest
 # repeats it.
 # =============================================================================
-FC_FIG   <- "SA_financing_contrast"
+FC_FIG   <- "SA_paid_own_contrast"
 # v-v8, 8 December 2026: "paid-time", as the paper says.
 FC_PANEL <- "Paid-time less own-time training"
 FC_COL   <- "#B2182B"     # the gap's colour in the ordering figure
@@ -2348,8 +2348,8 @@ FC_RULE  <- 3             # SE at most this multiple of the birth-wave SE
 }
 
 cat("\n  ", FC_FIG, ": the financing contrast as an event study\n", sep = "")
-.fc_pf  <- .fig_diag("revision_financing_path.csv")
-.fc_sf  <- .fig_diag("revision_inference_summary.csv")
+.fc_pf  <- .fig_diag("paid_own_path.csv")
+.fc_sf  <- .fig_diag("inference_summary.csv")
 .fc_raw <- if (is.na(.fc_pf)) NULL else
   tryCatch(utils::read.csv(.fc_pf, stringsAsFactors = FALSE),
            error = function(e) NULL)
@@ -2372,25 +2372,25 @@ cat("\n  ", FC_FIG, ": the financing contrast as an event study\n", sep = "")
 # \SADddATT, in its order, then the path file's own. 06 writes times in UTC.
 .fc_gate <- function() {
   if (is.na(.fc_pf))
-    return("06_revision_inference.R has not written revision_financing_path.csv")
+    return("06_inference.R has not written paid_own_path.csv")
   if (is.null(.fc_raw) || !all(c("event_time", "gap", "gap_se") %in% names(.fc_raw)))
-    return(paste("revision_financing_path.csv cannot be read, or lacks",
+    return(paste("paid_own_path.csv cannot be read, or lacks",
                  "event_time, gap or gap_se"))
   if (!is.numeric(.fc_raw$event_time) || !is.numeric(.fc_raw$gap) ||
       !is.numeric(.fc_raw$gap_se))
-    return("revision_financing_path.csv has a column that is not numeric")
+    return("paid_own_path.csv has a column that is not numeric")
   if (!any(.fc_raw$event_time %in% 0 & is.finite(.fc_raw$gap) &
            is.finite(.fc_raw$gap_se) & .fc_raw$gap_se > 0))
-    return("revision_financing_path.csv has no usable birth-wave estimate")
+    return("paid_own_path.csv has no usable birth-wave estimate")
   if (is.null(.fc_sum))
-    return(paste("revision_inference_summary.csv is missing, so nothing says",
+    return(paste("inference_summary.csv is missing, so nothing says",
                  "06 reproduced the contrast"))
   if (!all(c("macro", "status", "build_tag", "written", "checked", "files") %in%
            names(.fc_sum)))
-    return("revision_inference_summary.csv has an older layout")
+    return("inference_summary.csv has an older layout")
   r <- .fc_sum[!is.na(.fc_sum$macro) & .fc_sum$macro == "SADddATT", , drop = FALSE]
   if (nrow(r) != 1L)
-    return(sprintf("revision_inference_summary.csv has %d SADddATT rows", nrow(r)))
+    return(sprintf("inference_summary.csv has %d SADddATT rows", nrow(r)))
   if (!identical(r$status, "ok"))
     return(sprintf("06 marked the contrast \"%s\"", r$status))
   b <- if (is.null(.bt)) NA_character_ else as.character(.bt)
@@ -2413,7 +2413,7 @@ cat("\n  ", FC_FIG, ": the financing contrast as an event study\n", sep = "")
     return(sprintf("06 checked the contrast at %s UTC, and %s has changed since",
                    substr(r$checked, 1, 19), paste(basename(moved), collapse = " and ")))
   if (file.mtime(.fc_pf) < wr - 1)
-    return(sprintf(paste("revision_financing_path.csv is older than the run of 06",
+    return(sprintf(paste("paid_own_path.csv is older than the run of 06",
                          "that wrote the contrast, at %s UTC"), substr(r$written, 1, 19)))
   ""
 }
@@ -2422,7 +2422,7 @@ cat("\n  ", FC_FIG, ": the financing contrast as an event study\n", sep = "")
 
 if (nzchar(.fc_withheld)) {
   cat("  *** NOT DRAWN: ", .fc_withheld, ".\n",
-      "      Rerun 06_revision_inference.R (REV_BOOT_B=0 is enough for this\n",
+      "      Rerun 06_inference.R (REV_BOOT_B=0 is enough for this\n",
       "      figure), then this file.\n", sep = "")
   .fc_old <- file.path(FIGDIR, paste0(FC_FIG, ".pdf"))
   if (file.exists(.fc_old))
@@ -2520,7 +2520,7 @@ if (nzchar(.fc_withheld)) {
          caption = .wrap(
            "Sun-Abraham event-study estimates by sex, each against",
            "never-treated controls of the same sex, HILDA Waves 12-24, from",
-           "06_revision_inference.R. Each point is the change from k = -1, the",
+           "06_inference.R. Each point is the change from k = -1, the",
            "omitted reference period. The gap is formed within each",
            "cohort-by-event cell and averaged on common cohort weights.",
            "Bands are 95 percent confidence intervals; the standard errors",
@@ -2573,7 +2573,7 @@ cat("\n", strrep("=", 70), "\n", sep = "")
 # THE alt_ PAIR IS REQUIRED, not optional: the .tex draws it in both
 # event-study figures. .alt is kept as an empty vector so the reporting
 # branch below stays in place for anything genuinely diagnostic added later.
-# v28. SA_financing_contrast is required too, for Section 7.1. It is saved
+# v28. SA_paid_own_contrast is required too, for Section 7.1. It is saved
 # like the T1 pairs, to FIGDIR with no prefix, so it is looked for there.
 .want <- c(.svp_made, "T1_ordering", "T1_which_side_moves",
            "alt_T1_ordering_pooled", "alt_T1_which_side_pooled", FC_FIG)

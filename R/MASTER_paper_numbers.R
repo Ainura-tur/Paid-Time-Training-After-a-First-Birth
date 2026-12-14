@@ -12,7 +12,7 @@
 #   mpn_begin(panel)                  after td_frame() and the compat check
 #   mpn_module_csv("trpost"),
 #   mpn_module_csv("trwin")           after training_event_study.R
-#   mpn_module_csv("dose")            after training_funding_divergence.R
+#   mpn_module_csv("dose")            after paid_own_divergence.R
 #   mpn_module_csv("csatt"),
 #   mpn_module_csv("wptest")          after CS_event_study.R
 #   mpn_side(.te)                     in 8.2b, while .te is in memory
@@ -153,7 +153,7 @@ mpn_begin <- function(panel) {
                 id = c("frame", "sex", "outcome", "k_lo", "k_hi"), mde = TRUE,
                 digits = c(base = 3, n_base = 0, base_pct = 1, pct = 0, pct_se = 1,
                            pct_lo = 0, pct_hi = 0)),
-  dose   = list(file = "dosage_decomposition.csv", from = "training_funding_divergence.R",
+  dose   = list(file = "dosage_decomposition.csv", from = "paid_own_divergence.R",
                 id = c("arm", "outcome"), mde = FALSE,
                 digits = c(part2_pct = 1, lee_lo_pct = 1, lee_hi_pct = 1)),
   csatt  = list(file = "cs_post_period_att.csv", from = "CS_event_study.R",

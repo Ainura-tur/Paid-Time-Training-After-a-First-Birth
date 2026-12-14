@@ -172,7 +172,7 @@ if (!.have_panel) {
   # PANEL_FILE was a bare name resolved against getwd(). Two copies of
   # hilda_panel_data_W12_W24_slim.rds exist, one beside the loader and one in
   # the script folder, and a bare name takes whichever is nearer. That is the
-  # same resolution Pre_analysis_diagnostics2 had, and it is how a script
+  # same resolution pre_analysis_diagnostics had, and it is how a script
   # comes to run on a different file from the one the contract resolved.
   #
   # THE SECOND HALF MATTERS MORE THAN THE PATH. Loading the panel from disk

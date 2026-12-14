@@ -51,7 +51,7 @@
 #
 #   IT WRITES ITS OWN TRANSCRIPT. Revision 5 opened no sink, so RUN_ALL.R,
 #   which checks each stage's newest log, reported "no new log" and could
-#   not read the verdicts. The pattern is REFEREE_RUN.R's: open a log only
+#   not read the verdicts. The pattern is employer_profile_checks.R's: open a log only
 #   when nothing else is recording, and close only what was opened, on
 #   every exit.
 #

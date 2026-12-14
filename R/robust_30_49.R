@@ -119,7 +119,7 @@ tryCatch(local({
 RB_AGE_LO <- 30L
 RB_AGE_HI <- 49L
 RB_TOL    <- 5e-4     # allowed |refit - published| on estimate and SE
-RB_MDE    <- 2.802    # qnorm(.975) + qnorm(.8), as 04financing_space.R
+RB_MDE    <- 2.802    # qnorm(.975) + qnorm(.8), as 04_place_time_fees.R
 K         <- 8L       # CS_event_study.R's binning constant
 WT_EARLY  <- 0:4      # CS_event_study.R's windows
 WT_LATE   <- 5:10

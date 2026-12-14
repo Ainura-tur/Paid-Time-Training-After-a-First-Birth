@@ -50,7 +50,7 @@ if (.ld_standalone) {
   rm(.ld_flags)
   gc()
 } else {
-  cat("LOADING_ND3_v3.R: another transcript is open, so this looks like a\n",
+  cat("01_build_panel.R: another transcript is open, so this looks like a\n",
       "  run inside someone else's session and the workspace is LEFT ALONE.\n",
       "  Output will also be written into that transcript, because the log\n",
       "  below opens with split = TRUE. Set LOADER_STANDALONE <- TRUE to\n",
@@ -61,7 +61,7 @@ if (.ld_standalone) {
 # RE-ENTRANCY. A second entry while the first is still on the stack is
 # always a caller bug, so it stops rather than warns.
 if (isTRUE(get0(".LD_RUNNING", envir = globalenv(), ifnotfound = FALSE)))
-  stop("LOADING_ND3_v3.R is already running in this session. Something ",
+  stop("01_build_panel.R is already running in this session. Something ",
        "sourced it from inside itself, or a guard that should have been ",
        "satisfied by the first run re-fired.", call. = FALSE)
 assign(".LD_RUNNING", TRUE, envir = globalenv())
@@ -2107,12 +2107,13 @@ EMPTYPE_UNPAID_FAMILY <- c(6)
 # the sum is taken before deflating. The extraction below handles both
 # cases: a length-1 value is read directly, a length-2 value is summed.
 
-# THE RAW HILDA RELEASE, AND THE ONLY ABSOLUTE PATH IN THIS FILE. project_dir
+# THE RAW HILDA RELEASE. HILDA_PROJECT_DIR, or the working directory. project_dir
 # is an input root: the .dta files live under it, and nothing but the wave
 # checkpoints is written there. It is not the project. Outputs go to
 # PROJ_ROOT when the contract is loaded and to getwd() otherwise; see
 # .out_path() near the top.
-project_dir <- "C:/Users/tur277/OneDrive - CSIRO/Documents - Copy/Y2025/HILDA_project"
+project_dir <- if (nzchar(Sys.getenv("HILDA_PROJECT_DIR")))
+  Sys.getenv("HILDA_PROJECT_DIR") else getwd()
 # v-replication, 21 October 2026. HILDA_DATA_DIR, when set, names the folder
 # that holds the raw Combined_*.dta files, so a replicator need not edit
 # this file. Unset, the folder is the one above, as before.
@@ -2146,7 +2147,7 @@ if (!dir.create(.ld_dir, showWarnings = FALSE, recursive = TRUE) &&
   .ld_dir <- tempdir()   # never fail a rebuild over logging
   message("could not create run_logs/; logging to ", .ld_dir)
 }
-.ld_file <- file.path(.ld_dir, sprintf("LOADING_ND3_v3_%s.log",
+.ld_file <- file.path(.ld_dir, sprintf("01_build_panel_%s.log",
                                        format(.ld_t0, "%Y%m%d_%H%M%S")))
 .ld_con <- file(.ld_file, open = "wt")
 .ld_sk_out <- sink.number(); .ld_sk_msg <- sink.number(type = "message")
@@ -2170,7 +2171,7 @@ sink(.ld_con, type = "message")
   assign(".ld_closed", TRUE, envir = globalenv())
   el <- round(as.numeric(difftime(Sys.time(), .ld_t0, units = "secs")))
   cat("\n", strrep("=", 78), "\n", sep = "")
-  cat(sprintf("LOADING_ND3_v3.R  %s in %dm %ds\n", status, el %/% 60, el %% 60))
+  cat(sprintf("01_build_panel.R  %s in %dm %ds\n", status, el %/% 60, el %% 60))
   cat(sprintf("  log written to: %s\n",
               normalizePath(.ld_file, winslash = "/", mustWork = FALSE)))
   cat(strrep("=", 78), "\n", sep = "")
@@ -2187,7 +2188,7 @@ reg.finalizer(globalenv(), function(e) {
 }, onexit = TRUE)
 
 cat(strrep("=", 78), "\n", sep = "")
-cat(sprintf("LOADING_ND3_v3.R  started %s\n", format(.ld_t0, "%Y-%m-%d %H:%M:%S")))
+cat(sprintf("01_build_panel.R  started %s\n", format(.ld_t0, "%Y-%m-%d %H:%M:%S")))
 cat(sprintf("  log: %s\n", normalizePath(.ld_file, winslash = "/",
                                          mustWork = FALSE)))
 cat(sprintf("  wd : %s\n", getwd()))
@@ -3040,7 +3041,7 @@ DEPRECATED_NAMES <- c(DEPRECATED_V17, DEPRECATED_V21, DEPRECATED_V219,
 
 # v20: the hard-coded call-site list is REMOVED. Every line number in
 # it had drifted by three to five lines by the v19 rebuild, and it
-# missed Pre_analysis_diagnostics2.R entirely (four sites). A list of
+# missed pre_analysis_diagnostics.R entirely (four sites). A list of
 # line numbers maintained by hand alongside a grep that computes the
 # same thing is a second source of truth that can only rot. The live
 # scan at the end of this file is now the record.

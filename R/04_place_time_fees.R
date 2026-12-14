@@ -1,5 +1,5 @@
 # =====================================================================
-# 04financing_space.R
+# 04_place_time_fees.R
 # ---------------------------------------------------------------------
 # T10. The financing state space: place-and-time crossed with the fee item.
 # T11. Employer investment valued in dollars, with allocation bounds.
@@ -17,7 +17,7 @@
 .fs_nopkg <- .FS_PKGS[!vapply(.FS_PKGS, requireNamespace, logical(1),
                               quietly = TRUE)]
 if (length(.fs_nopkg))
-  stop("04financing_space.R needs ", paste(.fs_nopkg, collapse = " and "),
+  stop("04_place_time_fees.R needs ", paste(.fs_nopkg, collapse = " and "),
        ", which are not installed in this library. T10 needs dplyr for the ",
        "state construction and fixest for the stacked system; T11 needs ",
        "both. Nothing below can run.", call. = FALSE)
@@ -112,7 +112,7 @@ if (.fs_owns_sink) {
   if (!dir.exists(FS_LOG_DIR)) dir.create(FS_LOG_DIR, recursive = TRUE)
   FS_LOG_FILE <- file.path(
     FS_LOG_DIR,
-    format(Sys.time(), "04financing_space_%Y%m%d_%H%M%S.log"))
+    format(Sys.time(), "04_place_time_fees_%Y%m%d_%H%M%S.log"))
   .fs_log_con <- file(FS_LOG_FILE, open = "wt")
   sink(.fs_log_con, split = TRUE)          # console AND file
   sink(.fs_log_con, type = "message")      # warnings, fixest notes
@@ -165,11 +165,11 @@ fs_log_close <- function() {
 # nothing in the log said which build produced it. Print the version and
 # the marker that identifies it, first thing.
 FS_VERSION <- "v2.8 (T11 dollars; ledger reset; merges into training_ledger)"
-cat("\n=== 04financing_space.R ", FS_VERSION, " ===\n", sep = "")
+cat("\n=== 04_place_time_fees.R ", FS_VERSION, " ===\n", sep = "")
 cat("  If the T10 output below says 'place dimension: NOT available' or\n")
 cat("  names states 'released_nofee' rather than 'wp_released_nofee',\n")
 cat("  the file that ran is NOT this one. Check with:\n")
-cat("    any(grepl(\"wp_released\", readLines(\"04financing_space.R\")))\n")
+cat("    any(grepl(\"wp_released\", readLines(\"04_place_time_fees.R\")))\n")
 
 # =====================================================================
 # THE CONTRACT, BEFORE ANYTHING ELSE
@@ -217,7 +217,7 @@ rm(.fs_missing, .fs_still)
 # ownership is settled, so the sink depth this module reasons about is
 # the one that existed when it arrived.
 if (exists("td_log_open", mode = "function"))
-  try(td_log_open("04financing_space.R"), silent = TRUE)
+  try(td_log_open("04_place_time_fees.R"), silent = TRUE)
 
 # ---- host-supplied helpers, with parse-safe fallbacks ---------------
 if (!exists("BM_PROP"))     BM_PROP     <- 0.25
@@ -341,7 +341,7 @@ if (!.have_ledger)
 # call is never reached. Standalone with a bad OUTDIR it dies with
 # "could not find function '.note'" at the exact moment it was trying to
 # tell you the directory was wrong. Same shape as the .src bug in
-# training_funding_divergence.R, and invisible for the same reason.
+# paid_own_divergence.R, and invisible for the same reason.
 
 # v2.5. OWN THE LEDGER ROWS THIS FILE PRODUCES. .rep() dispatches to
 # 03_common.R's report(), so every T10 and T11 row lands in the shared
@@ -353,7 +353,7 @@ if (!.have_ledger)
 # 03_logging.R and 03_finish.R that this file is the module owning the
 # transcript, which it is not: it opens no sink and calls no finisher.
 # The two facts are separate and the accumulator only needs the second.
-TD03_LEDGER_MODULE <- "04financing_space"
+TD03_LEDGER_MODULE <- "04_place_time_fees"
 
 # v2.7. RESET THE SHARED ACCUMULATOR, because this file appends to one it
 # does not own. report() writes into .ledger, a session-level list, and
@@ -1017,7 +1017,7 @@ if (exists("ev") && all(.t11_need %in% names(ev))) {
   
   # ---- wage ----------------------------------------------------------
   # THE LOADER'S LEVEL COLUMN IS real_hourly_wage, NOT hourly_wage_real.
-  # LOADING_ND3_v3.R writes the prefix form for the level and the suffix
+  # 01_build_panel.R writes the prefix form for the level and the suffix
   # form for the log, ln_hourly_wage_real, and v1 of this file tested
   # only the suffix form for both. It found the log, missed the level,
   # and exponentiated something it did not need to.
@@ -1618,10 +1618,10 @@ if (length(.fs_ledger)) {
         x[, .keep, drop = FALSE]
       }
       .mine <- .fs_drop_untagged(.fs_to_shared(.fs_led),
-                                 "04financing_space this run")
+                                 "04_place_time_fees this run")
       .prev <- .fs_drop_untagged(.prev,   "the carried ledger")
-      if (!"module" %in% names(.mine)) .mine$module <- "04financing_space"
-      .mine$module[is.na(.mine$module) | !nzchar(.mine$module)] <- "04financing_space"
+      if (!"module" %in% names(.mine)) .mine$module <- "04_place_time_fees"
+      .mine$module[is.na(.mine$module) | !nzchar(.mine$module)] <- "04_place_time_fees"
       .all <- if (is.null(.prev)) .mine else
         dplyr::bind_rows(.mine, .prev[!(.prev$tag %in% .mine$tag), , drop = FALSE])
       .all <- .all[order(.all$tag), , drop = FALSE]
@@ -1788,7 +1788,7 @@ if (length(.fs_ledger)) {
 }
 rm(.fs_ledger)
 
-cat("\n--- 04financing_space.R complete ---\n")
+cat("\n--- 04_place_time_fees.R complete ---\n")
 
 # =====================================================================
 # CLOSE THE LOG
@@ -1803,7 +1803,7 @@ if (isTRUE(.fs_owns_sink)) fs_log_close()
 
 if (sink.number() != .fs_sink_out_before ||
     sink.number(type = "message") != .fs_sink_msg_before)
-  warning("04financing_space.R left the sink stack unbalanced (output ",
+  warning("04_place_time_fees.R left the sink stack unbalanced (output ",
           .fs_sink_out_before, " -> ", sink.number(), ", message ",
           .fs_sink_msg_before, " -> ", sink.number(type = "message"),
           "). The caller's log may be dead from here on.", call. = FALSE)

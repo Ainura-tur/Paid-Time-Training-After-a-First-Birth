@@ -257,10 +257,10 @@ if (.t_owns_sink) {
 # v28. TD03_LEDGER_MODULE IS CLEARED HERE FOR THE SAME REASON, and it is
 # a risk the module column itself introduced. report() now stamps each
 # ledger row with that variable at build time so a script which is not an
-# 03 module can own its rows; 04financing_space.R sets it and, not being
+# 03 module can own its rows; 04_place_time_fees.R sets it and, not being
 # a module, has no finisher in which to unset it. A warm session that
 # runs 04 and then a module would stamp the module's rows
-# 04financing_space, which is the 25 August failure above running
+# 04_place_time_fees, which is the 25 August failure above running
 # backwards. Every module opens a transcript, so this is the one place
 # guaranteed to execute between them.
 if (exists("TD03_LEDGER_MODULE", envir = globalenv()))

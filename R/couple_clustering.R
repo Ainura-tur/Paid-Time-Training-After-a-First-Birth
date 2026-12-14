@@ -1,5 +1,5 @@
 # =============================================================================
-# referee8_couple_clustering.R
+# couple_clustering.R
 # -----------------------------------------------------------------------------
 # REFEREE POINT 8. The two sex arms are fitted separately and their variances
 # are added:
@@ -69,7 +69,7 @@ lag       <- dplyr::lag
 # THE CONTRACT IS LOADED HERE WHEN THE SESSION LACKS IT, as robust_30_49.R
 # does. This line used to stop instead, which kept the file out of RUN_ALL.R:
 # every stage there runs in a fresh process, with no contract in it. On
-# 5 October that left referee8_summary.csv from 25 September, older than
+# 5 October that left couple_clustering_summary.csv from 25 September, older than
 # the panel, feeding three macros.
 if (!(exists("PROJ_ROOT") && exists("td_frame", mode = "function"))) {
   .c <- c("00_contract.R", file.path("..", "00_contract.R"))
@@ -92,11 +92,11 @@ stopifnot(exists("PROJ_ROOT"), exists("td_frame"))
 # project has been closing. The two csvs it writes carry the values; the log
 # carries how they were arrived at, including the roster assertion.
 #
-# GUARDED AND NESTED-SAFE, the way 04financing_space.R does it. If a caller
+# GUARDED AND NESTED-SAFE, the way 04_place_time_fees.R does it. If a caller
 # already owns a sink, td_log_open() reports that it inherits and opens no
 # second file; if the contract is not loaded at all, this is a no-op and the
 # output goes to the console as before.
-# silent = TRUE HIDES THE ONE THING WORTH KNOWING. 04financing_space.R wraps
+# silent = TRUE HIDES THE ONE THING WORTH KNOWING. 04_place_time_fees.R wraps
 # this call the same way, and on 19 September both this file and
 # paper_tables.R produced no log with no explanation: a sink was already open
 # in the session, so td_log_open() inherited it and wrote nothing of its own.
@@ -106,7 +106,7 @@ stopifnot(exists("PROJ_ROOT"), exists("td_frame"))
 .r8_log <- exists("td_log_open", mode = "function")
 if (.r8_log) {
   .r8_sink0 <- sink.number()
-  .r8_try <- try(td_log_open("referee8_couple_clustering.R"), silent = TRUE)
+  .r8_try <- try(td_log_open("couple_clustering.R"), silent = TRUE)
   if (inherits(.r8_try, "try-error"))
     cat("  td_log_open() failed: ", conditionMessage(attr(.r8_try, "condition")),
         "\n  Output goes to the console only.\n", sep = "")
@@ -128,7 +128,7 @@ if (.r8_log) {
     # script instead, closing nothing. The contract prints its own line
     # saying which branch it took; this only reports that a sink predated
     # the script, which is the fact the sink count can actually support.
-    else if (grepl("referee8", basename(.r8_f)))
+    else if (grepl("couple_clustering", basename(.r8_f)))
       cat("  log: ", .r8_f,
           if (.r8_sink0 > 0)
             paste0("\n  (", .r8_sink0, " sink(s) were already open when this",
@@ -187,7 +187,7 @@ R8_OUT    <- if (exists("DIR_DIAG"))    DIR_DIAG    else R8_IN
 .r8_had_panel <- exists("panel", envir = .r8_env, inherits = FALSE)
 if (.r8_had_panel) .r8_panel_before <- get("panel", envir = .r8_env)
 
-panel <- td_frame(context = "referee8")
+panel <- td_frame(context = "couple_clustering")
 
 # --- the couple key ---------------------------------------------------------
 # THE UNORDERED PAIR, not partner_id itself. partner_id varies by wave when a
@@ -258,7 +258,7 @@ cat(sprintf("\n  roster: %s persons, %s treated, %s person-waves\n",
 # guard was tested by setting R8_ROSTER to 1, 1, 1 before sourcing this file.
 # A session that still holds a test value stops here with a roster that is
 # in fact correct, so the file says which value it checks against.
-# v21.49, 5 OCTOBER. LOADING_ND3_v3.R v21.49 counts own children only, so
+# v21.49, 5 OCTOBER. 01_build_panel.R v21.49 counts own children only, so
 # 03a's roster moved from 10,650 persons, 2,704 treated and 66,719
 # person-waves to 10,838, 2,703 and 67,783. The default follows 03a.
 # v-screen, 14 OCTOBER. 00_contract.R v28 applies no screen by default, so
@@ -282,7 +282,7 @@ if (!all(is.na(R8_ROSTER)) && !identical(as.integer(.got), as.integer(R8_ROSTER)
     cat("  The expected row came from the session, not from this file. If it\n",
         "  was set for a test, run rm(R8_ROSTER) and source the file again.\n",
         sep = "")
-  stop("referee8: the cohort rule here no longer matches the one the ",
+  stop("couple_clustering: the cohort rule here no longer matches the one the ",
        "estimates use. Reconcile against 03_common.R before reading ",
        "anything below.", call. = FALSE)
 }
@@ -421,9 +421,9 @@ if (isTRUE(R8_B > 0)) {
       "  bootstrap SE BELOW the summed one confirms a positive covariance\n",
       "  and a conservative reported interval; above it is the case that\n",
       "  would change the paper.\n", sep = "")
-  utils::write.csv(.res, file.path(R8_OUT, "referee8_gap_bootstrap_se.csv"),
+  utils::write.csv(.res, file.path(R8_OUT, "couple_clustering_gap_bootstrap_se.csv"),
                    row.names = FALSE)
-  cat("  wrote referee8_gap_bootstrap_se.csv\n")
+  cat("  wrote couple_clustering_gap_bootstrap_se.csv\n")
 
   # --- THE HEADLINE NUMBERS, WRITTEN WHERE A MACRO CAN REACH THEM -------
   #
@@ -453,9 +453,9 @@ if (isTRUE(R8_B > 0)) {
               "median bootstrap SE over analytic SE, post-birth horizons"),
     stringsAsFactors = FALSE)
   print(.sum8, row.names = FALSE)
-  utils::write.csv(.sum8, file.path(R8_OUT, "referee8_summary.csv"),
+  utils::write.csv(.sum8, file.path(R8_OUT, "couple_clustering_summary.csv"),
                    row.names = FALSE)
-  cat("  wrote referee8_summary.csv\n")
+  cat("  wrote couple_clustering_summary.csv\n")
   rm(.an, .sum8)
   if (exists(".r0")) rm(.r0)
   if (exists(".g0")) rm(.g0)

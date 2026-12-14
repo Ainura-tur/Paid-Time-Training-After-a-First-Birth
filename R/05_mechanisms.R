@@ -2,7 +2,7 @@
 # v-usspell, 22 October 2026: US spelling in the R16 table notes (fix_us_spelling_05.R).
 # v-posthoc-ledger, 23 October 2026: Appendix I describes post-hoc analyses as the paper does (fix_posthoc_wording_05.R).
 # v-notes-trwin13, 19 October: R16 notes for Tables I.1 and I.3 (apply_notes_trwin13.R).
-# 05_review_response.R  -  estimates requested by the pre-submission review
+# 05_mechanisms.R  -  estimates requested by the pre-submission review
 #
 # WHAT THIS ADDS. One block per item in the review-response plan:
 #   R1  the paid-time margin among full-time women with k = 0 and 1 dropped,
@@ -33,7 +33,7 @@
 #       revised text quotes, built from every result in the handoff
 #
 # EVERYTHING HERE IS POST-HOC. It was designed after unblinding, in response
-# to a review. It writes to output/diagnostics/review_response/ and touches
+# to a review. It writes to output/diagnostics/mechanisms/ and touches
 # neither the ledger, output/results/ nor the manuscript's tables folder, so
 # no number reaches the paper by accident. Move one in deliberately, marked
 # post-hoc. The one exception is R16, which writes the adopted appendix
@@ -69,8 +69,8 @@
 #                    fy_wages), i.e. wsfes, deflated to Wave 24 dollars
 #
 # RUN AFTER 03a and CS_event_study.R. To add it to RUN_ALL.R:
-#   list(id = "05", script = "05_review_response.R", mins = 15,
-#        log = "^05_review_response_",
+#   list(id = "05", script = "05_mechanisms.R", mins = 15,
+#        log = "^05_mechanisms_",
 #        expect = list("reproduction" = "REPRODUCTION: 5 of 5"))
 # =============================================================================
 
@@ -98,13 +98,13 @@ if (!exists("td_get", mode = "function")) {
   rr_c <- rr_c[nzchar(Sys.getenv("HILDA_ROOT", "")) | !startsWith(rr_c, "/")]
   rr_c <- rr_c[file.exists(rr_c)]
   if (!length(rr_c))
-    stop("05_review_response.R needs 00_contract.R. Source it first, or ",
+    stop("05_mechanisms.R needs 00_contract.R. Source it first, or ",
          "set HILDA_ROOT.", call. = FALSE)
   source(rr_c[1])
   rm(rr_c)
 }
 if (exists("td_log_open", mode = "function"))
-  try(td_log_open("05_review_response.R"), silent = TRUE)
+  try(td_log_open("05_mechanisms.R"), silent = TRUE)
 
 # ---- settings ----------------------------------------------------------------
 RR_BOOT_B <- suppressWarnings(as.integer(Sys.getenv("RR_BOOT_B", "199")))
@@ -136,7 +136,7 @@ RR_W_EARLY <- 0:4    # R5 and R6b windows, the paper's wage windows
 RR_W_LATE  <- 5:10
 RR_LEADS   <- -8:-2  # pre-trend joint test
 
-RR_DIR <- td_out("diagnostics", "review_response")
+RR_DIR <- td_out("diagnostics", "mechanisms")
 dir.create(RR_DIR, showWarnings = FALSE, recursive = TRUE)
 rr_path <- function(f) file.path(RR_DIR, f)
 
@@ -163,7 +163,7 @@ rr_unselected <- function(label) {
 }
 # ---- paper numbers ------------------------------------------------------------
 # Every table rr_write() writes is also registered, cell by cell, as its own
-# part of the paper's number registry (output/numbers/05_review_response__
+# part of the paper's number registry (output/numbers/05_mechanisms__
 # <table>.csv), so a run that selects some blocks refreshes only their tables.
 # A key is <prefix>.<row labels>.<column>, with operators spelled out, e.g.
 # R2.all.kge0.E1_O2.proportional.est; key.abs prints the magnitude. The text
@@ -218,7 +218,7 @@ rr_write <- function(x, f) {
   cat("  wrote ", f, "\n", sep = "")
   stem <- sub("\\.csv$", "", f)
   tryCatch(pn_register_csv(x, prefix = if (stem %in% names(RR_PN_PREFIX)) RR_PN_PREFIX[[stem]] else stem,
-                           part = stem, script = "05_review_response.R",
+                           part = stem, script = "05_mechanisms.R",
                            build_tag = rr_build_tag(), digits = RR_PN_DIGITS[[stem]]),
            error = function(e) cat("  *** paper numbers not registered for ", f, ": ",
                                    conditionMessage(e), "\n", sep = ""))
@@ -246,7 +246,7 @@ RR_TOL <- 0.0015
 # =============================================================================
 # 0. THE FRAME
 # =============================================================================
-td_require("ev", context = "05_review_response.R")
+td_require("ev", context = "05_mechanisms.R")
 rr_ev <- as.data.frame(td_get("ev"))
 rr_need <- c("person_id", "wave", "k", "female", "treated", "post",
              "employed", "jttpewt_any", "jttpeot_any")
@@ -299,7 +299,7 @@ rm(rr_bad)
 #
 # The any-place items are coded missing when the respondent reported no
 # training, because the place-and-time questions are put only to trainees.
-# 04financing_space.R reads them the same way, as zero within the asked
+# 04_place_time_fees.R reads them the same way, as zero within the asked
 # population, and so does this file. Employed person-waves are asked.
 rr_has_any <- all(c("training_paid_time", "training_own_time") %in% names(rr_ev))
 rr_emp <- rr_ev %>% filter(employed == 1, !is.na(jttpewt_any))
@@ -331,7 +331,7 @@ if (rr_has_any) {
 # within the asked population, as the _any items are. Unlike own time alone,
 # it is not defined by the absence of paid time, so a fall in paid time does
 # not move it mechanically.
-# ev may not carry the raw item (04financing_space.R recovers the place
+# ev may not carry the raw item (04_place_time_fees.R recovers the place
 # dimension by the residual rule instead), so the frame is tried as well.
 # A derived 0/1 twin (jttopot_any) is used if the loader writes one; the raw
 # code otherwise, read on the same == 1 rule.
@@ -2183,7 +2183,7 @@ rr_block("R15: days of leave in the last twelve months", local({
 # paper_tables.R copies these files there with the rest of the build.
 #
 # v-sync. THE BUILD FOLDER, NOT DIAGNOSTICS. The tables went to
-# diagnostics/review_response/tables/ and were copied to the page by hand, so
+# diagnostics/mechanisms/tables/ and were copied to the page by hand, so
 # paper_tables.R's gate listed all ten as fragments with no generator, and a
 # rerun of R16 could leave the page holding the previous copies. Written
 # beside the other fragments, they travel with the sync and the gate compares
@@ -2202,8 +2202,8 @@ rr_block("R15: days of leave in the last twelve months", local({
 # lets the first tables sit under the introduction.
 if (!rr_run("R16")) rr_unselected("R16 appendix tables") else
 rr_block("R16: appendix tables for the post-hoc analyses", local({
-  prev <- if (exists("td_has", mode = "function") && isTRUE(td_has("review_response")))
-    tryCatch(td_get("review_response"), error = function(e) list()) else list()
+  prev <- if (exists("td_has", mode = "function") && isTRUE(td_has("mechanisms")))
+    tryCatch(td_get("mechanisms"), error = function(e) list()) else list()
   if (!is.list(prev)) prev <- list()
   tabs <- prev; tabs[names(rr$tabs)] <- rr$tabs
   # The resolution paper_tables.R uses for its build folder, TEXDIR.
@@ -2402,12 +2402,14 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
     rows <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
     grp <- tabs[["two_clocks_groups"]]
     ng  <- function(g) if (is.null(grp)) NA else suppressWarnings(as.integer(grp$Freq[grp$Var1 == g][1]))
+    # v-v8c: the first column is headed "Paid-time training". The v8 edit
+    # missed this header, which split the old label over two lines.
     write_table("PH_R14_hours_fixed.tex",
       "Where Hours Did Not Change: Changes from the Second Year after the Birth",
       "tab:ph_hours_fixed",
-      c(" & Employer- & Own time & Level & \\multicolumn{2}{c}{Proportional contrast} \\\\",
+      c(" & Paid-time & Own time & Level & \\multicolumn{2}{c}{Proportional contrast} \\\\",
         "\\cmidrule(lr){5-6}",
-        " & financed & at any place & contrast & Any place & Workplace \\\\"),
+        " & training & at any place & contrast & Any place & Workplace \\\\"),
       rows,
       paste0("Employed person-waves. Panel A compares mothers with fathers, with person and ",
              "wave-by-sex effects; Panel B compares mothers with never-mothers, with person and ",
@@ -2740,7 +2742,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
                setdiff(written, c(order, dropped)))
   if (length(written)) {
     sec <- c("\\section{Further analyses of hours, leave and attachment}",
-             "\\label{sec:app_posthoc}",
+             "\\label{sec:app_further}",
              # v-v8, 8 December 2026: the introduction says what the tables cover,
              # as the v8 draft's own fallback does.
              paste0("The tables in this appendix report the analyses behind ",
@@ -2875,11 +2877,11 @@ cat("  All of it is post-hoc. Nothing here enters the ledger or the paper\n",
 
 # Merged into what an earlier run left, so a run of selected blocks updates
 # its own tables and keeps the rest.
-rr_prev <- if (exists("td_has", mode = "function") && isTRUE(td_has("review_response")))
-  tryCatch(td_get("review_response"), error = function(e) list()) else list()
+rr_prev <- if (exists("td_has", mode = "function") && isTRUE(td_has("mechanisms")))
+  tryCatch(td_get("mechanisms"), error = function(e) list()) else list()
 if (!is.list(rr_prev)) rr_prev <- list()
 rr_prev[names(rr$tabs)] <- rr$tabs
-td_put("review_response", rr_prev)
+td_put("mechanisms", rr_prev)
 rm(rr_prev)
 
 # Each block runs in local(), so its working objects are gone already.
@@ -2887,6 +2889,6 @@ rm(rr_prev)
 rm(list = intersect(c("s", "i", "x", "key", "sev", "s1", "c1", "t8", "tb8", "tc8", "g9",
                      "rr_o4_cand", "rr_o4_col", "x", "x1", "x2"), ls()))
 if (exists("td_check_seals", mode = "function"))
-  td_check_seals("05_review_response.R")
+  td_check_seals("05_mechanisms.R")
 if (exists("td_log_close", mode = "function"))
   try(td_log_close(), silent = TRUE)

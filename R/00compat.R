@@ -484,7 +484,7 @@ if (!exists("COMPAT_SELFTEST")) COMPAT_SELFTEST <- FALSE
 # THE BANNER MUST NOT OUTLIVE THE STOP. cat() is not suppressed by
 # try(silent = TRUE), which suppresses only the error message, so a guard
 # called inside try() printed "*** COMPAT GUARD STOPPED THE RUN ***" and the
-# run carried on. 04financing_space.R did exactly that on every run until
+# run carried on. 04_place_time_fees.R did exactly that on every run until
 # v27, and a banner that lies about halting costs more than no banner,
 # because the reader stops believing the next one.
 #
@@ -700,7 +700,7 @@ firm_size_side <- function(data, side = c("post", "pre")) {
 # two options. The known call sites in this project, from the v20 scan:
 #
 #   03training_designs.R        26 references
-#   Pre_analysis_diagnostics2.R  4 references
+#   pre_analysis_diagnostics.R  4 references
 #   04variable_stability.R       2 references
 #
 # Format: "<file>:<label>" = "pregnancy" or "birth". The label is
@@ -709,7 +709,7 @@ firm_size_side <- function(data, side = c("post", "pre")) {
 EVENT_SITE_DECISIONS <- c(
   # "03training_designs.R:anticipation_window"   = "pregnancy",
   # "03training_designs.R:post_birth_window"     = "birth",
-  # "Pre_analysis_diagnostics2.R:birth_validation" = "birth",
+  # "pre_analysis_diagnostics.R:birth_validation" = "birth",
   # "04variable_stability.R:event_coverage"      = "birth"
 )
 

@@ -63,7 +63,7 @@ dir.create(LOGS, showWarnings = FALSE, recursive = TRUE)
 # file cannot be read, because a check that cannot be evaluated must not
 # fail a stage that ran.
 .fs_declared_version <- function(
-    path = file.path(if (exists("ROOT")) ROOT else ".", "04financing_space.R")) {
+    path = file.path(if (exists("ROOT")) ROOT else ".", "04_place_time_fees.R")) {
   if (!file.exists(path)) return("v[0-9]+\\.[0-9]+")
   ln <- grep("^FS_VERSION <-", readLines(path, warn = FALSE), value = TRUE)
   v  <- regmatches(ln, regexpr("v[0-9]+\\.[0-9]+", ln))
@@ -75,7 +75,7 @@ dir.create(LOGS, showWarnings = FALSE, recursive = TRUE)
 #
 # SOURCED, NOT RUN, and therefore absent from this table: 00_contract.R,
 # 03_logging.R, 03_common.R, 03_finish.R, training_event_study.R,
-# training_funding_divergence.R, CS_event_study.R. Each is pulled in by
+# paid_own_divergence.R, CS_event_study.R. Each is pulled in by
 # the file that needs it. Running them by hand is what produced a
 # transcript named 03_unnamed_caller and, later, one named 03c holding
 # 04's output.
@@ -109,8 +109,8 @@ STAGES <- list(
   # so it stops here rather than run every later stage on the wrong one.
   # "panel unchanged" is left off, because a missing fingerprint baseline
   # fails it with nothing wrong in the panel.
-  list(id = "loader", script = "LOADING_ND3_v3.R", mins = 1,
-       log = "^LOADING_ND3_v3_",
+  list(id = "loader", script = "01_build_panel.R", mins = 1,
+       log = "^01_build_panel_",
        expect = list(
          "panel unchanged"   = "0 column\\(s\\) dropped, 0 added,\\s*\\n?\\s*0 changed",
          "row count"         = "134,131",
@@ -205,11 +205,11 @@ STAGES <- list(
          "arms registered"   = "20 arms added to the ledger",
          "ledger rows"       = "contributes [0-9]+ ledger rows")),
 
-  list(id = "04", script = "04financing_space.R", mins = 1,
-       log = "^04financing_space_",
+  list(id = "04", script = "04_place_time_fees.R", mins = 1,
+       log = "^04_place_time_fees_",
        expect = list(
          # READ FROM THE FILE, NOT TYPED HERE. This said v2\\.6 while
-         # 04financing_space.R declared v2.8, so a current file failed its
+         # 04_place_time_fees.R declared v2.8, so a current file failed its
          # own version check and the summary reported the stage broken when
          # it had worked. A hard-coded expectation goes stale on the next
          # bump by construction, and the thing it is checking is whether the
@@ -247,7 +247,7 @@ STAGES <- list(
          "profile fragment"  = "A5_crosspartial_profile\\.csv",
          "run complete"      = "Run complete")),
 
-  # REFEREE_RUN.R needs revision 4 or later. Revisions up to 3 required
+  # employer_profile_checks.R needs revision 4 or later. Revisions up to 3 required
   # `panel` from 03a's session, which a stage's own process never has, so
   # on 5 October the stage stopped on its first check. Revision 4 loads the
   # contract, the compat guards and the registry's frame itself.
@@ -255,16 +255,16 @@ STAGES <- list(
   # "verdicts written" needs the "wrote" line. The bare file name also
   # appears in the list the script prints at the end, whether or not the
   # file was written, so it passed even when nothing was written.
-  list(id = "referee", script = "REFEREE_RUN.R", mins = 5, slow = TRUE,
-       log = "^REFEREE_RUN_",
+  list(id = "employer_checks", script = "employer_profile_checks.R", mins = 5, slow = TRUE,
+       log = "^employer_profile_checks_",
        expect = list(
          "bootstrap size"    = "1000 of 1000 replicates usable",
-         "verdicts written"  = "wrote [^\\n]*referee_G_fee_states_verdict\\.csv",
+         "verdicts written"  = "wrote [^\\n]*empcheck_G_fee_states_verdict\\.csv",
          "index includes one"= "interval INCLUDES one")),
 
   # THE TWO DIAGNOSTICS paper_tables.R READS FROM output/diagnostics. Until
   # 5 October neither was a stage, so a full pass rebuilt everything else
-  # and left robust_30_49.csv (27 September) and referee8_summary.csv
+  # and left robust_30_49.csv (27 September) and couple_clustering_summary.csv
   # (25 September) behind: their macros described an older panel. Both read
   # MASTER's outputs, so they run after it and before the tables.
   #
@@ -276,18 +276,18 @@ STAGES <- list(
          "reproduces"      = "(?m)^  all full-window fits reproduce the published values\\.",
          "csv written"     = "(?m)^  wrote [^\\n]*robust_30_49\\.csv")),
 
-  # referee8 needs its revision of 5 October: the contract loaded when the
+  # couple_clustering needs its revision of 5 October: the contract loaded when the
   # session lacks it, and the roster default moved to v21.49's 10,838.
-  list(id = "referee8", script = "referee8_couple_clustering.R", mins = 1,
-       log = "^referee8_couple_clustering_",
+  list(id = "couple_clustering", script = "couple_clustering.R", mins = 1,
+       log = "^couple_clustering_",
        expect = list(
          "roster"          = "(?m)^  matches 03a's roster\\.",
-         "summary written" = "(?m)^  wrote referee8_summary\\.csv")),
-  list(id = "06", script = "06_revision_inference.R", mins = 8,
-       log = "^06_revision_inference_",
+         "summary written" = "(?m)^  wrote couple_clustering_summary\\.csv")),
+  list(id = "06", script = "06_inference.R", mins = 8,
+       log = "^06_inference_",
        expect = list("headline" = "(?m)^  REPRODUCED: the headline gap",
                      "wage"     = "(?m)^  REPRODUCED: the wage window",
-                     "summary"  = "(?m)^  wrote [^\\n]*revision_inference_summary\\.csv")),
+                     "summary"  = "(?m)^  wrote [^\\n]*inference_summary\\.csv")),
 
   # v-v7, 7 December 2026. THE ESTIMATES THE v7 DRAFT ADDS: second births,
   # the hours reweighting, job stage, the sharpest test, the censored
@@ -295,8 +295,8 @@ STAGES <- list(
   # outputs of CS_event_study.R and 05, so it runs after 06; the figures and
   # tables stages carry its figures, keys and fragments to the paper. Its
   # person bootstrap draws V7_BOOT_B replicates, 199 unless set.
-  list(id = "07", script = "07_v7_revision.R", mins = 25,
-       log = "^07_v7_revision_",
+  list(id = "07", script = "07_channels.R", mins = 25,
+       log = "^07_channels_",
        expect = list("headline" = "(?m)^  REPRODUCED: the headline Sun-Abraham average")),
 
   # v-screen, 14 October. THE SCREEN AUDIT, after MASTER, because it first
@@ -351,7 +351,7 @@ STAGES <- list(
 
 # ---------------------------------------------------------------------
 # THE RE-BASELINE LIST, EMPTY SINCE 5 OCTOBER. The first pass after
-# LOADING_ND3_v3.R v21.49 moved 03a's event sample and base rate, 03b's
+# 01_build_panel.R v21.49 moved 03a's event sample and base rate, 03b's
 # stacked cell, 04's pre-birth base and MASTER's A5 row and tilt. Their
 # new values are typed into STAGES above. The gap credits in 02 and 03c
 # did not move.
@@ -448,7 +448,7 @@ if (length(bad)) stop("unknown stage(s): ", paste(bad, collapse = ", "))
 # training_ledger.csv accumulates: 03_finish.R merges the running module's
 # rows over whatever the registry already holds, so a tag that has since
 # been renamed survives forever and a module that appends without
-# resetting multiplies. On 7 September three runs of 04financing_space.R
+# resetting multiplies. On 7 September three runs of 04_place_time_fees.R
 # in one session left it holding 150 rows against 90, with T10 at 72 and
 # T11 at 18.
 #
@@ -591,7 +591,7 @@ if (nrow(.moved)) {
 .n_moved <- length(unlist(strsplit(.moved$moved, "; ", fixed = TRUE)))
 # v-screen, 14 October. RUN_ALL_MOVED_OK <- TRUE lets a caller go on past
 # checks that moved AS EXPECTED, and only those; a failed check still stops
-# it. It is for the first FINAL_PASS.R without the screen, where 03c's new
+# it. It is for the first clean_session_run.R without the screen, where 03c's new
 # value cannot be known before the 110 minutes it takes to produce it.
 if (.n_moved > 0L && isTRUE(get0("RUN_ALL_MOVED_OK", ifnotfound = FALSE)))
   cat("\nRUN_ALL_MOVED_OK is TRUE, so the ", .n_moved, " moved check(s) above\n",
@@ -625,7 +625,7 @@ if (length(.f_led)) {
   # the mismatch lines say which module is off and by how much, which is the
   # useful output rather than a failure to suppress.
   .exp <- c("03a_design_audit" = 33L, "03b_fee_descriptives" = 15L,
-            "03c_experience_units" = 20L, "04financing_space" = 30L)
+            "03c_experience_units" = 20L, "04_place_time_fees" = 30L)
   # A MODULE WITH NO ROWS INDEXES TO NA, NOT TO ZERO, and NA propagates
   # through the comparison and prints as "NA rows". Coerced first, so a
   # module that vanished entirely reports 0 and reads as the loss it is.
@@ -633,7 +633,7 @@ if (length(.f_led)) {
   .got[is.na(.got)] <- 0L
   names(.got) <- names(.exp)
   .ran <- c("03a" = "03a_design_audit", "03b" = "03b_fee_descriptives",
-            "03c" = "03c_experience_units", "04" = "04financing_space")
+            "03c" = "03c_experience_units", "04" = "04_place_time_fees")
   .in_pass <- unname(.ran[intersect(names(.ran), want)])
 
   .bad <- names(.exp)[as.integer(.got) != as.integer(.exp)]

@@ -1,5 +1,5 @@
 # =====================================================================
-# training_funding_divergence.R  (v2)
+# paid_own_divergence.R  (v2)
 #
 # Four blocks, one shared sample construction.
 #
@@ -145,7 +145,7 @@ if (!exists(".out_path", mode = "function")) {
 # Sample construction, cohort definition, endpoint binning and clustering
 # mirror training_event_study.R so the numbers match the log.
 #
-# Writes training_funding_divergence_results.rds.
+# Writes paid_own_divergence_results.rds.
 # =====================================================================
 
 stopifnot(requireNamespace("fixest", quietly = TRUE))
@@ -163,7 +163,7 @@ if (!exists("td_frame", mode = "function")) {
          "safe without it.", call. = FALSE)
   source("00_contract.R")
 }
-td_log_open("training_funding_divergence.R")
+td_log_open("paid_own_divergence.R")
 
 
 # --- Configuration ----------------------------------------------------
@@ -354,7 +354,7 @@ tr_data <- td_frame(need_cols = c("person_id", "wave", "female",
 # One use, no assignment anywhere in the file, so the module died here on
 # "object '.src' not found" three lines after successfully resolving its
 # frame. Everything above ran; nothing below it did, including
-# saveRDS(out, .out_path("training_funding_divergence_results.rds")) at the end.
+# saveRDS(out, .out_path("paid_own_divergence_results.rds")) at the end.
 #
 # The failure was near-silent. source_logged() caught it, MASTER_training.R
 # printed one NOTE and carried on, and the run record 800 lines later found
@@ -405,7 +405,7 @@ stopifnot(all(c("person_id","wave","female","ever_parent","employed","age")
 # table. Under a standalone run no fingerprint is declared, the call prints
 # one line and returns, and nothing changes.
 if (exists("assert_analysis_sample"))
-  assert_analysis_sample(tr_data, "training_funding_divergence")
+  assert_analysis_sample(tr_data, "paid_own_divergence")
 
 .missing <- vapply(PAIRS, function(p) !all(p %in% names(tr_data)), logical(1))
 if (any(.missing)) {
@@ -1726,8 +1726,8 @@ if (N_PLACEBO > 0L) {
   }
 } else cat("N_PLACEBO = 0; Block D skipped.\n")
 
-saveRDS(out, .out_path("training_funding_divergence_results.rds"))
-cat("\nSaved training_funding_divergence_results.rds\n")
+saveRDS(out, .out_path("paid_own_divergence_results.rds"))
+cat("\nSaved paid_own_divergence_results.rds\n")
 
 # =====================================================================
 # Reading the output
@@ -1867,5 +1867,5 @@ the approximation.
 # td_check_seals fails if a shared helper was redefined above: the
 # last definition sourced wins and no call site says which is live.
 if (exists("out")) td_put("tfd_results", out)
-td_check_seals("training_funding_divergence.R")
+td_check_seals("paid_own_divergence.R")
 td_log_close()

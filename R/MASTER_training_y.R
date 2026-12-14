@@ -2,7 +2,7 @@
 # DATA AVAILABILITY
 # Raw data: HILDA Survey (Waves 12-24), accessed via the Australian Data Archive
 # (ADA). Researchers must apply via: https://dataverse.ada.edu.au/dataverse/hilda
-# Data inputs (all built by LOADING_ND3_v3.R in a single pass):
+# Data inputs (all built by 01_build_panel.R in a single pass):
 #   hilda_panel_data_W12_W24_slim.rds  (read below)
 #   hilda_panel_data_extended.rds      (read by the sourced modules)
 #   hilda_panel_data_training.rds      (training event study fallback)
@@ -129,7 +129,6 @@
 
 # Set working directory 
 
-#setwd("C:/Users/tur277/OneDrive - CSIRO/Desktop/WG")
 
 # ── Run logging: tee all console output to a timestamped file ────────────────
 # stdout is split (console + file); messages/warnings (incl. fixest NOTEs)
@@ -255,7 +254,7 @@ suppressPackageStartupMessages({
 # so naming it changes nothing about the layout and makes the layout explicit.
 # v26. THE DEFINITION MOVED TO 00_contract.R AND IS SEALED THERE.
 #
-# Correcting it here changed nothing. training_funding_divergence.R and
+# Correcting it here changed nothing. paid_own_divergence.R and
 # CS_event_study.R each define their own .out_path at top level, both source()d
 # above every write this file makes, and a module's top-level definition
 # survives its source() and shadows the caller's. So the corrected helper was
@@ -424,7 +423,7 @@ rm(.td_missing, .td_still)
 # a few hundred bytes and a real log beside it.
 #
 # WHY THE BASELINE IS 0 RATHER THAN 1. .TD_SINK_BASE is recorded the first
-# time the contract loads in a session. Under FINAL_PASS.R that is step 1,
+# time the contract loads in a session. Under clean_session_run.R that is step 1,
 # when no sink is open, so the baseline is 0. This script then opens a sink
 # and re-sources the contract, which leaves the baseline alone. So the sink
 # is above the baseline and unaccounted for, which is exactly the shape of a
@@ -1168,7 +1167,7 @@ panel %>%
 #
 # THREE SMALLER COSTS. 170 MB rewritten into a synced folder on every run,
 # when a OneDrive lock has already killed a stage mid-pass; a file outside
-# every DIR_*, so Check 11 cannot see it and FINAL_PASS.R's vintage scan does
+# every DIR_*, so Check 11 cannot see it and clean_session_run.R's vintage scan does
 # not cover .RData; and no record of which scripts produced it.
 #
 # WHAT REPLACES IT. Nothing, because nothing read it. Where a later script
@@ -1553,13 +1552,13 @@ if (file.exists("training_event_study.R")) {
 # tfd_frame is gone: td_frame() in 00_contract.R resolves the frame for
 # every script, so the caller no longer has to name it. tfd_fast stays,
 # because run LENGTH is a caller decision (Block D is 300 model fits).
-if (file.exists("training_funding_divergence.R")) {
+if (file.exists("paid_own_divergence.R")) {
   options(tfd_fast = TRUE)
-  source_logged("training_funding_divergence.R", "funding contrast + dosage")
+  source_logged("paid_own_divergence.R", "funding contrast + dosage")
   options(tfd_fast = NULL)
   .mpn("mpn_module_csv", "dose")
 } else {
-  cat("  NOTE: training_funding_divergence.R not found; skipped.\n")
+  cat("  NOTE: paid_own_divergence.R not found; skipped.\n")
 }
 
 # v25. THE DOSAGE DECOMPOSITION IS AN ARTEFACT, AND THIS NAMES IT WHEN IT IS
@@ -1577,7 +1576,7 @@ if (file.exists(.dose_f)) {
 } else {
   cat("  *** dosage_decomposition.csv ABSENT. Section 6.5's extensive and\n")
   cat("      intensive margins and their bounds are in the console and in\n")
-  cat("      logs inside training_funding_divergence_results.rds, and in no\n")
+  cat("      logs inside paid_own_divergence_results.rds, and in no\n")
   cat("      file in the units the manuscript quotes. Re-run the v25 module\n")
   cat("      before the next verification pass.\n")
 }
@@ -3015,7 +3014,7 @@ if (!is.null(w_fe_int) && "educ_exp_c:ever_parent" %in% names(coef(w_fe_int))) {
 #   9.3  Not hours alone                         <- the open one, below
 #
 # 9.1 and 9.2 are estimated inside 03training_designs.R and
-# training_funding_divergence.R and are named in the ledger at PART 6. Only
+# paid_own_divergence.R and are named in the ledger at PART 6. Only
 # 9.3 has code here.
 
 # =============================================================================
@@ -3842,8 +3841,8 @@ cat(strrep("#", 80), "\n")
   
   # ── Training funding contrast and dosage margin ────────────────────────────
   .tfd <- tryCatch(get("out", envir = globalenv()), error = function(e) NULL)
-  if (is.null(.tfd) && file.exists(.in_path("training_funding_divergence_results.rds")))
-    .tfd <- tryCatch(readRDS(.in_path("training_funding_divergence_results.rds")),
+  if (is.null(.tfd) && file.exists(.in_path("paid_own_divergence_results.rds")))
+    .tfd <- tryCatch(readRDS(.in_path("paid_own_divergence_results.rds")),
                      error = function(e) NULL)
   if (!is.null(.tfd)) {
     cat("\n", strrep("-", 78), "\n", sep = "")

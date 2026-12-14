@@ -44,14 +44,10 @@
 # Change these two lines to move the tree; nothing else in any script
 # should carry an absolute path.
 #
-# 25 SEPTEMBER: OFF ONEDRIVE. Sync locks stopped runs mid-pass, so the
-# project now lives in C:/Users/tur277/TG and the OneDrive tree under
-# Desktop/WG/TG is retired. These two lines still pointed there, and the
-# export below then set HILDA_ROOT to the old tree in any session that
-# sourced this file, so a session running in C:/Users/tur277/TG split
-# across the two copies until 00_contract.R stopped it.
-ROOT_DEFAULT  <- "C:/Users/tur277/TG"
-PAPER_DEFAULT <- "C:/Users/tur277/TG/els-cas-templates"
+# With HILDA_ROOT unset, the root is the working directory: start R in the
+# project folder, or set HILDA_ROOT.
+ROOT_DEFAULT  <- getwd()
+PAPER_DEFAULT <- file.path(ROOT_DEFAULT, "els-cas-templates")
 
 project_dir <- local({
   .e <- Sys.getenv("HILDA_ROOT")
@@ -198,7 +194,7 @@ sync_paper <- function(what = c("tables", "figures"), quiet = FALSE) {
 # that stops a value leaking into a stage that did not ask for it. Setting
 # it in the session defeats that and makes RUN_ALL open with
 # "*** FLAGS ALREADY SET IN THIS SESSION". Set it by hand only when running
-# 04financing_space.R on its own, outside the pipeline.
+# 04_place_time_fees.R on its own, outside the pipeline.
 PANEL     <- file.path(project_dir, "hilda_panel_data_W12_W24_slim.rds")
 ADDENDUM  <- file.path(project_dir, "output", "fte_experience",
                        "panel_fte_addendum.rds")

@@ -695,7 +695,7 @@ if (RUN_T8 && have_dml && have_add) {
     # WHAT WAS WORTH KEEPING IS KEPT, above and elsewhere. The couple-wave
     # supply and the rows-per-couple arithmetic are printed by the
     # diagnostic that precedes this, and they are the power constraint
-    # that actually binds. Pre_analysis_diagnostics2.R ITEM 2 reports the
+    # that actually binds. pre_analysis_diagnostics.R ITEM 2 reports the
     # same supply from an independent code path: 6,762 couples and 39,150
     # couple-waves on 20-55, of which 5,098 and 23,529 are dual-earner.
     # And the finding that partner_id is not perfectly reciprocal on four

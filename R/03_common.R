@@ -1080,7 +1080,7 @@ report <- function(tag, label, m, term, unit, benchmark = NA_real_,
   # than at close. 03_finish.R used to write module <- TD03_MODULE over
   # every row it found, which is right while the only contributors are the
   # three 03 modules and wrong the moment another script writes into the
-  # same accumulator. 04financing_space.R does: its .rep() dispatches to
+  # same accumulator. 04_place_time_fees.R does: its .rep() dispatches to
   # this function, its rows join .ledger with no owner, and on 6 September
   # a hand-sourced 03_finish.R stamped all thirty of them 03a_design_audit,
   # thirty rows that then persisted through the registry into
@@ -1209,7 +1209,7 @@ cat("=====================================================================\n")
 #   master.
 #
 # THE FIX IS A DECLARED FRAME, not a guard. `if (!exists("panel"))` would
-# reintroduce the exact failure training_funding_divergence.R's header
+# reintroduce the exact failure paid_own_divergence.R's header
 # records: a stale in-memory panel shadowing a rebuilt one, symptom-free.
 # options(td_frame=) makes the caller say so out loud, matching the
 # tfd_frame convention already in use. No option set, the file is read, and

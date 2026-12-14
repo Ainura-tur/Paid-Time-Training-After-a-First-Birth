@@ -1206,7 +1206,7 @@ if (isTRUE(SNAPSHOT)) {
       paste(sprintf("%s %d", names(.cen0), as.integer(.cen0)), collapse = ", "),
       "\n", sep = "")
   .want0 <- c("03a_design_audit", "03b_fee_descriptives",
-              "03c_experience_units", "04financing_space")
+              "03c_experience_units", "04_place_time_fees")
   .have0 <- table(factor(.mod0, levels = .want0))
   for (.m in .want0)
     cat(sprintf("    %-24s %d row(s)%s\n", .m, as.integer(.have0[.m]),
@@ -2654,7 +2654,7 @@ if (isTRUE(SNAPSHOT)) {
     # v35. THE SIGN, KEPT. The pattern reads digits only, so a fragment's
     # "$-$0.243" entered the pool as +0.243, and a negative literal that only
     # a fragment carries could never be found. Every post-hoc estimate in
-    # Appendix I is of that kind: 05_review_response.R writes those tables
+    # Appendix I is of that kind: 05_mechanisms.R writes those tables
     # and no csv this check reads. The unsigned values stay, so nothing that
     # matched before stops matching, and a number with a minus in front is
     # added again, negated. A minus counts as a sign in the two forms the

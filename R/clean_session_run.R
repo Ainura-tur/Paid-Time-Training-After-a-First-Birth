@@ -1,5 +1,5 @@
 # =============================================================================
-# FINAL_PASS.R  -  one restarted session, one vintage
+# clean_session_run.R  -  one restarted session, one vintage
 # -----------------------------------------------------------------------------
 # WHAT THIS IS FOR. Every individual check in this project asserts something
 # about one artefact. None of them can assert the property the submitted draft
@@ -31,7 +31,7 @@ FP_STRICT  <- if (exists("FP_STRICT"))  FP_STRICT  else TRUE
 FP_CLEANUP <- if (exists("FP_CLEANUP")) FP_CLEANUP else FALSE
 FP_T0      <- Sys.time()
 
-.fp_say <- function(...) cat("\n[FINAL_PASS] ", ..., "\n", sep = "")
+.fp_say <- function(...) cat("\n[clean_session_run] ", ..., "\n", sep = "")
 .fp_stop <- function(...) {
   if (isTRUE(FP_STRICT)) stop(paste0(...), call. = FALSE)
   cat("  *** ", ..., "\n      (FP_STRICT is FALSE, so continuing.)\n", sep = "")
@@ -248,7 +248,7 @@ rm(.fp_build, .fp_page, .fp_nb, .fp_np)
 
 # headline_figures.csv IS AN INPUT TO THIS PASS AND IS WRITTEN OUTSIDE IT.
 #
-# Pre_analysis_diagnostics2.R writes it and nothing in the sequence below
+# pre_analysis_diagnostics.R writes it and nothing in the sequence below
 # does. paper_tables.R reads it for the birth-item validation and degrades
 # politely when it is absent, which is the problem: the validation simply
 # goes unreported and the run still ends clean.
@@ -335,37 +335,37 @@ source("MASTER_training_y.R")
 
 # 4a. THE REFEREE BOOTSTRAP, AFTER THE MASTER, IN ITS OWN PROCESS.
 #
-# REFEREE_RUN.R writes the referee_* files in output/designs/, and the text
+# employer_profile_checks.R writes the empcheck_* files in output/designs/, and the text
 # quotes five numbers from them, the fee-state shares among them. It needs
 # the frame in memory as `panel` and the contract's folders in scope. On 2
 # October this step handed it to RUN_ALL, whose child process carries
 # neither, and it stopped at its first check. It now runs in a child process
 # of its own that loads the contract and the frame first, the way step 4d
 # runs the pre-analysis file. It takes about half an hour.
-.fp_say("4a. referee bootstrap (REFEREE_RUN.R in its own process)")
+.fp_say("4a. referee bootstrap (employer_profile_checks.R in its own process)")
 .fp_rs <- file.path(R.home("bin"),
                     if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
 if (!file.exists(.fp_rs)) .fp_rs <- Sys.which("Rscript")
 .fp_cap <- file.path(get0("LOG_DIR", ifnotfound = file.path(getwd(), "run_logs")),
-                     sprintf("FINAL_PASS_referee_%s_console.log",
+                     sprintf("clean_session_run_checks_%s_console.log",
                              format(Sys.time(), "%Y%m%d_%H%M%S")))
 .fp_code <- system2(.fp_rs, c("--no-save", "--no-restore", "-e",
   shQuote(sprintf(paste0('setwd("%s"); source("00_contract.R"); ',
-                         'panel <- td_frame(context = "referee"); ',
-                         'source("REFEREE_RUN.R", echo = TRUE)'), getwd()))),
+                         'panel <- td_frame(context = "employer_checks"); ',
+                         'source("employer_profile_checks.R", echo = TRUE)'), getwd()))),
   stdout = .fp_cap, stderr = .fp_cap)
 .fp_rv <- file.path(get0("DIR_DESIGNS", ifnotfound = file.path(getwd(), "output", "designs")),
-                    "referee_G_fee_states_verdict.csv")
+                    "empcheck_G_fee_states_verdict.csv")
 if (!identical(as.integer(.fp_code), 0L) || !file.exists(.fp_rv) ||
     file.mtime(.fp_rv) < FP_T0)
-  .fp_stop("REFEREE_RUN.R did not rewrite its verdicts.\n  Its console is in ",
-           .fp_cap, ", and its own log is the newest REFEREE_RUN_ file in run_logs.")
+  .fp_stop("employer_profile_checks.R did not rewrite its verdicts.\n  Its console is in ",
+           .fp_cap, ", and its own log is the newest employer_profile_checks_ file in run_logs.")
 cat("  referee verdicts rewritten: ", format(file.mtime(.fp_rv), "%H:%M"), "\n", sep = "")
 rm(.fp_rs, .fp_cap, .fp_code, .fp_rv)
 
 # 4b. THE REVIEW RESPONSE, AFTER THE MASTER AND BEFORE THE TABLES.
 #
-# 05_review_response.R reads ev from 03a and cs_event_study_results.rds,
+# 05_mechanisms.R reads ev from 03a and cs_event_study_results.rds,
 # which the master rewrites through CS_event_study.R, so it cannot run
 # earlier. Its block R16 writes the Appendix I tables into output/tables/,
 # and step 6 syncs them to the manuscript, so it cannot run later: a pass
@@ -375,7 +375,7 @@ rm(.fp_rs, .fp_cap, .fp_code, .fp_rv)
 # estimated this session rather than rewritten from an older handoff.
 .fp_say("4b. review response (05, all blocks)")
 Sys.setenv(RR_BLOCKS = "all")
-source("05_review_response.R")
+source("05_mechanisms.R")
 # THE REPRODUCTION BLOCK, ASSERTED. R0 re-estimates numbers the paper prints
 # on 05's own frames; a miss means the appendix was estimated on something
 # other than what the main text was.
@@ -437,27 +437,27 @@ rm(.fp_w24, .fp_q, .fp_g)
 
 # 4d. headline_figures.csv, WRITTEN THIS PASS IN ITS OWN PROCESS.
 #
-# Pre_analysis_diagnostics2.R writes it, and paper_tables.R reads it for the
+# pre_analysis_diagnostics.R writes it, and paper_tables.R reads it for the
 # birth-item validation. It cannot be sourced into this session, because it
 # assigns its own global `panel` (see the note before step 3), so it used to
 # run outside the pass and step 9 could never come back clean. A child
 # Rscript process is its own session, the way RUN_ALL runs every stage, so
 # the file is now written inside the pass from this pass's panel.
-.fp_say("4d. Pre_analysis_diagnostics2.R in its own process (headline_figures.csv)")
+.fp_say("4d. pre_analysis_diagnostics.R in its own process (headline_figures.csv)")
 .fp_rs <- file.path(R.home("bin"),
                     if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
 if (!file.exists(.fp_rs)) .fp_rs <- Sys.which("Rscript")
 .fp_cap <- file.path(get0("LOG_DIR", ifnotfound = file.path(getwd(), "run_logs")),
-                     sprintf("FINAL_PASS_pre_analysis_%s_console.log",
+                     sprintf("clean_session_run_pre_analysis_%s_console.log",
                              format(Sys.time(), "%Y%m%d_%H%M%S")))
 .fp_code <- system2(.fp_rs, c("--no-save", "--no-restore", "-e",
-  shQuote(sprintf('setwd("%s"); source("Pre_analysis_diagnostics2.R", echo = TRUE)',
+  shQuote(sprintf('setwd("%s"); source("pre_analysis_diagnostics.R", echo = TRUE)',
                   getwd()))), stdout = .fp_cap, stderr = .fp_cap)
 .fp_hf <- file.path(get0("DIR_DESIGNS", ifnotfound = file.path(getwd(), "output", "designs")),
                     "headline_figures.csv")
 if (!identical(as.integer(.fp_code), 0L) || !file.exists(.fp_hf) ||
     file.mtime(.fp_hf) < FP_T0)
-  .fp_stop("Pre_analysis_diagnostics2.R did not rewrite headline_figures.csv.\n",
+  .fp_stop("pre_analysis_diagnostics.R did not rewrite headline_figures.csv.\n",
            "  Its console is in ", .fp_cap, ".")
 cat("  headline_figures.csv rewritten: ", format(file.mtime(.fp_hf), "%H:%M"), "\n", sep = "")
 rm(.fp_rs, .fp_cap, .fp_code, .fp_hf)

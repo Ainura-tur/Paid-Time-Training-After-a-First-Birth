@@ -22,7 +22,7 @@
 #
 # IT DID NOT RUN. The guard below required had_birth_this_wave. The
 # loader deleted that column at v17 and never recreates it: it appears
-# once in LOADING_ND3_v3.R, inside DEPRECATED_V17, and is never assigned.
+# once in 01_build_panel.R, inside DEPRECATED_V17, and is never assigned.
 # So this script loaded the panel, printed its dimensions, and stopped
 # two lines later. pre_analysis_output/headline_figures.csv is therefore
 # a pre-v17 artefact and its 87.9 and 88.3 are not a recomputation.
@@ -127,12 +127,12 @@ if (!is.na(.compat)) {
 #
 # TRIED, NOT REQUIRED. A session that can supply the panel but has no logger
 # should still produce its tables rather than stop over a bookkeeping call.
-# Same reasoning as 04financing_space.R at its line 219, and the same
+# Same reasoning as 04_place_time_fees.R at its line 219, and the same
 # try(): this script is sourced by hand more often than any other here.
 .pa_sink_out <- sink.number()
 .pa_sink_msg <- sink.number(type = "message")
 if (exists("td_log_open", mode = "function"))
-  try(td_log_open("Pre_analysis_diagnostics2.R"), silent = TRUE) else
+  try(td_log_open("pre_analysis_diagnostics.R"), silent = TRUE) else
     cat("*** NO LOGGER. td_log_open() is not defined, so this run leaves no\n",
         "    transcript. Source 00_contract.R first if you want one.\n",
         sep = "")
@@ -964,7 +964,7 @@ if (exists("td_log_close", mode = "function"))
   try(td_log_close(), silent = TRUE)
 if (sink.number() != .pa_sink_out ||
     sink.number(type = "message") != .pa_sink_msg)
-  warning("Pre_analysis_diagnostics2.R left the sink stack unbalanced ",
+  warning("pre_analysis_diagnostics.R left the sink stack unbalanced ",
           "(output ", .pa_sink_out, " -> ", sink.number(), ", message ",
           .pa_sink_msg, " -> ", sink.number(type = "message"),
           "). Logging is dead from here on; td_log_rescue() restores it.",
