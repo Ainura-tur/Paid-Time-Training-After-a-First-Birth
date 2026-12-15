@@ -12,8 +12,8 @@
 # its own R process:
 #
 #     02 -> 03a -> 03b -> 03c -> 04 -> master -> employer_checks -> 05
-#        -> pre_analysis -> robust -> couple_clustering -> 06 -> 07 -> screen
-#        -> figures -> tables
+#        -> pre_analysis -> robust -> couple_clustering -> 06 -> 07
+#        -> four_states -> selection -> screen -> figures -> tables
 #
 # It skips the stages that need the raw release or the manuscript: the
 # loader, the Wave 24 calendar check, and the number verifiers and their
@@ -23,16 +23,18 @@
 #
 # REAL MODE follows the authors' verified sequence: the loader (if the panel
 # is not on disk), clean_session_run.R, then the post-pass stages through
-# RUN_ALL.R (robust, couple_clustering, 06, 07, screen, figures, tables, verify,
-# counts), whose checks compare every stage's log with the verified run.
+# RUN_ALL.R (robust, couple_clustering, 06, 07, four_states, selection, screen,
+# figures, tables, verify, counts), whose checks compare every stage's log with
+# the verified run.
 #
-# LAYOUT. The pipeline sits in R/ and every stage runs with R/ as its working
-# directory, because the authors' scripts source one another by bare file
-# name and write their outputs beside them. So the panels, output/,
-# handoff/, run_logs/ and els-cas-templates/ all appear under R/, and
-# .gitignore keeps them out of the repository. The panel check lives in
-# tests/. Each stage writes its own log to R/run_logs/; this script also
-# keeps each stage's console in R/run_logs/run_all_<stage>_console.log.
+# LAYOUT. The scripts sit in R/, grouped by role. The authors' scripts source
+# one another by bare file name and write their outputs beside them, so
+# config.R copies them all into run/ and every stage runs with run/ as its
+# working directory. The panels, output/, handoff/, run_logs/ and
+# els-cas-templates/ all appear under run/, which .gitignore keeps out of the
+# repository. The panel check lives in tests/. Each stage writes its own log
+# to run/run_logs/; this script also keeps each stage's console in
+# run/run_logs/run_all_<stage>_console.log.
 # =============================================================================
 
 # ── Resolve this file's folder and use it as the working directory ───────────
@@ -52,7 +54,7 @@ cat("\n==== PACKAGES.R ====\n")
 source("PACKAGES.R")
 source("config.R")
 
-# ── Every stage runs from R/ ─────────────────────────────────────────────────
+# ── Every stage runs from run/ ───────────────────────────────────────────────
 setwd(PIPELINE_DIR)
 cat(sprintf("Pipeline folder: %s\n", getwd()))
 
@@ -86,7 +88,7 @@ PANEL <- "hilda_panel_data_W12_W24_slim.rds"
 # ═════════════════════════════════════════════════════════════════════════════
 if (DATA_MODE == "real") {
   for (f in c("RUN_ALL.R", "clean_session_run.R", "01_build_panel.R"))
-    if (!file.exists(f)) stop("Real mode needs ", f, " in R/.", call. = FALSE)
+    if (!file.exists(f)) stop("Real mode needs ", f, " in run/, copied from R/.", call. = FALSE)
   if (!file.exists(PANEL)) {
     cat("\n==== Building the panel from the restricted release (loader) ====\n")
     RUN_STAGES <- "loader"
@@ -95,9 +97,10 @@ if (DATA_MODE == "real") {
   cat("\n==== clean_session_run.R: 02 to 04, master, employer checks, 05, figures, tables and the verifier ====\n")
   source("clean_session_run.R")
   cat("\n==== Post-pass stages through RUN_ALL.R ====\n")
-  # v-v7, 7 December 2026: 07 runs after 06.
-  RUN_STAGES <- c("robust", "couple_clustering", "06", "07", "screen", "figures", "tables", "verify",
-                  "counts")
+  # 07 runs after 06; four_states and selection read the event roster, and
+  # the tables stage collects their numbers.
+  RUN_STAGES <- c("robust", "couple_clustering", "06", "07", "four_states", "selection",
+                  "screen", "figures", "tables", "verify", "counts")
   source("RUN_ALL.R")
   cat("\nReal-mode pipeline complete.\n")
 } else {
@@ -130,7 +133,7 @@ if (!file.exists(PANEL) || identical(Sys.getenv("SYNTH_REBUILD"), "1")) {
 }
 r <- run_child("00c", file.path(REPO_ROOT, "tests", "00c_check_synthetic_panel.R"))
 if (r$status != 0) { show_tail(r$console); stop("tests/00c_check_synthetic_panel.R failed.", call. = FALSE) }
-cat("  schema and invariant checks passed (R/run_logs/run_all_00c_console.log)\n")
+cat("  schema and invariant checks passed (run/run_logs/run_all_00c_console.log)\n")
 
 # The stage table, in the order of clean_session_run.R and the post-pass stages.
 # clean_session_run.R draws the figures and tables before the post-pass
@@ -165,8 +168,14 @@ SYN_STAGES <- list(
                     "treated = length(unique(.ev$person_id[.ev$treated == 1])), ",
                     "rows = nrow(.ev)); rm(.ev); ")),
   list(id = "06",       script = "06_inference.R"),
-  # v-v7, 7 December 2026: the estimates the v7 draft adds.
+  # 07: second births, hours, job stage, leave and Table 1.
   list(id = "07",       script = "07_channels.R"),
+  # four_states: Table 3 and the proportional contrast. selection: who enters
+  # the employed-only fit, the paired check and the full-roster outcome
+  # (Online Appendix D.7); its bootstrap draws 49 replicates unless SYNTH_FULL=1.
+  list(id = "four_states", script = "four_states.R"),
+  list(id = "selection", script = "employment_selection_checks.R",
+       pre = if (SYNTH_FULL) "" else 'Sys.setenv(SEL_B = "49"); '),
   # screen_audit.R writes screen_audit_sa.csv, which paper_tables.R reads for
   # the screen comparison in the appendix.
   list(id = "screen",   script = "screen_audit.R"),
@@ -213,11 +222,11 @@ print(out, row.names = FALSE)
 utils::write.csv(out, file.path(LOGS, paste0("run_all_", format(Sys.time(), "%Y%m%d_%H%M%S"),
                                              ".csv")), row.names = FALSE)
 # The contract writes figures beside the manuscript, in
-# R/els-cas-templates/figures/, and table fragments to R/output/tables/,
-# which paper_tables.R copies to R/els-cas-templates/tables/.
+# run/els-cas-templates/figures/, and table fragments to run/output/tables/,
+# which paper_tables.R copies to run/els-cas-templates/tables/.
 figs <- list.files(file.path("els-cas-templates", "figures"), pattern = "\\.(pdf|png)$")
 tabs <- list.files(file.path("output", "tables"), pattern = "\\.tex$")
-cat(sprintf("\nFigures in R/els-cas-templates/figures/: %d   Table fragments in R/output/tables/: %d\n",
+cat(sprintf("\nFigures in run/els-cas-templates/figures/: %d   Table fragments in run/output/tables/: %d\n",
             length(figs), length(tabs)))
 cat("Every number these files hold comes from synthetic data and must not be reported.\n")
 if (any(out$status %in% c("ERROR", "absent"))) {

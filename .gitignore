@@ -14,9 +14,16 @@ data/raw/*
 !data/raw/README.md
 fte_experience/
 
+# ── The run folder ───────────────────────────────────────────────────────────
+# config.R copies the scripts from R/ into run/, and the pipeline writes its
+# panels, outputs, registry and logs there.
+run/
+
 # ── Pipeline outputs, registries and logs ────────────────────────────────────
 *.csv
 *.log
+v10_real_*/
+selection_real_*/
 output/
 run_logs/
 handoff/
