@@ -1,71 +1,14 @@
 # =====================================================================
-# cs_event_study.R
-# Heterogeneity-robust staggered event study of the child penalty on
-# WAGES and EXPERIENCE, via Sun & Abraham (2021), fixest::sunab.
-# (Used in place of the Callaway-Sant'Anna `did` engine, which fails in
-#  its internal standardization on this extract; same design and
-#  identifying assumption, robust to heterogeneous timing.)
-#
-# Run after within_couples_MASTER_hh.R with the broad person-wave frame
-# `panel` in the workspace. Treatment timing = first birth, defined as in
-# the master's section 6.1 (the wave the absorbing ever_parent goes 0->1).
-# Never-treated = always-childless; left-censored parents are dropped.
-# Endpoints are BINNED at |event time| = K (default 8); the binned cells
-# pool the thinning long-horizon observations.
-#
-# -----------------------------------------------------------------------------
-# ROSTER EXPORT (added 2026-06).  08_gelbach_decomposition.R must run on the
-# SAME persons this event study estimates on, or its focal coefficient (and
-# hence the experience share) is computed on the wrong population. This script
-# is the single source of truth for that sample. After `cs` is finalised we
-# export:
-#   cs_event_study_sample_ids.rds   -- full event-study roster (treated +
-#                                      never-treated), the literal persons the
-#                                      Sun-Abraham models below estimate on.
-#   cs_event_study_wageobs_ids.rds  -- the WAGE-OBSERVED subset (persons with at
-#                                      least one valid hourly wage), to support
-#                                      the wage-sample-selection sensitivity in
-#                                      the Gelbach decomposition.
-#   cs_event_study_sample_manifest.rds -- counts for both, so downstream audits
-#                                      read the realised target rather than a
-#                                      hard-coded number.
-# The two rosters exist because the pooled experience share is sensitive to
-# wage-sample selection: conditioning on being employed shrinks the focal
-# women-minus-men wage coefficient and therefore raises the experience share.
-# Exporting both lets the decomposition report the full-sample share and the
-# wage-observed share side by side rather than silently picking one.
-# -----------------------------------------------------------------------------
+# CS_event_study.R: the heterogeneity-robust staggered event study (Sun and
+# Abraham 2021) of the child penalty on wages and training, by sex, with the
+# women-minus-men gaps on common cohort weights. It also writes the wage-path
+# tests and the Lee (2009) bounds.
 # =====================================================================
 stopifnot(requireNamespace("fixest", quietly = TRUE))
 suppressPackageStartupMessages({ library(dplyr); library(fixest) })
 
 # ---------------------------------------------------------------------------
-# WHERE THIS SCRIPT WRITES, said once. Every saveRDS and write.csv below used
-# a bare filename, so the destination was getwd(): the same call put the file
-# in WG when run from the project root and in WG/TG once the scripts moved
-# into a subdirectory. That is how two copies of the panel and two of
-# train_ledger.csv came to exist a directory apart, neither obviously current,
-# and why paper_tables.R needs a four-path search to find one .rds file.
-#
-# project_dir is where these landed when the working directory WAS the root,
-# so naming it changes nothing about the layout and makes the layout explicit.
-# v2. PROJ_ROOT FIRST. 00_contract.R seals PROJ_ROOT and leaves project_dir
-# unsealed as a back-compat alias, so preferring project_dir meant every
-# output followed the one any script can reassign without anything noticing.
-# The two agree today; the day they do not, five files move in silence.
-# v-route. THE LOCAL DEFINITION WAS SHADOWING THE CONTRACT'S AND POINTING
-# SOMEWHERE ELSE. 00_contract.R defines .out_path() as td_out("results", f)
-# and seals DIR_RESULTS at PROJ_ROOT/output/results. This file redefined
-# the same name to file.path(PROJ_ROOT, f), and because it is sourced AFTER
-# the contract its version won: every saveRDS below read as routed and
-# landed in the project root instead. On 9 September six .rds files sat
-# beside the scripts at 11:01 while the master's own eight csv files, using
-# the contract's helper, went to output/results in the same run.
-#
-# The contract's own note says it: use td_out() or a local NAME, do not
-# reassign these. So the contract's helper is preferred when it is loaded,
-# and the fallback below routes to the same place rather than to the root,
-# so a standalone run puts files where a driven one does.
+# Where this script writes: through .out_path().
 .out_path <- if (exists("td_out", mode = "function")) {
   function(f) td_out("results", f)
 } else {
@@ -95,24 +38,7 @@ suppressPackageStartupMessages({ library(dplyr); library(fixest) })
   }
 }
 
-# v2. READS AND DELETES GO THROUGH THE SAME HELPER AS WRITES.
-#
-# This script wrote five files through .out_path() and then read two of them
-# back, and deleted all five, with bare filenames that resolve to getwd(). On
-# 31 August the root was WG and the working directory TG, so
-# cs_event_study_results.rds was reported ABSENT by the master in the same run
-# that created it, and the wage path fell back to a transcribed copy.
-#
-# THE DELETE LOOP WAS THE WORSE HALF and it is easy to miss. It cleared bare
-# names from the working directory while the writes went to the root, so it
-# removed whatever happened to be beside the script and left the genuinely
-# stale file exactly where the next reader would find it. A stale-output guard
-# that clears the wrong directory is worse than none: it prints "Removed
-# stale" and leaves the staleness in place.
-#
-# .in_path() prefers the root and falls back to the working directory, because
-# a file left beside the script by an older build is still the file the user
-# meant. It says so when it does, rather than preferring it silently.
+# READS AND DELETES GO THROUGH THE SAME HELPER AS WRITES.
 .in_path <- function(f) {
   .p <- .out_path(f)
   if (file.exists(.p)) return(.p)
@@ -142,24 +68,9 @@ K <- 8L   # bin |event time| >= K into the endpoints; widen/narrow as needed
 PANEL_FILE  <- getOption("cs_panel_file", "hilda_panel_data_W12_W24_slim.rds")
 MIN_PERSONS <- 15000L   # real data has ~18,600; abort below this as implausible
 
-# NB: exists("panel") is TRUE even when `panel` is only the base function
-# (the name resolves to it), which silently skips the load. Test for an
-# actual data frame instead, so a missing/clobbered panel always reloads.
-# v13. THE CALLER'S `panel` IS SAVED AND PUT BACK AT THE FOOT.
-#
-# WHY IT MATTERS. This script either uses an ambient `panel` or loads and
-# SCREENS one into that name. MASTER sources it mid-run, and
-# RUN_FIGURES_PAPER.R and paper_tables.R both prefer an in-memory `panel`
-# over resolving their own. So a run of this file could hand the two
-# deliverable-building scripts a different frame from the one they would
-# otherwise have used, and on 10 September that is exactly what happened:
-# they built three stale figures, twelve \tofill macros and an empty
-# app_b2_profile off a narrow frame left in the session.
-#
-# WHAT IS RESTORED. If the caller had a `panel`, the same object goes back
-# unchanged. If it did not, the name is removed rather than left holding this
-# script's screened frame, because a name that appears from nowhere is worse
-# than one that is absent.
+# NB: exists("panel") is TRUE even when `panel` is only the base function (the
+# name resolves to it), which silently skips the load. Test for an actual data
+# frame instead, so a missing/clobbered panel always reloads.
 .cs_panel_in  <- if (exists("panel", inherits = TRUE) &&
                      is.data.frame(get0("panel", ifnotfound = NULL)))
   get("panel", inherits = TRUE) else NULL
@@ -167,23 +78,7 @@ MIN_PERSONS <- 15000L   # real data has ~18,600; abort below this as implausible
 
 .have_panel <- .cs_panel_had
 if (!.have_panel) {
-  # v2. THE PANEL IS RESOLVED, NOT ASSUMED, AND THE FRAME IS CHECKED.
-  #
-  # PANEL_FILE was a bare name resolved against getwd(). Two copies of
-  # hilda_panel_data_W12_W24_slim.rds exist, one beside the loader and one in
-  # the script folder, and a bare name takes whichever is nearer. That is the
-  # same resolution pre_analysis_diagnostics had, and it is how a script
-  # comes to run on a different file from the one the contract resolved.
-  #
-  # THE SECOND HALF MATTERS MORE THAN THE PATH. Loading the panel from disk
-  # gives the RAW extract, 134,131 rows; the master hands in the SCREENED
-  # frame, 129,544, because the contract applies the age-minus-experience
-  # rule on resolve. So this branch and the normal path produce event studies
-  # on different samples, and nothing said so. td_frame() is used when the
-  # contract is loaded, and the explicit rule is the fallback.
-  #
-  # An absolute path in options(cs_panel_file=) is honoured as given: a
-  # caller who names a file has answered the question this block asks.
+  # THE PANEL IS RESOLVED, NOT ASSUMED, AND THE FRAME IS CHECKED.
   .cands <- if (grepl("^([A-Za-z]:)?[/\\\\]", PANEL_FILE)) PANEL_FILE else {
     .roots <- unique(as.character(unlist(list(
       if (exists("PROJ_ROOT")) PROJ_ROOT,
@@ -212,23 +107,9 @@ if (!.have_panel) {
   panel <- readRDS(PANEL_FILE)
 
   # The screen, so a stand-alone run estimates on the same rows the master
-  # would have handed in. Reported either way: a count that does not change
-  # means this ran on the raw extract and its event studies are not
-  # comparable with anything else in the pipeline.
-  # v13. td_frame(panel) WAS A MISCALL AND HID BEHIND ITS OWN FALLBACK.
-  # td_frame's first argument is need_cols, not a frame, so passing the panel
-  # errored on every run; the tryCatch swallowed it and the hard-coded 10-to-35
-  # filter below ran instead. The result matched the contract by coincidence,
-  # and only while the contract's bounds were 10 and 35. Now that
-  # TD_SAMPLE_HI is a setting, a sensitivity run would have screened at the
-  # default here while every other stage screened at the new bound, and
-  # nothing would have said so.
-  #
-  # td_apply_sample_rule() IS THE RIGHT CALL. It takes a frame, applies the
-  # contract's bounds, stamps the rule and reports the removals by group. An
-  # error from it now stops the run: a silent fallback is what produced this.
+  # would have handed in.
   .n_raw <- nrow(panel)
-  # v15, 14 October. NO SCREEN BY DEFAULT. The contract's rule is "none"
+  # NO SCREEN BY DEFAULT. The contract's rule is "none"
   # unless TD_SCREEN=on, and the hand rule below follows the same setting.
   .cs_scr_on <- if (exists("TD_SCREEN_ON")) isTRUE(TD_SCREEN_ON) else
     identical(tolower(trimws(Sys.getenv("TD_SCREEN", "off"))), "on")
@@ -274,7 +155,7 @@ stopifnot(all(c("person_id","wave","female","ever_parent",
 .wt_col   <- .wt_cands[!is.na(.wt_cands) & .wt_cands %in% names(panel)][1]
 
 if (ncol(panel) > 400L) {            # only the full frame is this wide
-  # v12. jttpewt_any IS CARRIED THROUGH. Without it the training outcome
+  # jttpewt_any IS CARRIED THROUGH. Without it the training outcome
   # cannot be fitted here, and the only heterogeneity-robust aggregate the
   # paper can offer for its headline would have to come from a second
   # script fitting a second Sun-Abraham model on a second frame.
@@ -315,23 +196,7 @@ if (.n_persons < MIN_PERSONS)
                       "real slim panel (hilda_panel_data_W12_W24_slim.rds)."),
                .n_persons, MIN_PERSONS))
 
-# v14. A SECOND HARD-CODED SCREEN, AND IT WOULD HAVE UNDONE THE FIRST.
-#
-# The block near line 200 now calls td_apply_sample_rule(), which applies the
-# contract's bounds and stamps the rule. This one then applied 10 to 35
-# again, by hand. While the contract's bounds WERE 10 and 35 that was a
-# harmless second pass over rows already removed. They are settings now, so
-# under TD_SAMPLE_HI = 60 the first block would keep everything and this one
-# would cut it straight back to 35, leaving the wage arm on the default
-# sample while every other stage ran on the relaxed one. Nothing would have
-# said so: the sensitivity banner prints at contract load, not here.
-#
-# THE GUARD MADE IT WORSE RATHER THAN SAFER. It skips when age_exp_diff is
-# already present, and td_apply_sample_rule() does not create that column,
-# so the guard always passed and the filter always ran.
-#
-# age_exp_diff IS STILL BUILT, because later blocks read it. What is removed
-# is the second filtering.
+# age_exp_diff for the screen, built only if the panel lacks it.
 if (!"age_exp_diff" %in% names(panel)) {
   if (!"age" %in% names(panel))
     stop("`age` column needed for the experience-age diagnostic is missing.")
@@ -405,20 +270,6 @@ cat(sprintf("Sample: %d persons (%d never-treated, %d treated); waves %d-%d; K=%
 
 # =====================================================================
 # TWO CLAIMS THE PAPER MAKES THAT NOTHING ON DISK COMPUTED
-# ---------------------------------------------------------------------
-# 1. NEVER-TREATED BIRTH REPORTS. Online Appendix E.1 says 3.7 percent of
-#    never-treated men and 5.1 percent of never-treated women report a
-#    birth. These people never meet the parenthood rule, so either the child
-#    is never recorded as theirs or the panel ends before it could be. The
-#    rows below separate the two: a report in the person's last observed
-#    wave cannot be followed up, and a report followed by later waves with no
-#    child recorded is the case that needs explaining.
-# 2. THE 30-49 WINDOW. Section 4 says the conventional 30-49 restriction
-#    "recovers nothing beyond four years after first birth". The rows below
-#    count how far into the post-birth years treated persons aged 30-49 are
-#    observed, per person-wave and for persons inside the band at every wave.
-# Printed, and written to open_items_queries.csv. Nothing downstream reads
-# it; the paper takes its numbers from the log.
 # =====================================================================
 .oi_env <- new.env()
 .oi_env$rows <- list()
@@ -506,15 +357,8 @@ if (length(.oi_env$rows)) {
 rm(.oi_env, .oi_add)
 
 # =====================================================================
-# EXPORT THE EVENT-STUDY ROSTER(S) FOR 08_gelbach_decomposition.R
-# ---------------------------------------------------------------------
-# `cs` is the literal estimation frame for every Sun-Abraham fit below, so its
-# distinct person_ids ARE the event-study population. We export that roster, and
-# separately the wage-observed subset, plus a manifest of counts. The Gelbach
-# script reads cs_event_study_sample_ids.rds and matches it exactly; the
-# wage-observed roster supports the wage-selection sensitivity (the focal
-# coefficient, and thus the experience share, depends on whether the sample is
-# conditioned on observed employment).
+# Export the event-study roster: cs is the frame that every Sun-Abraham fit
+# below uses.
 # =====================================================================
 es_person_ids_export <- sort(unique(cs$person_id))
 
@@ -570,7 +414,7 @@ cat(strrep("-", 72), "\n", sep = "")
 BIN <- stats::setNames(list((-200):(-K), K:200), c(as.character(-K), as.character(K)))
 
 # --- estimator: Sun-Abraham event study (binned endpoints) ----------
-# v14. fe TAKES AN EXTRA TERM, so an age-absorbed arm can be fitted beside
+# fe TAKES AN EXTRA TERM, so an age-absorbed arm can be fitted beside
 # the main one instead of replacing it. Default unchanged, so every existing
 # call returns exactly what it did.
 fit <- function(d, y, w = NULL, fe = "id + wave") {
@@ -587,7 +431,7 @@ es_tab <- function(m) {
   ct <- coef(m); s <- se(m); nm <- names(ct)
   rt <- suppressWarnings(as.numeric(sub(".*::(-?\\d+).*", "\\1", nm)))
   k <- !is.na(rt) & grepl("::", nm)
-  # v25. SIX DECIMALS, NOT FOUR. Every downstream table is built from this
+  # SIX DECIMALS, NOT FOUR. Every downstream table is built from this
   # one, and the prose quotes three. A coefficient stored as -0.0245 sits
   # exactly on the three-decimal boundary, so the printed figure depended on
   # which rounding ran second and nothing on disk could settle it. Six
@@ -598,7 +442,7 @@ es_tab <- function(m) {
 att_overall <- function(m) tryCatch({
   a <- summary(m, agg = "att")$coeftable
   a[grep("ATT|att", rownames(a))[1], 1:2] }, error = function(e) c(NA, NA))
-# v-cw. COMMON COHORT WEIGHTS. sa_common_weights.R, beside this script, forms
+# COMMON COHORT WEIGHTS. sa_common_weights.R, beside this script, forms
 # each women-minus-men contrast inside the cohort-by-event-time cells and
 # averages it on one set of weights. sa_try() returns one fit's cells, or
 # NULL with a note when it cannot read them.
@@ -614,19 +458,12 @@ sa_try <- function(m, label) tryCatch(sa_cells(m), error = function(e) {
   NULL })
 
 # THE FULL COVARIANCE OF AN EVENT-TIME PATH. es_tab() keeps each horizon's
-# standard error, which is enough to draw the path but not to test it: a
-# joint test of the leads, a pooled window and a sensitivity bound all need
-# the covariances between horizons. This keeps them, and refuses a matrix
-# that is not the one behind the standard errors es_tab() reports, because
-# fixest can return the covariance of the cohort-by-period coefficients
-# rather than of the aggregated path.
-# v15. For a Sun-Abraham fit, coef() and se() report the aggregated event-time
-# path, but vcov() and summary()$cov.scaled keep the cohort-by-period
-# coefficients, so none of the first three candidates in .event_vcov() can
-# match. .sunab_agg_vcov() rebuilds the covariance of the aggregated path with
-# the shares fixest's own aggregate() uses: the weighted column sums of the
-# sunab dummies. Its diagonal then reproduces se(m), and pick() still checks
-# that before the matrix is used.
+# standard error, which is enough to draw the path but not to test it: a joint
+# test of the leads, a pooled window and a sensitivity bound all need the
+# covariances between horizons. This keeps them, and refuses a matrix that is
+# not the one behind the standard errors es_tab() reports, because fixest can
+# return the covariance of the cohort-by-period coefficients rather than of the
+# aggregated path.
 .sunab_agg_vcov <- function(m, agg_names) {
   V <- tryCatch(stats::vcov(m), error = function(e) NULL)
   if (is.null(V) || is.null(rownames(V))) return(NULL)
@@ -681,43 +518,7 @@ res <- list()
 .cells <- list()         # cohort-by-event cells of every fit, for common weights
 .wage_vc <- list()       # per-sex covariance of the wage path, for the tests
 .wage_vc_age <- list()   # the same for the age-absorbed arm
-# v12. THE TRAINING OUTCOME IS FITTED HERE, and the reason is a specification
-# objection the paper could not previously answer.
-#
-# WHAT TABLE 1 ACTUALLY REPORTS. Its headline comes from
-# feols(jttpewt_any ~ post + post_f | person_id + wave^female) in
-# 03a_design_audit.R, with post = 1[k >= 0]. So post_f is a STATIC two-way
-# fixed-effects difference-in-differences: an average over every post-birth
-# horizon in the window, not an effect at the birth wave. Methods says in the
-# same breath that heterogeneous effects make two-way fixed effects
-# unreliable when treatment timing varies, and that timing varies here by
-# construction.
-#
-# WHY THE EXISTING DEFENCE DOES NOT WORK. Section 7.2 reports that the two
-# estimators agree, -0.1163 against -0.1163. They are not estimating the same
-# thing: the first is the Sun-Abraham coefficient at k = 0 and the second is
-# the static post-period average. Two different estimands agreeing to four
-# decimals is a coincidence, not a robustness result, and it leaves the
-# staggered-timing objection unanswered.
-#
-# WHAT THIS PRODUCES. att_overall() below already aggregates a sunab fit to a
-# post-period ATT and is applied to every outcome in this vector. Adding the
-# training item yields, for each sex, the heterogeneity-robust average over
-# k >= 0 that post_f is trying to estimate, and gap() differences the two.
-# THAT is the like-for-like comparison, and it is the number that belongs
-# beside the static estimate in Table 1.
-#
-# THE FRAME IS ALREADY RIGHT. `cs` is not conditioned on an observed wage:
-# the filter at the roster export is for a separate object. feols drops rows
-# missing the outcome per fit, so the training arm is fitted on the
-# person-waves where the item was answered, which is the frame Table 1 uses.
-# THE TRAINING ITEM IS FITTED ON TWO FRAMES, and the reason is what the
-# column means off the employed rows. The panel codes a never-asked
-# non-employed person-wave as zero on jttpewt_any, so an unconditional fit
-# mixes a measured no with an imputed one. Table 1's headline is the
-# EMPLOYED-ONLY arm at -0.1163, so that is the arm the post-period ATT has to
-# be read against; the unconditional arm answers a different question and is
-# kept because T1_uncond at -0.120 is the thing to compare it with.
+# The training outcome is fitted here too.
 if (has_train && "employed" %in% names(cs))
   cs$jttpewt_emp <- ifelse(cs$employed == 1, cs$jttpewt_any, NA_real_)
 outcomes <- c("ln_hourly_wage_real", "experience_years",
@@ -733,19 +534,7 @@ for (sx in c("women","men")) {
     cat(sprintf("overall post-birth ATT = %.4f (SE %.4f)\n", a[1], a[2]))
     et <- es_tab(m); print(et); res[[tag]] <- et
     if (y == "ln_hourly_wage_real") .wage_vc[[sx]] <- .event_vcov(m)
-    # v12. THE AGGREGATE IS KEPT. att_overall() has been computed and
-    # printed on every run since this file was written, and discarded on
-    # every one. A number that exists only in a console line is a number
-    # the manuscript has to be told rather than shown, which is the whole
-    # class of fault the verification pass has been closing.
-    # v13. <<- WAS WRONG AND CRASHED THE MASTER. `.atts[[tag]] <- x` is a
-    # replacement call: it must GET .atts before modifying it, and under <<-
-    # that lookup skips the current environment and searches the parents.
-    # Standalone the current environment IS globalenv() so it worked;
-    # MASTER sources this file into a local environment, where .atts lives in
-    # the local frame and the parent chain does not hold it, giving
-    # "object '.atts' not found". The loop is not inside a function, and
-    # res[[tag]] <- et four lines above already uses <-.
+    # The post-birth aggregate is kept, not just printed.
     .atts[[tag]] <- data.frame(sex = sx, outcome = y,
                                 att = unname(a[1]), se = unname(a[2]),
                                 stringsAsFactors = FALSE)
@@ -765,56 +554,6 @@ if (has_emp) {
   print(gap(res[["women employed"]], res[["men employed"]]))
 }
 # ---- persist the GAPS, not just the per-sex series -------------------------
-# WHY THIS EXISTS. Until now this file saved `res` alone: six per-sex event
-# studies keyed "women ln_hourly_wage_real", "men ln_hourly_wage_real" and so
-# on. The gaps were computed by gap() immediately above, printed, and
-# discarded. So the object every downstream consumer reads has never
-# contained the quantity the paper actually reports, and each consumer was
-# left to rebuild it from parts.
-#
-# MASTER_training.R did rebuild it, and got it wrong: its probe took the
-# FIRST data frame in the list carrying an event-time and an estimate column,
-# which is the women's series, and labelled it the gap between mothers and
-# fathers. Mothers against never-mothers carries a large pre-birth level
-# difference that differencing removes, so section 8.2 reported a spurious
-# pre-trend, "8 of 11 pre-birth horizons reach |t| >= 1.96", against an
-# argument that requires the path to be flat before the birth. Nothing
-# errored. The figure drew, the lag computed, the run continued.
-#
-# The per-sex series stay, because the Lee bounds and the weighted checks
-# below use them. What changes is that the gap no longer has to be inferred.
-# --- THE POST-PERIOD AGGREGATES, WRITTEN DOWN ------------------------------
-#
-# WHAT THIS TABLE ANSWERS. Table 1's headline is post_f from a static
-# two-way fixed-effects regression: an average over k >= 0. The rows below
-# are the Sun-Abraham average over the same horizons, so the two are
-# comparable in a way that a k = 0 coefficient is not. Where they agree the
-# staggered-timing objection is answered on its own terms; where they differ
-# the difference is the size of the bias the objection predicts, and the
-# paper should report it rather than the agreement it currently claims.
-#
-# SEs ADD IN QUADRATURE, same convention as gap() above and same caveat: the
-# two arms are fitted on disjoint individuals, so the sum is right for
-# independence and the paper notes where that assumption bites.
-# --- THE AGE-ABSORBED WAGE ARM --------------------------------------------
-#
-# WHAT THE REFEREE ASKED. Both estimators omit nonlinear age against a
-# never-treated pool running 20 to 55, and both parents drift down against
-# those controls at long lags. The abstract's ten-year figure comes from this
-# arm, so it is the one the objection actually reaches; the training margin
-# was answered separately in 03a and moved by five ten-thousandths.
-#
-# WHAT IS AND IS NOT IDENTIFIED. age is wave minus year of birth, and id
-# absorbs year of birth, so the LINEAR component of the age profile is not
-# separately identified from id and wave. What the dummies add is the
-# nonlinear part, which varies across cohorts observed at the same wave.
-# That is the classic age-period-cohort restriction and it is the reason the
-# age effects themselves are absorbed and never read. fixest drops whatever
-# levels are collinear and says so in the log.
-#
-# BESIDE, NOT INSTEAD. The main fits are untouched, so cs_event_study_results
-# .rds and everything Check 7b reads from it are unchanged. This adds rows to
-# cs_post_period_att.csv under an outcome name of its own.
 if (exists("has_age") && isTRUE(has_age)) {
   for (sx in c("women", "men")) {
     d <- cs[cs$female == (sx == "women"), , drop = FALSE]
@@ -833,14 +572,8 @@ if (exists("has_age") && isTRUE(has_age)) {
       data.frame(sex = sx, outcome = "ln_hourly_wage_real_agefe",
                  att = unname(a[1]), se = unname(a[2]),
                  stringsAsFactors = FALSE)
-    # THE PATH, NOT ONLY THE AGGREGATE. att_overall() averages over k >= 0,
-    # and the abstract's figure is the coefficient at k = +10. Those are
-    # different numbers from different parts of one path, and the drift the
-    # referee describes is at LONG LAGS, so the average is the wrong place to
-    # look for it. Storing es_tab() puts the age-absorbed path beside the
-    # plain one in the same object, so the ten-year point can be read and
-    # gap() can difference the two arms the way it does for every other
-    # outcome.
+    # THE PATH, NOT ONLY THE AGGREGATE. att_overall() averages over k >= 0, and
+    # the abstract's figure is the coefficient at k = +10.
     res[[paste(sx, "ln_hourly_wage_real_agefe")]] <- es_tab(m)
     .cells[[paste(sx, "ln_hourly_wage_real_agefe")]] <- sa_try(m, paste(sx, "agefe"))
     .wage_vc_age[[sx]] <- .event_vcov(m)
@@ -861,12 +594,9 @@ if (!is.null(.att_tab) && nrow(.att_tab)) {
   .g$sex <- "gap"
   .g$att <- round(.g$att_w - .g$att_m, 6)
   .g$se  <- round(sqrt(.g$se_w^2 + .g$se_m^2), 6)
-  # v-cw. COMMON COHORT WEIGHTS. The gap row is now the women-minus-men
-  # difference formed inside each cohort-by-event cell and averaged on pooled
-  # cell counts over common support. The estimator it replaces is kept as
-  # gap_separate, with gap_average, gap_minimum, the composition term and the
-  # weight outside common support beside it; MASTER registers them all as
-  # csatt.<row>.<outcome>.att.
+  # COMMON COHORT WEIGHTS. The gap row is now the women-minus-men difference
+  # formed inside each cohort-by-event cell and averaged on pooled cell counts
+  # over common support.
   .sch <- do.call(rbind, lapply(.g$outcome, function(o) {
     cw <- .cells[[paste("women", o)]]; cm <- .cells[[paste("men", o)]]
     if (is.null(cw) || is.null(cm)) return(NULL)
@@ -944,15 +674,7 @@ res[["gap experience_years"]]    <- gap(res[["women experience_years"]],
 if (has_emp)
   res[["gap employed"]] <- gap(res[["women employed"]], res[["men employed"]])
 
-# Provenance travels with the object. A consumer that reads this file can
-# state where its numbers came from without being told separately, and a
-# consumer reading an older file finds the attribute absent and knows it is
-# holding the pre-gap vintage.
-# v-cw. THE GAP PATHS ON COMMON WEIGHTS. Every "gap <outcome>" element is
-# rebuilt from the cells, so MASTER's 8.2, the wage ledger and 05's R6 read
-# the common-weight path unchanged. The gap() prints above still difference
-# the two arms on their own weights; they are log lines only. The cells are
-# saved, so the weights behind any gap can be inspected.
+# Provenance travels with the object.
 for (.o in sub("^women ", "", grep("^women ", names(.cells), value = TRUE))) {
   .cg <- tryCatch(sa_common_gap(.cells[[paste("women", .o)]], .cells[[paste("men", .o)]]),
                   error = function(e) NULL)
@@ -972,28 +694,6 @@ attr(res, "build_tag")  <- if (exists("bt")) bt else NA_character_
 
 # =====================================================================
 # WAGE-PATH TESTS
-# ---------------------------------------------------------------------
-# WHAT THE PAPER COULD NOT SAY. The wage leads fall from about +0.07 eight
-# years before the birth to about zero, and each lead is inside its own
-# interval. That is a statement about each lead alone. Whether they are
-# jointly zero, how steep a drift they imply, and what is left of the
-# post-birth gap once that drift is carried forward all need the
-# covariances between horizons, which gap() does not keep. .event_vcov()
-# kept them for the wage arms, and this block uses them.
-#
-# WHAT IS COMPUTED, for the plain path and the age-absorbed one:
-#   1. a Wald test that every lead in WT_LEADS is zero;
-#   2. the drift per year implied by a line through the leads that passes
-#      through the reference year, and the post-birth gap net of that line;
-#   3. the mean gap over WT_EARLY and over WT_LATE, and late minus early,
-#      which tests the ordering claim directly;
-#   4. Rambachan-Roth bounds from HonestDiD, under smoothness and under
-#      relative magnitudes, for the late-window mean and for k = +10, when
-#      the package is installed. options(cs_honestdid = FALSE) skips them.
-# THE SEXES ARE INDEPENDENT. They are fitted on disjoint persons, so the
-# gap's covariance is the sum of the two, the rule gap() already applies to
-# the diagonal. A binned endpoint pools a tail and is kept out of every
-# window.
 # =====================================================================
 WT_LEADS <- getOption("cs_wt_leads", -8:-2)
 WT_EARLY <- getOption("cs_wt_early", 0:4)
@@ -1001,13 +701,9 @@ WT_LATE  <- getOption("cs_wt_late",  5:10)
 WT_POST  <- getOption("cs_wt_post",  0:10)
 HD_M     <- getOption("cs_hd_m",     c(0, 0.005, 0.01, 0.02))
 HD_MBAR  <- getOption("cs_hd_mbar",  c(0.5, 1, 1.5, 2))
-# v-hd. THE RELATIVE-MAGNITUDE GRID. HonestDiD finds this interval by testing
-# each point of a grid, which by default runs from -20 to +20 times the
-# target's SE, and reports the lowest and highest points it accepts. A bound on
-# the edge of the grid is the grid, not the interval. .hd_rm() runs each Mbar
-# on +/-HD_GRID_MULT[1] SE, the default, reruns any whose bound touches the
-# edge on the next width, and labels a bound still on the edge in
-# bound_status. The smoothness bounds use the FLCI, which has no grid.
+# THE RELATIVE-MAGNITUDE GRID. HonestDiD finds this interval by testing each
+# point of a grid, which by default runs from -20 to +20 times the target's SE,
+# and reports the lowest and highest points it accepts.
 HD_GRID_MULT <- getOption("cs_hd_grid_mult", c(20, 100))
 HD_GRID_PTS  <- getOption("cs_hd_grid_pts",  c(1000, 2000))
 .hd_rm <- function(bh, sg, nPre, nPost, lv) {
@@ -1066,7 +762,7 @@ HD_GRID_PTS  <- getOption("cs_hd_grid_pts",  c(1000, 2000))
   sdv  <- function(a, ix) sqrt(max(drop(t(a) %*% V[ix, ix, drop = FALSE] %*% a), 0))
   z2p  <- function(z) 2 * stats::pnorm(-abs(z))
   acc  <- new.env(); acc$rows <- list()
-  # v-hd. grid_halfwidth and bound_status are set only on the
+  # grid_halfwidth and bound_status are set only on the
   # relative-magnitude rows; see .hd_rm().
   add  <- function(quantity, horizons, estimate = NA_real_, se = NA_real_,
                    stat = NA_real_, df = NA_real_, p = NA_real_,
@@ -1157,7 +853,7 @@ HD_GRID_PTS  <- getOption("cs_hd_grid_pts",  c(1000, 2000))
       if (!is.null(sm)) for (r in seq_len(nrow(sm)))
         add(sprintf("Rambachan-Roth, smoothness M = %.3f, %s", sm$M[r], tn), "",
             lower = sm$lb[r], upper = sm$ub[r])
-      # v-hd. On an explicit grid, widened where a bound touches its edge.
+      # On an explicit grid, widened where a bound touches its edge.
       rr <- .hd_rm(bh, sg, nPre, nPost, lv)
       if (!is.null(rr)) for (r in seq_len(nrow(rr)))
         add(sprintf("Rambachan-Roth, relative magnitudes Mbar = %.1f, %s", rr$Mbar[r], tn), "",
@@ -1180,7 +876,7 @@ HD_GRID_PTS  <- getOption("cs_hd_grid_pts",  c(1000, 2000))
 for (.arm in list(list(vc = .wage_vc, label = "plain"),
                   list(vc = .wage_vc_age, label = "age absorbed"))) {
   if (!is.null(.arm$vc[["women"]]) && !is.null(.arm$vc[["men"]])) {
-    # v-cw. The tests run on the common-weight gap, passed as one arm against
+    # The tests run on the common-weight gap, passed as one arm against
     # a zero arm, so .wage_path_tests() needs no change.
     .oc <- if (.arm$label == "plain") "ln_hourly_wage_real" else "ln_hourly_wage_real_agefe"
     .cg <- tryCatch(sa_common_gap(.cells[[paste("women", .oc)]], .cells[[paste("men", .oc)]]),
@@ -1211,7 +907,7 @@ if (length(.wt_rows)) {
   cat("  wrote wage_path_tests.csv\n")
   rm(.wt, .wt_print, .num)
 }
-# v15. Written only when a covariance was kept, and the message says how many.
+# Written only when a covariance was kept, and the message says how many.
 .kept <- c(plain = length(.wage_vc), age_absorbed = length(.wage_vc_age))
 if (sum(.kept)) {
   saveRDS(list(plain = .wage_vc, age_absorbed = .wage_vc_age),
@@ -1232,36 +928,7 @@ cat("\n  cs_event_study_results.rds: ", length(res), " elements (",
 
 # =====================================================================
 # LEE (2009) TRIMMING BOUNDS ON THE EVENT-STUDY WAGE PATH
-# ---------------------------------------------------------------------
-# Wages are observed only for the EMPLOYED. Childbirth pushes women out
-# of employment far more than men, so the post-birth wage sample is
-# differentially selected by sex. Lee (2009, ReStud) bounds the wage ATT
-# under one monotonicity assumption: the treatment (here, the extra
-# post-birth employment exit borne by women relative to men) only ever
-# moves people OUT of the wage sample, never in. The differential exit
-# is the "trimming proportion" p: we trim that fraction from the relevant
-# tail of the better-off group's observed wage distribution to construct
-# the worst-/best-case bound.
-#
-# Implementation, per horizon k and pooled, in the women-minus-men metric
-# the paper reports:
-#   1. p_k = differential employment drop (men's employment ATT minus
-#      women's employment ATT at k, relative to the always-childless),
-#      i.e. the share of would-be-employed women selected out by birth in
-#      EXCESS of the male counterfactual. p_k <= 0 contributes no trimming.
-#   2. Normalise by the employed share of the treated-women cell at k to
-#      get the trimming fraction q_k applied to that cell's observed wage
-#      distribution.
-#   3. LOWER bound on the women-minus-men wage gap: trim q_k from the TOP
-#      of treated women's wages (assume the marginal stayers were high-wage
-#      => observed gap understates the penalty => trimming the top widens
-#      it). UPPER bound: trim q_k from the BOTTOM.
-#   4. Re-form women-minus-men using the (untrimmed) men's path, which the
-#      monotonic differential exit leaves as the reference.
-#
-# This uses ONLY objects already in `cs`: ln_hourly_wage_real, employed,
-# female, cohort, wave. No re-estimation of the SA model is required for
-# the bound itself; we reuse the employment-ATT gaps computed above.
+# Wages are observed only for the EMPLOYED.
 # =====================================================================
 if (has_emp) {
   cat("\n#### Lee (2009) trimming bounds on the women-minus-men wage path ####\n")
@@ -1274,7 +941,7 @@ if (has_emp) {
     gap(res[["women employed"]], res[["men employed"]])
   # men lose less employment than women => (women - men) employment gap < 0;
   # the differential female exit is its negative.
-  # v25. THE FLOOR STAYS, THE SIGN IS NO LONGER LOST. pmax() at zero is
+  # THE FLOOR STAYS, THE SIGN IS NO LONGER LOST. pmax() at zero is
   # right for the bound: a horizon where women lose LESS employment than men
   # has no differential female exit to trim. But the floored series alone
   # cannot say whether a zero trimming share means "selection is balanced
@@ -1332,7 +999,7 @@ if (has_emp) {
   post_k <- sort(wage_gap$event_time[wage_gap$event_time >= 0])
   lee_tab <- do.call(rbind, lapply(post_k, lee_one))
   rownames(lee_tab) <- NULL
-  # v25. ROUNDED FOR THE CONSOLE, NOT FOR THE FILE. This table used to be
+  # ROUNDED FOR THE CONSOLE, NOT FOR THE FILE. This table used to be
   # rounded to four decimals BEFORE saveRDS, so a bound of -0.0245 reached
   # the manuscript as -0.025 or -0.024 depending on which rounding ran
   # second, and the artefact could not settle it. Full precision is stored.
@@ -1365,7 +1032,7 @@ if (has_emp) {
                               w = .w_pool, na.rm = TRUE)
   es_pool <- cs %>% filter(female==1, cohort<10000, !is.na(rel), rel>=0) %>%
     summarise(s = mean(employed==1, na.rm=TRUE)) %>% pull(s)
-  # v-cw. The pooled wage gap on common weights, from the cells already kept;
+  # The pooled wage gap on common weights, from the cells already kept;
   # the two refits below run only if the cells are missing.
   obs_pool <- tryCatch(sa_common_gap(.cells[["women ln_hourly_wage_real"]],
                                      .cells[["men ln_hourly_wage_real"]])$post[["est"]],
@@ -1391,7 +1058,7 @@ if (has_emp) {
                           q_raw = if (is.finite(es_pool) && es_pool > 0)
                             p_pool_raw / es_pool else NA_real_)),
           .out_path("cs_event_study_lee_bounds.rds"))
-  # v25. A CSV BESIDE THE RDS. The manuscript quotes six figures from this
+  # A CSV BESIDE THE RDS. The manuscript quotes six figures from this
   # table and a reader checking them should not have to open an R object.
   utils::write.csv(lee_tab, .out_path("cs_event_study_lee_bounds.csv"),
                    row.names = FALSE)
@@ -1446,10 +1113,9 @@ if (!isTRUE(getOption("cs_estimation_only"))) {
   
   # =====================================================================
   # fig_event_study.R
-  # Builds figures/fig_event_study.pdf, the women-minus-men event-study
-  # paths for log wage and experience, from cs_event_study_results.rds
-  # (saved by cs_event_study.R). Endpoints binned at |event time| = K to
-  # match Table~\ref{tab:event_study}.
+  # Builds figures/fig_event_study.pdf, the women-minus-men event-study paths
+  # for log wage and experience, from cs_event_study_results.rds (saved by
+  # cs_event_study.R).
   # =====================================================================
   suppressPackageStartupMessages({ library(dplyr); library(ggplot2); library(tidyr) })
   # --- Namespace protection (avoid MASS/stats masking dplyr verbs) ----
@@ -1498,11 +1164,7 @@ if (!isTRUE(getOption("cs_estimation_only"))) {
     theme_minimal(base_size = 11)
   
   # --- overlay Lee (2009) selection bounds on the wage panel ----------
-  # The bounds are per-horizon post-birth (event times >= 0). We draw them
-  # only on the "Log hourly wage" facet, as a shaded band between the
-  # lower (conservative) and upper bound plus dashed boundary lines, so the
-  # band visibly collapses onto the point estimate where differential
-  # employment selection is exhausted (q -> 0 at the long horizons).
+  # The bounds are per-horizon post-birth (event times >= 0).
   if (file.exists(.in_path("cs_event_study_lee_bounds.rds"))) {
     lee <- readRDS(.in_path("cs_event_study_lee_bounds.rds"))$per_horizon
     lee_dat <- data.frame(

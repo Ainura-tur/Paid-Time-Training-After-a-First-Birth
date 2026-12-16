@@ -1,25 +1,7 @@
 # =====================================================================
-# 03b_fee_descriptives.R
-# ---------------------------------------------------------------------
-# The fee margin and the aim battery, as measurement rather than as designs.
-#
-# Designs: T3 funding-source triple difference, T3b purpose of training, T3c the fee margin as a level
-# Paper:   Section 4.3, the training module's measurement properties
-# Source:  03training_designs.R lines 2146-2793, extracted verbatim.
-#
-# SEPARATE BECAUSE THE ESTIMAND IS DIFFERENT. T3c is explicit that the fee item is asked only of trainees, so its denominator moves with the outcome and a birth-wave comparison on it conditions on the thing being measured. These rows are descriptive by construction and the file says so once, at the top, rather than design by design.
-#
-# HOW THIS FILE RELATES TO THE OTHER TWO. 03training_designs.R was 5,884
-# lines doing three jobs. 03_common.R holds the prelude all three need:
-# the contract guard, the configuration, report()/note()/fe_block(), the
-# panel, the event frame and the benchmarks. 03_finish.R holds the ledger
-# merge and the close. This file holds only its own designs, so it can be
-# read, edited and re-run without the other two.
-#
-# THE LEDGER IS MERGED, NOT OVERWRITTEN. Re-running this module alone
-# refreshes its own rows through the registry and leaves the other
-# modules' rows in place. 03_finish.R explains why that is not the
-# default-clobber behaviour the single file had.
+# 03b_fee_descriptives.R is part two of the blind design audit: the fee designs
+# T3 to T3c and the triple difference. It treats the fee margin and the aim
+# battery as measurement rather than as designs.
 # =====================================================================
 
 TD03_MODULE <- "03b_fee_descriptives.R"
@@ -39,27 +21,18 @@ if (!isTRUE(get0(".TD03_COMMON_DONE", ifnotfound = FALSE))) {
 
 # =====================================================================
 # T3. FUNDING-SOURCE TRIPLE DIFFERENCE
-#
-# Stack the two outcomes so that each person contributes two rows per
-# wave. person_id^source fixed effects remove each person's propensity to
-# train through each channel, so the identifying variation is the change
-# in the WITHIN-PERSON GAP between employer-funded and own-time training,
-# differenced against fathers.
-#
-# Interpretation rests on one assumption, stated rather than buried:
-# own-time training proxies the worker's own investment choice and
-# employer-funded training proxies the firm's. Neither is clean, and the
-# module records who provided the time rather than who paid, so this is a
-# test of who stopped and not of who bore the cost.
+# Stack the two outcomes so that each person contributes two rows per wave.
+# person_id^source fixed effects remove each person's propensity to train
+# through each channel, so the identifying variation is the change in the
+# WITHIN-PERSON GAP between employer-funded and own-time training, differenced
+# against fathers.
 # =====================================================================
 cat("\n--- T3. Funding-source triple difference ---\n")
 
 # age IS CARRIED THROUGH. transmute() keeps only what it names, so the
 # age-absorbed arm below would have found no `age` column and skipped itself
-# with a message that reads like a missing panel column rather than a
-# dropped one. It is identical across the two rows of a person-wave, so it
-# cannot touch the within-person-wave contrast; it is here to absorb the
-# sex-specific source-by-wave path separately by age.
+# with a message that reads like a missing panel column rather than a dropped
+# one.
 long <- bind_rows(
   ev %>% transmute(person_id, wave, k, treated, female, employed, post,
                    age = if ("age" %in% names(ev)) age else NA_real_,
@@ -92,56 +65,22 @@ s_plain <- report("T3_ddd", "mother x post x employer, sex-specific source x wav
 report("T3_ddd_post_f", "mother x post, common across sources", m_ddd,
        "post_f", "pp", bm_peot, bm_f_peot, status = "secondary")
 
-# A version that also drops any wave-specific shock common to a person.
-#
-# post_e IS RETAINED (F4). person_id^wave absorbs post and post_f, both of
-# which are constant within a person-wave, and it also absorbs wave^female
-# because female is time-invariant, so the sex-by-wave path is removed here
-# without naming it. post_e = post x employer is NOT absorbed: it varies
-# across the two source rows of a person-wave. Revision 2 dropped it, which
-# constrained fathers' post-birth change in the employer-minus-own gap to
-# zero and left post_f_e as a mothers-only difference in differences rather
-# than the triple difference the plain version estimates. That, and not the
-# fixed effects, is why its standard error came out smaller under a stricter
-# design. With post_e back the two rows are the same parameter and the
-# precision comparison below means what it says.
+# A version that also drops any wave-specific shock common to a person. post_e
+# IS RETAINED (F4). person_id^wave absorbs post and post_f, both of which are
+# constant within a person-wave, and it also absorbs wave^female because female
+# is time-invariant, so the sex-by-wave path is removed here without naming it.
+# post_e = post x employer is NOT absorbed: it varies across the two source
+# rows of a person-wave. Revision 2 dropped it, which constrained fathers'
+# post-birth change in the employer-minus-own gap to zero and left post_f_e as
+# a mothers-only difference in differences rather than the triple difference
+# the plain version estimates.
 m_ddd2 <- fixest::feols(y ~ post_e + post_f_e | person_id^wave + source^wave +
                           person_id^source, data = long, cluster = ~person_id,
                         notes = FALSE, warn = FALSE)
 s_sat <- report("T3_ddd_saturated", "person x wave absorbed, common source x wave", m_ddd2,
                 "post_f_e", "pp", bm_pewt, bm_f_pewt, status = "PREFERRED")
 
-# --- THE SEX-SPECIFIC SOURCE-BY-WAVE PATH, PUT BACK -------------------
-#
-# THE TWO MODELS ABOVE DISAGREE ABOUT WHAT HAS TO BE ABSORBED, and the
-# comment on the plain one states the case against the saturated one. It
-# says the sex-by-wave path "has to be absorbed here as well, and by
-# source, because the two outcomes drift differently in calendar time", and
-# uses wave^source^female. m_ddd2 then drops female from the block and
-# carries source^wave, a path common to both sexes. So the model the paper
-# prefers is LESS saturated in the dimension the other one argues is the
-# identifying one, and the labels have it backwards.
-#
-# WHAT THE PLAIN ESTIMATE ACTUALLY IS. -0.0978 is, to four decimals, the
-# difference of the two separate difference-in-differences: -0.1163 less
-# -0.0185. Check 2 of verify_manuscript_numbers.R prints exactly that and
-# calls the match expected. On a balanced two-outcome stack the person-by-
-# wave effects cannot move post_f_e, so the two specifications differ only
-# in common against sex-specific wave effects. That is an identification
-# choice, and the script below chose between them on standard errors.
-#
-# THIS MODEL IS THE TEST. person_id^wave and person_id^source as in
-# m_ddd2, but wave^source^female in place of source^wave. It nests both:
-# if post_f_e moves back toward -0.098, the -0.063 was the common-wave
-# restriction rather than the finer person-by-wave design. If it stays near
-# -0.063, the restriction was not doing the work and the preferred estimate
-# survives on its own terms.
-#
-# post_f_e IS STILL IDENTIFIED. Within a wave-source-sex cell female and
-# source are fixed, so post_f_e moves with post alone, and births are
-# staggered, so post varies across persons inside every such cell. The cell
-# absorbs the sex-specific employer-minus-own gap in each wave, which is
-# precisely the path in dispute.
+# --- THE SEX-SPECIFIC SOURCE-BY-WAVE PATH ---
 m_ddd3 <- fixest::feols(y ~ post_e + post_f_e | person_id^wave +
                           wave^source^female + person_id^source,
                         data = long, cluster = ~person_id,
@@ -151,60 +90,6 @@ s_sat3 <- report("T3_ddd_sat_sexwave",
                  "post_f_e", "pp", bm_pewt, bm_f_pewt, status = "post-hoc")
 
 # --- AND THE SAME ARM WITH AGE ABSORBED -------------------------------
-#
-# The triple difference has just moved from -0.063 to -0.098, so it is the
-# estimate the funding asymmetry now rests on and the one worth testing. The
-# objection is the same as on the headline: the comparison pool runs 20 to 55
-# and nothing in the specification carries age, so a post-birth move could
-# carry an age gradient the controls average over.
-#
-# THE STACK MAKES THIS CHEAPER THAN IT LOOKS. Each person-wave appears twice,
-# once per funding source, and age is identical across the two rows. So an
-# age absorption cannot touch the within-person-wave contrast that identifies
-# post_f_e; what it removes is variation in the sex-specific source-by-wave
-# path across ages. If post_f_e is unmoved, that is the expected result and
-# is worth reporting as such rather than as a finding.
-# --- THE CONTRAST IN PROPORTIONS, NOT IN LEVELS -----------------------
-#
-# THE OBJECTION. The two margins have very different bases: employer-financed
-# runs at about 0.30 among employed mothers pre-birth and own-time at about
-# 0.07, roughly four times apart. A level triple difference therefore returns a
-# negative number whenever the two margins fall by the same PROPORTION, which
-# is not the asymmetry the paper claims. Equal proportional declines are the
-# null the argument needs to reject, and a level contrast cannot test it.
-#
-# TWO ANSWERS, BOTH REPORTED. The first is arithmetic and needs no fit: scale
-# each margin's own difference-in-differences by its own pre-birth base and
-# subtract. The second is a Poisson fit of the same triple difference, whose
-# coefficient is a proportional contrast by construction because the link is
-# the log.
-#
-# WHY POISSON RATHER THAN LOGIT. Logit with person-by-wave fixed effects is
-# an incidental-parameters problem on a two-row cell. Poisson with fixed
-# effects is consistent for the conditional mean under far weaker assumptions
-# and is the standard choice for a binary outcome under heavy absorption.
-#
-# THE SEPARATION COST IS REAL AND IS REPORTED. fepois drops any fixed-effect
-# cell whose outcome is all zero, and on a two-row person-wave cell with a
-# rare binary outcome that is most of the data. The dropped count is printed
-# beside the estimate: a Poisson contrast fitted on a fifth of the rows is
-# not the same population as the level contrast, and a reader has to be told
-# which they are looking at. If the retained sample is small the ARITHMETIC
-# comparison above is the one to quote.
-# THE DENOMINATOR IS WOMEN'S OWN PRE-BIRTH BASE, NOT THE POOLED RATE.
-#
-# The first version of this block used base_pewt and base_peot, which
-# 03_common.R computes over BOTH sexes and ALL event times: 0.2232 and
-# 0.0480. It printed employer -52.1 per cent and own-time -38.5. Those are
-# not the quantities the argument is about. post_f is the mother-specific
-# response, so its denominator has to be mothers' own pre-birth rate, which
-# is what Check 3 uses and what the referee's 39 and 26 per cent are computed
-# on: base_f and base_f_peot, from pre_base restricted to treated, employed,
-# k in [PRE_LO, PRE_HI], female == 1.
-#
-# A mother-specific numerator over an everyone-and-every-horizon denominator
-# is a ratio of two different populations, and it inflated both percentages
-# by about a third while leaving their difference looking plausible.
 .bp_e <- if (exists("base_f"))      base_f[1]      else NA_real_
 .bp_o <- if (exists("base_f_peot")) base_f_peot[1] else NA_real_
 if (is.finite(.bp_e) && is.finite(.bp_o) && .bp_o > 0) {
@@ -341,35 +226,10 @@ if (length(thin))
         cat("Every horizon clears", MIN_N, "in every cell.\n")
 
 # =====================================================================
-# =====================================================================
 # T3b. THE AIM CONTRAST, WHICH IS THE DIRECT TEST T3 PROXIES FOR
-#
 # T3 above is a funding-source triple difference: employer-funded against
-# own-time, used as a PROXY for general against specific human capital on
-# the reasoning that an employer pays for what it can appropriate. That
-# proxy was necessary while nothing measured generality directly.
-#
-# The v21.29 loader measures it. The E12 aim battery asks the trainee what
-# the training was FOR, and the loader now builds the full set. So the
-# same triple difference runs on a REPORTED aim rather than an inferred
-# one, and the funding contrast becomes a robustness check on the aim
-# rather than a stand-in for it.
-#
-# WHICH COLUMNS, AND WHY THE _z ONES. The conditional columns
-# (promotion_training, maintenance_training) are observed only where the
-# person trained: coverage is about 27%, and training incidence itself
-# falls roughly twelve points for mothers at the birth wave. A regression
-# on them CONDITIONS ON THE OUTCOME, so the k = 0 cell is a differently
-# composed group from k = -2 before any aim is examined. That is the
-# dosage-margin problem in a new place and the loader has already solved
-# it the same way: the _z twins are NA where the module was never asked,
-# 0 where it was asked and no training was reported, and the indicator
-# where the battery was answered.
-#
-# Both are run. The conditional pair answers "among trainees, which KIND
-# of training", which is a composition question and correctly conditions.
-# The _z pair answers "how much promotion-oriented training", which is a
-# level question and must not.
+# own-time, used as a PROXY for general against specific human capital on the
+# reasoning that an employer pays for what it can appropriate.
 if (exists("ev") && all(c("promotion_training_z", "maintenance_training_z")
                         %in% names(ev))) {
   cat("\n--- T3b. Aim contrast: promotion against maintenance ---\n")
@@ -401,15 +261,7 @@ if (exists("ev") && all(c("promotion_training_z", "maintenance_training_z")
                 .nm, format(nrow(.long), big.mark = ","),
                 format(dplyr::n_distinct(.long$person_id), big.mark = ","),
                 mean(.long$y, na.rm = TRUE)))
-    # v21.31a. REPORT THE GATE THAT MAKES THE _z COLUMNS INTERPRETABLE.
-    #
-    # The _z twins turn "trained, but not for this aim" and "asked, and
-    # trained none" into the same 0. That is the right recode and it is
-    # an ASSUMPTION about what a zero means, so the shares composing it
-    # belong beside the estimate rather than in the loader's log.
-    #
-    # Same discipline the training gate already gets in T1: a coalesced
-    # zero is reported with its composition, never silently.
+    # REPORT THE GATE THAT MAKES THE _z COLUMNS INTERPRETABLE.
     if (.nm == "unconditional" && "aim_battery_asked" %in% names(ev)) {
       .a <- ev$aim_battery_asked[ev$employed == 1]
       .t <- if ("any_training" %in% names(ev))
@@ -459,118 +311,16 @@ if (exists("ev") && all(c("promotion_training_z", "maintenance_training_z")
 
 # =====================================================================
 # T3c. THE FEE MARGIN, AS A LEVEL
-#
-# REVISED after RUN_FIGURES_EDA.R C5 on the discovery half. The first
-# version of this block contrasted FEMALE against male and was wrong
-# about which margin the item moves on. C5 puts the four lifetime groups
-# side by side and the answer is not a sex gap:
-#
-#     Childless men   20.7      Never-mothers   21.5
-#     Fathers         20.2      Mothers         27.2
-#
-# The three non-mother groups sit on top of one another with overlapping
-# intervals. Mothers stand alone, roughly six points clear of every
-# other group and clear of all three intervals. A `female` coefficient
-# averages a null (never-mothers against childless men) with a real
-# difference (mothers against everyone) and reports the mean of the two,
-# which is a number that describes no group in the data.
-#
-# THIS REVISION IS THE LICENSED USE OF THE SPLIT, NOT A VIOLATION OF IT.
-# RUN_FIGURES_EDA.R exists so that a shape can be seen on the discovery
-# half and turned into a specification. That is what happened. What
-# would NOT be licensed is estimating the revised contrast on the
-# discovery half and reporting it, so T3c_prebirth_conf below re-runs
-# the central row on the CONFIRMATION half using the same person hash
-# the EDA script uses, and that row is the only one here with any claim
-# on a reader.
-#
-# WHAT THE GROUPING ACTUALLY IS, AND WHY IT DECIDES THE INTERPRETATION.
-# group_ever is built by the loader from ever_mother and ever_father. It
-# is a LIFETIME, person-level classification, so the "Mothers" bar pools
-# every wave a mother is observed in, INCLUDING THE WAVES BEFORE HER
-# FIRST BIRTH. It is not a post-birth bar. Read with the loader's
-# v21.43a diagnostic, which found the mothers-against-fathers gap in the
-# same item NOT MOVING across the birth (|t| 0.98, k = 0 excluded), the
-# two facts together say something quite specific: the gap is present
-# BEFORE the birth and does not grow at it.
-#
-# THAT IS NOT SUPPORT FOR THIS PAPER'S MECHANISM, AND MUST NOT BE
-# WRITTEN AS IF IT WERE. A birth-response reading of the fee item would
-# need the gap to open at the birth. It does not. The parsimonious
-# reading is that women who go on to become mothers already differed
-# from women who do not, in occupation, industry, employer, or in
-# whatever else predicts meeting your own course fees. That is
-# selection, and it belongs in the data section as a measured level
-# difference with its timing stated, not in the results as a second
-# margin pointing the same way as the first.
-#
-# ONE ARITHMETIC TRAP, CHECKED BELOW RATHER THAN ARGUED ABOUT. The C5
-# bar is a share among TRAINEES, so it is a ratio whose denominator is
-# training incidence:
-#
-#     share contributing  =  P(trained and contributed) / P(trained)
-#                         =  p_s / p_t
-#
-# If employer-funded training falls for mothers and self-funded training
-# does not, p_t falls, and the share rises with no change whatever in
-# how often a mother meets a fee. The paper's headline result is exactly
-# such a fall, so the figure could in principle be the headline result
-# refracted through a conditional denominator. The decomposition below
-# holds p_s at its never-mother value and recomputes the share at the
-# mothers' own p_t: if that reproduces the observed mothers' share, the
-# bar is arithmetic. The gated column settles the same question from the
-# other side, since it has no conditional denominator to move.
-#
-# THE ROWS, AND WHAT EACH IS FOR.
-#
-#   T3c_level_mother      mother against every other group, among
-#                         trainees, pooled over all waves. The C5 bar
-#                         with a standard error. Descriptive.
-#   T3c_prebirth          the same contrast restricted to waves BEFORE
-#                         the birth, against never-mothers. The row that
-#                         separates selection from response. Descriptive.
-#   T3c_prebirth_conf     T3c_prebirth on the confirmation half. The one
-#                         out-of-sample estimate of a discovery-derived
-#                         contrast, and the only row here a reader
-#                         should weigh.
-#   T3c_level_z_mother    the same contrast on the gated column, whose
-#                         denominator is the employed rather than the
-#                         trainees and therefore cannot move with
-#                         training incidence. Descriptive.
-#   T3c_dynamic_mde       the birth-wave contrast, carried for its SE
-#                         and MDE alone. Diagnostic.
-#
-# NO PERSON FIXED EFFECTS ON THE LEVEL ROWS, and that is forced rather
-# than chosen: the group indicator is time-invariant, so person_id would
-# absorb the term being estimated. Wave fixed effects and person-
-# clustered standard errors are what remain, which makes these
-# BETWEEN-person contrasts and not the within-person designs the rest of
-# this file runs. Said out loud because a reader comparing a T3c
-# standard error with a T1 one is comparing two different things.
-#
-# STATUS: POST-HOC throughout, and the disclosure is sharper than T4c's.
-# T4c was designated after T4's coefficients had been seen. This block
-# was designated after the loader printed the proportions it describes
-# AND revised after the discovery half showed the first contrast was the
-# wrong one. Nothing here is graded preferred and nothing should be.
 .fee_need <- c("training_self_funded", "training_self_funded_z",
                "any_training", "female", "employed", "treated")
 if (exists("ev") && all(.fee_need %in% names(ev))) {
   cat("\n--- T3c. The fee margin: who contributed to the cost ---\n")
   .fee_min_cell <- 100L   # below this a cell is suppressed, not shown
 
-  # TD_NO_WRITE DOES NOT REACH THE CSVs THIS BLOCK WRITES, and on the fast
-  # path that is a mismatch worth naming rather than discovering later.
-  # v24.1 suppresses the ledger, the decisions file and the sealed
-  # estimates so a partial run cannot overwrite a complete one. It does
-  # not suppress per-design output, which is correct: a T3c-only run is
-  # run precisely to refresh these tables. The consequence is that after
-  # such a run the T3c CSVs are NEWER than the ledger sitting beside
-  # them, and the ledger still carries whatever T3c rows the last full
-  # pass produced. If those two disagree, the CSVs are the current ones.
-  # The paper's fee paragraph cites the CSVs, so this is the right way
-  # round, but it has to be said out loud in the log of the run that
-  # creates the mismatch.
+  # TD_NO_WRITE DOES NOT REACH THE CSVs THIS BLOCK WRITES, and on the fast path
+  # that is a mismatch worth naming rather than discovering later. v24.1
+  # suppresses the ledger, the decisions file and the sealed estimates so a
+  # partial run cannot overwrite a complete one.
   if (exists("TD_NO_WRITE") && isTRUE(TD_NO_WRITE))
     cat("  NOTE: TD_NO_WRITE is TRUE. This block still writes its own CSVs,\n",
         "        so they will be newer than the preserved ledger. The ledger's\n",
@@ -607,13 +357,11 @@ if (exists("ev") && all(.fee_need %in% names(ev))) {
     write.csv(.lv, file.path(OUTDIR, "T3c_fee_level_by_group.csv"),
               row.names = FALSE)
 
-    # THE ARITHMETIC CHECK. p_t is training incidence over the employed,
-    # p_s is the gated fee column over the employed, and their ratio is
-    # the conditional share the table above reports. Recomputing the
-    # mothers' share at the never-mothers' NUMERATOR and the mothers' own
-    # DENOMINATOR says how much of the gap needs no behavioural
-    # difference at all. This is the one calculation that decides whether
-    # C5 is a finding or a restatement of the paper's headline.
+    # THE ARITHMETIC CHECK. p_t is training incidence over the employed, p_s is
+    # the gated fee column over the employed, and their ratio is the
+    # conditional share the table above reports. Recomputing the mothers' share
+    # at the never-mothers' NUMERATOR and the mothers' own DENOMINATOR says how
+    # much of the gap needs no behavioural difference at all.
     .inc <- .fe_d %>%
       dplyr::filter(!is.na(any_training), !is.na(training_self_funded_z)) %>%
       dplyr::group_by(grp4) %>%
@@ -650,53 +398,6 @@ if (exists("ev") && all(.fee_need %in% names(ev))) {
   }
 
   # ---- BY HORIZON AND SEX, WITH THE DENOMINATOR SHOWN -----------------
-  # The v1 run of this block printed the conditional share by horizon and
-  # sex and reported the RATIO. The ratio rose from about 1.05 before the
-  # birth to about 1.45 after it, which reads as mothers starting to pay
-  # their own way. Reading the two series instead of their quotient says
-  # something else: on the v1 output women's share was flat across the
-  # window, 25.5 before against 26.3 after, while men's fell from 23.7 to
-  # 17.7. Roughly nine tenths of the widening was the male series falling.
-  #
-  # A RATIO IS THE WRONG STATISTIC WHEN BOTH SERIES MOVE, and it is the
-  # wrong one here in the specific way that matters: it attributes to
-  # mothers a change that happened to fathers. This table reports the two
-  # series and never their quotient.
-  #
-  # AND IT REPORTS THE DENOMINATOR. The conditional share is p_s / p_t, so
-  # a fall in men's share is either fathers self-funding less (p_s falls)
-  # or fathers' employers financing more of their training (p_t rises)
-  # with no change in behaviour. Those are different findings and the
-  # quotient cannot tell them apart, so p_t and p_s are printed beside it.
-  # If p_t rises for men after the birth, the fall is arithmetic and the
-  # paper says nothing about fathers' fee behaviour.
-  # THE TWO TABLES SIT ON OPPOSITE SIDES OF THE TRAINING GATE, and the
-  # counts below will not match the stacked cells above because of it.
-  # jttpewt_any imputes a zero where the module was never asked, so it is
-  # never NA and a never-asked person-wave survives into the stack;
-  # training_self_funded_z is the gated twin and is NA there, so the same row
-  # drops out here. The panel's restriction table states the convention:
-  # "_any imputes a zero where never asked; _obs DROPS those rows".
-  #
-  # On the 6 September pass that is exactly one male person-wave at k = -1,
-  # 1,112 in the stacked cell against 1,111 here, with the other two
-  # pre-birth horizons agreeing to the row. It is one of the small number of
-  # employed person-waves Section 4.3 reports as never asked, and it is
-  # reported rather than reconciled: a difference that IS the gate is not a
-  # discrepancy, and someone comparing the two tables should be told which
-  # side each is on instead of chasing a row.
-  # THE WINDOWS DIFFER TOO, and that is the larger of the two reasons the
-  # counts do not line up. The stacked cells run K_LO to K_HI, which is -8 to
-  # 8; this table runs -4 to 6, because the fee item thins at the edges. The
-  # pre-birth horizons the two are usually compared on, -3 to -1, are inside
-  # both, so that comparison is about the gate alone. Anywhere else it is
-  # about the window first.
-  #
-  # THE BOUNDS ARE NAMED ONCE. A first version of the gate count below used
-  # K_LO and K_HI while this filter used the literals, so it would have
-  # reported a figure over -8 to 8 to explain a table covering -4 to 6: a
-  # number that does not match the thing it is explaining, which is the
-  # failure this comment block exists to prevent.
   .hz_lo <- -4L; .hz_hi <- 6L
   .hz <- .fe_d %>%
     dplyr::filter(treated == 1, !is.na(k), k >= .hz_lo, k <= .hz_hi,
@@ -785,13 +486,7 @@ if (exists("ev") && all(.fee_need %in% names(ev))) {
   }
 
   # ---- T3c_prebirth and its confirmation-half twin -------------------
-  # WOMEN ONLY, and mothers restricted to k < 0. If the gap is already
-  # open before the first birth it is selection into motherhood and not
-  # a response to it, and the paper's fee paragraph has to say so. This
-  # is a LEVEL contrast on a pre-birth window, not an event study: the
-  # loader has already established there is no birth-wave dynamic to
-  # study and a design drawn around a known null would be the failure
-  # the ledger exists to catch.
+  # WOMEN ONLY, and mothers restricted to k < 0.
   .pre <- .tr %>%
     dplyr::filter(female == 1,
                   treated == 0 | (treated == 1 & !is.na(k) & k < 0))
@@ -873,19 +568,8 @@ if (exists("ev") && all(.fee_need %in% names(ev))) {
     } else cat("  [skip] T3c_dynamic_mde: fit failed.\n")
   }
 
-  # WHAT THIS BLOCK MAY CONCLUDE, stated against what the run produced
-  # rather than asserted in advance.
-  #
-  # An earlier version printed, unconditionally, that the fee difference
-  # "is already present before the first birth and does not open at it".
-  # That was written under a misreading of the discovery-half figures, in
-  # which group_ever was taken for a person-level grouping. It is not one,
-  # and once the pre-birth panel was rebuilt on a lifetime grouping the
-  # mothers-to-be sat with the fathers-to-be rather than apart from them,
-  # so the sentence was probably false. Worse, it printed under BLIND,
-  # where the coefficient it describes is sealed: the log asserted a
-  # finding the run could not show, which is the one thing a blinded log
-  # must never do.
+  # WHAT THIS BLOCK MAY CONCLUDE, stated against what the run produced rather
+  # than asserted in advance.
   cat("\n  WHAT T3c LICENSES. The LEVEL rows above are descriptive and stand\n")
   cat("  on their own: they say how often each group meets a training fee.\n")
   cat("  Whether that difference PRECEDES the first birth is T3c_prebirth's\n")

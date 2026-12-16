@@ -1,37 +1,6 @@
 # =====================================================================
-# 03_finish.R  -  ledger, decisions, sealed estimates, close
-# ---------------------------------------------------------------------
-# Sourced as the last line of 03a, 03b and 03c. It replaces the tail of
-# 03training_designs.R (lines 5768-5884), and it differs from that tail
-# in exactly one respect, which is the respect the split forces.
-#
-# THE PROBLEM THE SPLIT CREATES. The master reads ONE training_ledger.csv,
-# ONE training_decisions.txt and ONE BLIND_training_estimates.rds. Three
-# modules now produce rows for all three. If each simply wrote the files,
-# the last module to run would overwrite the other two and the master
-# would check a third of a ledger against a full reconciliation table,
-# reporting the missing two thirds as absent designs rather than as an
-# overwrite.
-#
-# THE OLD FILE ALREADY WARNED ABOUT THIS SHAPE. Its tail carries a block
-# on RUN_T8 being FALSE while TD_NO_WRITE is FALSE: "the decisions file
-# and the sealed estimates are about to be rewritten WITHOUT any T8 rows
-# ... they are being replaced by a subset". Splitting turns that from an
-# edge case into the normal path, so it is handled rather than warned
-# about.
-#
-# THE FIX IS THE REGISTRY, which is already the project's answer to
-# cross-script state. Each module MERGES its rows into the accumulated
-# ledger and writes the merged whole. Rows are keyed by tag and the
-# current module's rows win, so re-running 03b alone refreshes its own
-# rows and leaves 03a's and 03c's intact.
-#
-# CLEARING IS EXPLICIT. A publication pass wants a ledger built from one
-# consistent run of all three, not a merge across runs of different
-# vintages. RUN.R sets TD03_LEDGER_RESET <- TRUE before the first module,
-# which drops the accumulated rows so the pass starts clean. Do not make
-# this the default: a reset on every source is how running 03b alone
-# silently deletes the other two thirds.
+# 03_finish.R: the last step of 03a, 03b and 03c. It writes the module's ledger
+# rows, decisions and sealed (blind) estimates, then closes the module's log.
 # =====================================================================
 
 if (!exists("TD03_MODULE")) TD03_MODULE <- "03_unknown"
@@ -46,13 +15,10 @@ cat("=====================================================================\n")
 
 # ---- this module's rows ---------------------------------------------
 .fin_led <- if (length(.ledger)) bind_rows(.ledger) else NULL
-# v28. FILL, DO NOT OVERWRITE. report() now stamps each row with
-# TD03_LEDGER_MODULE at the moment it is built, so a row that already
-# names its producer keeps that name and only unowned rows inherit the
-# module that happens to be finishing. The old unconditional assignment
-# is how thirty of 04_place_time_fees.R's rows came to be labelled
-# 03a_design_audit, and it would have done it again on the next
-# hand-sourced run of this file.
+# FILL, DO NOT OVERWRITE. report() now stamps each row with TD03_LEDGER_MODULE
+# at the moment it is built, so a row that already names its producer keeps
+# that name and only unowned rows inherit the module that happens to be
+# finishing.
 if (!is.null(.fin_led) && nrow(.fin_led)) {
   if (!"module" %in% names(.fin_led)) .fin_led$module <- NA_character_
   .fin_led$module[is.na(.fin_led$module) | !nzchar(.fin_led$module)] <- .fin_mod
@@ -73,19 +39,6 @@ if (isTRUE(get0("TD03_LEDGER_RESET", ifnotfound = FALSE))) {
 }
 
 # ---- an untagged row cannot be de-duplicated, so it cannot be carried ----
-#
-# THE CARRY-FORWARD BELOW EXCLUDES BY TAG, and NA %in% anything is FALSE, so
-# a row with no tag survives every exclusion and is re-bound on every pass.
-# It is a pure accumulator: 30 untagged T10 rows became 60, then 90, and the
-# shared ledger went 70 -> 100 across two passes that ran the same three
-# stages. Nothing noticed, because the rows look like data, carry a label, a
-# standard error and a status, and only the tag and n are missing.
-#
-# DROPPING THEM IS THE ONLY SAFE OPTION. Keeping them doubles them; keeping
-# the first occurrence needs an identity they do not have. So they are
-# dropped and COUNTED, because sixty rows leaving silently is the same
-# failure in the other direction, and the count is what points at the block
-# that wrote them without a tag.
 .fin_drop_untagged <- function(x, where) {
   if (is.null(x) || !nrow(x)) return(x)
   if (!"tag" %in% names(x)) {
@@ -191,27 +144,11 @@ if (length(.fin_blind))   td_put("ledger_blind", .fin_blind)
 if (length(.fin_dec))     td_put("ledger_decisions", .fin_dec)
 
 # ---- close the sink this module opened -------------------------------
-# v23's rule, unchanged: close only what was opened, then prove the stack
-# is level. A module that quietly changes its caller's sink depth produces
-# a caller whose output goes nowhere, which is the least diagnosable
-# failure in this pipeline.
-# ---- close the log this module opened --------------------------------
-# ONE SINK, held by the contract, so the close is td_log_close() and
-# nothing else. 03_logging.R explains why the second sink this block used
-# to unwind is no longer opened: stacking two with split = TRUE puts every
-# line in both files and neither is a record of one run.
-#
-# The balance assertion stays. A module that quietly changes its caller's
-# sink depth produces a caller whose output goes nowhere, which is the
-# least diagnosable failure in this pipeline: nothing errors, the run
-# continues, and the log simply stops.
 if (isTRUE(get0(".t_owns_sink", ifnotfound = FALSE))) {
-  # ANNOUNCED BEFORE THE CLOSE, VERIFIED AFTER. v1 of this block did both
-  # after td_log_close(), so the confirmation went to the console and not
-  # into the transcript: the 25 August 14:36 logs record the companion
-  # being planned at the top and say nothing at the foot about whether it
-  # was written. The line that matters to a reader opening the archive
-  # later is the one naming its sibling, and it has to be inside the file.
+  # ANNOUNCED BEFORE THE CLOSE, VERIFIED AFTER. v1 of this block did both after
+  # td_log_close(), so the confirmation went to the console and not into the
+  # transcript: the 25 August 14:36 logs record the companion being planned at
+  # the top and say nothing at the foot about whether it was written.
   .fin_src <- get0(".t_log_file",  ifnotfound = NA_character_)
   .fin_dst <- get0(".t_companion", ifnotfound = NA_character_)
   if (!is.na(.fin_dst))
@@ -245,22 +182,7 @@ if (exists(".t_sink_out_before") &&
 
 td_check_seals(TD03_MODULE)
 
-# v28b. TD03_MODULE IS CLEARED HERE, and the reason is a failure the
-# 03_logging.R guard does not catch.
-#
-# That guard stops when TD03_MODULE is ABSENT. It cannot stop when the
-# name is STALE, because a leftover value is indistinguishable from a
-# fresh one. On 7 September a session that had finished 03c sourced
-# 03_logging.R by hand before running 04_place_time_fees.R, which sets no
-# module name of its own; the guard saw 03c's name still sitting there,
-# opened a transcript called 03c_experience_units_20260907_152731.log,
-# and 04's entire run was written into it. Nothing errored and the file
-# is named for a module that was not running.
-#
-# Clearing the name at close makes the two failures one. A module owns
-# its name for the length of its own run and no longer, so the next
-# caller either sets one or hits the stop. Anything in this file that
-# needs it, including td_check_seals() above, has already used it.
+# TD03_MODULE is cleared here, so the next module must set its own.
 if (exists("TD03_MODULE", envir = globalenv()))
   rm("TD03_MODULE", envir = globalenv())
 

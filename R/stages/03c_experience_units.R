@@ -1,25 +1,7 @@
 # =====================================================================
-# 03c_experience_units.R
-# ---------------------------------------------------------------------
-# The return to experience under alternative units. The PRICE of human capital, not the quantity.
-#
-# Designs: T8, the DML swap: 20 arms over 5 experience constructions and 4 identifying strategies
-# Paper:   Section 7.3, not a gendered price of human capital
-# Source:  03training_designs.R lines 3779-5767, extracted verbatim.
-#
-# THE REASON THE SPLIT EXISTS. 1,989 lines, 34 per cent of the old file, and the only slow block. It is not a training design at all: it estimates the gender difference in the return to experience, which is a different question from whether employers finance training. While it sat in 03 an iteration run could avoid it only through RUN_T8, a flag that then had to be threaded into the ledger, the skip audit and the master run record. See RESTRUCTURE_PLAN.md section 4 for which arms need to run: five are structurally unidentified and four suffice while iterating.
-#
-# HOW THIS FILE RELATES TO THE OTHER TWO. 03training_designs.R was 5,884
-# lines doing three jobs. 03_common.R holds the prelude all three need:
-# the contract guard, the configuration, report()/note()/fe_block(), the
-# panel, the event frame and the benchmarks. 03_finish.R holds the ledger
-# merge and the close. This file holds only its own designs, so it can be
-# read, edited and re-run without the other two.
-#
-# THE LEDGER IS MERGED, NOT OVERWRITTEN. Re-running this module alone
-# refreshes its own rows through the registry and leaves the other
-# modules' rows in place. 03_finish.R explains why that is not the
-# default-clobber behaviour the single file had.
+# 03c_experience_units.R is part three of the blind design audit: design T8,
+# the return to experience in calendar and FTE units, fitted by DML in twenty
+# arms. The arms enter the ledger marked post hoc.
 # =====================================================================
 
 TD03_MODULE <- "03c_experience_units.R"
@@ -39,91 +21,13 @@ if (!isTRUE(get0(".TD03_COMMON_DONE", ifnotfound = FALSE))) {
 
 # =====================================================================
 # T8. THE DML SWAP: THE RETURN TO EXPERIENCE IN FTE UNITS
-#
-# v21.31. TWO STANDING INSTRUCTIONS FROM PAPER_ATTENTION.md.
-#
-# ONE, section 2: "Do not draw OLS and DML as a robustness pair on beta2."
-# They disagree in SIGN on two of four cells, with LASSO siding with DML,
-# and both are precisely estimated. Two estimators of one parameter on one
-# sample cannot both be right. The _wp and _mk arms below exist to test
-# whether that is person-level confounding; until they have run, report
-# the disagreement as UNRESOLVED rather than presenting either as the
-# answer.
-#
-# TWO, this block issues NO UNITS VERDICT while its two preconditions
-# fail independently: no arm has a gap distinguishable from zero, so
-# there is nothing for a re-measurement to shrink; and no gap-consistent
-# contrast clears the divergence gate, because the FTE weight reaches
-# only about a third of the stock. Write it as two statements and fix the
-# first before testing the second.
-#
-# WHY THIS IS HERE AND NOT IN 02. 02 established that the accumulation
-# gap is roughly twice as large in FTE years as in calendar years, and
-# it estimated the gender gap in the return to experience in both units.
-# That estimate could not do the job: its MDE was 0.0038 against a pooled
-# gap of 0.0026, so a two-way fixed-effects wage regression cannot see the
-# object at all. The published pooled gap comes from DML-PLR on the
-# couple-stacked dual-earner panel, and the only way to ask whether FTE
-# re-measurement moves it is to put FTE experience into that estimator.
-# This section does exactly that and nothing else.
-#
-# WHAT IS BEING TESTED. The published Panel A of the Mincer-gap table is
-#   pooled        his +1.193%, hers +1.453%, gap -0.260%, p = 0.016
-#   within-couple his +2.176%, hers +2.248%, gap -0.072%, p = 0.675
-# and P3 reads the collapse from the first row to the second as evidence
-# of a common experience-return technology within households. A referee
-# can reply that the pooled gap is a units artefact: a calendar year of
-# a mother's experience contains fewer hours than a calendar year of a
-# father's, so the two coefficients are not per-unit comparable to begin
-# with. If that is right, the pooled gap should move towards zero once
-# experience is measured in hours.
-#
-# NOTE THE SIGN BEFORE READING THE RESULT. The published gap is negative:
-# women's measured return per calendar year is HIGHER than men's. Naive
-# mismeasurement predicts the opposite. If a woman's calendar year holds
-# fewer hours, then dividing the same wage growth by more calendar years
-# should depress her per-calendar-year return, making the gap positive.
-# So the units story does not have a free hand here: it predicts a sign
-# it does not observe, and this is a sharp test rather than a confirmation
-# exercise. The interesting outcomes are that the gap moves towards zero
-# (units mattered), that it moves further negative (units were masking a
-# larger difference), or that it does not move (the pooled gap is about
-# something other than hours).
-#
-# UNITS AND THE LEVEL PROBLEM. DML-PLR has no person fixed effect, so it
-# compares experience levels across people. The in-panel FTE stock is not
-# a level: it starts at zero at the person's first observed wave, so it
-# would confound the FTE re-measurement with when someone entered the
-# panel. The hybrid stock from 02, the calendar base at panel entry plus
-# in-panel FTE accumulation, is the level analogue and is what goes in
-# here. The calendar hybrid is run alongside it so that the two arms
-# differ ONLY in the weight, and the published experience variable is run
-# as a third arm so the reproduction can be checked separately from the
-# swap.
 # =====================================================================
 cat("\n--- T8. DML swap: the return to experience in FTE units ---\n")
 
 dml_pkgs <- c("DoubleML", "mlr3", "mlr3learners", "ranger")
 have_dml <- all(vapply(dml_pkgs, function(p)
   requireNamespace(p, quietly = TRUE), logical(1)))
-# v26. THE CANDIDATE LIST WAS BUILT FROM project_dir AND OUTDIR, AND BOTH
-# MOVED. project_dir is one of the three back-compat aliases the contract
-# leaves unsealed, and on the 1 September run it resolved to the script folder
-# rather than the project root, so every candidate pointed under TG while 02
-# had written the addendum under WG/output. The section reported "not found"
-# for a file that exists, T8 was skipped, and the frame check below never ran.
-#
-# THE CAUSE IS UPSTREAM OF BOTH SCRIPTS: two copies of
-# hilda_panel_data_W12_W24_slim.rds exist, one beside the loader and one in
-# the script folder, so the contract resolved PROJ_ROOT to the second and
-# DIR_DESIGNS with it. Deleting the duplicate fixes the root. This block makes
-# the addendum findable either way, which is worth having because a path that
-# works from only one root is how this started.
-#
-# RESOLVED FROM THE CONTRACT FIRST, then from the aliases, then from the
-# working directory, with every candidate printed on a miss. A file found
-# outside the contract's own tree is named as such, because that is the
-# diagnosis rather than a detail.
+# Where to look for 02's addendum.
 .add_roots <- unique(as.character(unlist(list(
   if (exists("PROJ_ROOT")) PROJ_ROOT,
   if (exists("DIR_DATA")) dirname(DIR_DATA),
@@ -134,49 +38,20 @@ have_dml <- all(vapply(dml_pkgs, function(p)
 .add_try <- unique(as.character(unlist(lapply(.add_roots, function(r)
   c(file.path(r, "output", "fte_experience", "panel_fte_addendum.rds"),
     file.path(r, "fte_experience", "panel_fte_addendum.rds"))))))
-# NEWEST, NOT FIRST IN ROOT ORDER. This took .hit[1], the first candidate
-# path that happened to exist, and root order is about where the project is
-# rather than which file is current. On 5 September it read an addendum from
-# 1 September while a second copy sat in another root, and it said so in a
-# warning nobody has to act on. Ordering by mtime makes the choice the
-# defensible one and leaves the warning to report the rest.
+# NEWEST, NOT FIRST IN ROOT ORDER.
 .hit <- which(file.exists(.add_try))
 if (length(.hit) > 1L)
   .hit <- .hit[order(file.info(.add_try[.hit])$mtime, decreasing = TRUE)]
 add_path <- if (length(.hit)) .add_try[.hit[1]] else .add_try[1]
 
-# AND CHECK IT AGAINST THE PANEL, which is the question that actually
-# matters. Which of two addenda is newer is a tie-break; whether the one
-# chosen predates the panel it describes is a correctness problem, because
-# 02fte_experience.R builds the addendum FROM the panel. An addendum older
-# than the panel was built from different data, and the row-overlap check
-# below will not catch it whenever the panel changed by columns rather than
-# rows, which is the common case.
-#
-# THE FIRST VERSION OF THIS CHECK MADE THE MISTAKE IT WAS WRITTEN TO CATCH.
-# It built its own list of candidate panel paths and took the first that
-# existed, which is precedence order and not date, so on 5 September it
-# compared a 1 September addendum against a 25 August panel copy and
-# reported "at least as new as the panel" while the live panel was dated the
-# 5th. A check that can be wrong in the reassuring direction is worse than
-# no check.
-#
-# Two changes. TD_FRAME_FILES is the contract's own ordered list of where a
-# panel may live, so it is used when the contract is loaded rather than a
-# list invented here. And every candidate is listed with its date, newest
-# first, so a wrong pick is visible instead of silent.
+# Check the addendum against the panel it claims to describe.
 .pan_try <- unique(as.character(c(
   if (exists("TD_FRAME_FILES")) TD_FRAME_FILES,
   unlist(lapply(.add_roots, function(r)
     c(file.path(r, "hilda_panel_data_W12_W24_slim.rds"),
       file.path(r, "output", "hilda_panel_data_W12_W24_slim.rds")))))))
 .pan_hit <- which(file.exists(.pan_try))
-# v27. THE SAME FILE REACHED BY TWO PATHS IS ONE PANEL, NOT TWO. The
-# candidate list holds absolute paths and "./" forms, so a single file
-# matched twice and the alarm below reported MORE THAN ONE PANEL ON DISK on
-# every run. An alarm that fires when nothing is wrong is one people learn to
-# scroll past, and this one guards a real hazard: two genuinely different
-# panels, chosen between on mtime.
+# THE SAME FILE REACHED BY TWO PATHS IS ONE PANEL, NOT TWO.
 .pan_hit <- .pan_hit[!duplicated(normalizePath(.pan_try[.pan_hit],
                                                winslash = "/",
                                                mustWork = FALSE))]
@@ -271,32 +146,6 @@ if (RUN_T8 && have_dml && have_add) {
         "  minutes. Set DML_FAST <- TRUE for a lasso pass first.\n")
   
   # --- v26.1. CHOOSE THE ADDENDUM, THEN REFUSE A BAD ONE ---------------
-  #
-  # WHY THIS STOPS RATHER THAN WARNS. The previous revision printed a
-  # warning and carried on. That is the right behaviour when someone is
-  # watching and the wrong behaviour here: the DML below runs random
-  # forests over five folds and three repetitions and takes hours, so an
-  # unattended run that warns produces twenty arms nobody should use,
-  # overwrites T8_dml_swap.csv with them, and leaves them looking
-  # authoritative in the morning. A check that fires into an empty room
-  # is not a check.
-  #
-  # WHAT MAKES AN ADDENDUM UNUSABLE, and why 03c cannot repair it. The
-  # stocks are cumulative over each person's observed span, so a row the
-  # estimation screen removes still contributed to the stock every later
-  # row carries. The inner_join below drops the surplus row; it cannot
-  # withdraw its contribution. Recomputing here is not an option either,
-  # because 02 is deliberately the only place a stock is defined (F2).
-  # So the only correct responses are to use a frame-consistent addendum
-  # or to stop, and stopping is what an unattended run needs.
-  #
-  # ALL CANDIDATES ARE TESTED, not just the first that exists. On 1
-  # September two addenda were on disk: a 26 August build of 129,325 rows
-  # accumulated on the screened frame, and a 1 September build of 133,911
-  # rows accumulated on the raw extract, the second sitting in the
-  # directory this module resolves first. Preferring by path would have
-  # taken the wrong one. Preferring by frame takes the right one whichever
-  # directory it is in, and says which it took.
   .pan_key <- paste0(panel$person_id, "_", panel$wave)
   .cands <- lapply(.add_try[.hit], function(p) {
     .a <- readRDS(p)
@@ -364,14 +213,9 @@ if (RUN_T8 && have_dml && have_add) {
   if (exists(".c")) rm(.c)
   
   # -------------------------------------------------------------------
-  # Variable resolution. The slim panel's names are not guaranteed, so
-  # each control is looked up rather than assumed, and the control set is
-  # built from what is actually present. Anything missing is named in the
-  # log rather than silently dropped.
-  # -------------------------------------------------------------------
-  # On a miss, print the columns that look close rather than leaving the
-  # caller to search 234 names by hand. A resolver that fails silently is
-  # worse than no resolver.
+  # Variable resolution. The slim panel's names are not guaranteed, so each
+  # control is looked up rather than assumed, and the control set is built from
+  # what is actually present.
   pick <- function(cands, pattern = NULL) {
     hit <- intersect(cands, names(panel))
     if (length(hit)) return(hit[1])
@@ -428,21 +272,16 @@ if (RUN_T8 && have_dml && have_add) {
              age_sq       = if (!is.na(v_age)) (.data[[v_age]] / 10)^2 else NA_real_,
              married      = if (!is.na(v_mar)) as.numeric(.data[[v_mar]]) else NA_real_,
              # A CONTROL AT A WAVE, NOT A CUT, so ever_parent is the right
-             # column and the lifetime one would be wrong here. Appendix
-             # A.2 lists this among the pooled controls as "an indicator
-             # for having children": whether she has them NOW, which is
-             # what belongs on the right-hand side of a wage equation.
-             # Substituting the lifetime version would credit a woman with
-             # children years before she had any.
+             # column and the lifetime one would be wrong here.
              has_children = as.numeric(ever_parent),
              is_female    = as.numeric(female),
              fulltime     = as.numeric(fulltime))
     
     # ---------------------------------------------------------------
-    # Couple stacking. Each person-wave carries the partner's variables
-    # for the same wave, and the sample is restricted to couple-waves in
-    # which both partners are employed with an observed wage, which is
-    # the dual-earner definition the published DML uses.
+    # Couple stacking. Each person-wave carries the partner's variables for the
+    # same wave, and the sample is restricted to couple-waves in which both
+    # partners are employed with an observed wage, which is the dual-earner
+    # definition the published DML uses.
     # ---------------------------------------------------------------
     prt <- base %>%
       select(person_id, wave, p_educ = educ, p_exp_pub = exp_pub,
@@ -454,8 +293,8 @@ if (RUN_T8 && have_dml && have_add) {
     # control in any arm, so requiring it to be observed would select the
     # sample on both partners having a measured wage, which is not the
     # published restriction and is not innocuous: it drops couple-waves
-    # differentially by whichever partner is harder to price, and both
-    # members of the couple go with it.
+    # differentially by whichever partner is harder to price, and both members
+    # of the couple go with it.
     stacked <- base %>%
       filter(!is.na(partner_id), partner_id != "") %>%
       inner_join(prt, by = c("partner_id" = "person_id", "wave" = "wave")) %>%
@@ -477,16 +316,6 @@ if (RUN_T8 && have_dml && have_add) {
     
     # -----------------------------------------------------------------
     # WHERE THE ROWS GO (R22)
-    #
-    # The first run returned 52,649 person-waves across 5,668 couples
-    # against the published 84,292 across 4,661. FEWER waves and MORE
-    # couples is a signature, not noise: the reconstruction identifies a
-    # broader set of couples and then keeps far fewer of each couple's
-    # waves, which is what a CONTEMPORANEOUS restriction does when the
-    # published one is imposed at the couple level instead. Flagging the
-    # discrepancy without attributing it leaves the reader to guess, so
-    # each restriction is now counted in turn and the relaxed variant is
-    # reported beside it.
     # -----------------------------------------------------------------
     wf_partnered <- base %>% filter(!is.na(partner_id), partner_id != "")
     wf_matched   <- wf_partnered %>%
@@ -497,23 +326,7 @@ if (RUN_T8 && have_dml && have_add) {
     cid <- function(d) if (!nrow(d)) 0L else dplyr::n_distinct(
       paste0(pmin(d$person_id, d$partner_id), "_",
              pmax(d$person_id, d$partner_id)))
-    # v27. COUPLE-WAVES, COUNTED RATHER THAN INFERRED FROM person_waves.
-    #
-    # The appendix states a couple-wave count at the matched step and the
-    # waterfall did not carry one, so the only route to it was to halve
-    # person_waves. That route is wrong and the final step shows why:
-    # 51,877 person-waves is an ODD number, and T8_stacked_cc.rds holds
-    # 27,839 couple-waves against it, a ratio of 1.86. Of those, 3,801
-    # carry one partner rather than two, because the restrictions are
-    # applied per person-wave and can drop one side of a couple-wave while
-    # keeping the other. Halving gives a number that looks plausible and
-    # is not the quantity.
-    #
-    # SAME KEY AS cid(), ONE FIELD WIDER. The unordered person pair
-    # identifies the couple; the pair plus the wave identifies the
-    # couple-wave. Reusing the construction rather than writing a second
-    # one means the two columns cannot come to disagree about what a
-    # couple is.
+    # COUPLE-WAVES, COUNTED RATHER THAN INFERRED FROM person_waves.
     cwv <- function(d) if (!nrow(d)) 0L else dplyr::n_distinct(
       paste0(pmin(d$person_id, d$partner_id), "_",
              pmax(d$person_id, d$partner_id), "_", d$wave))
@@ -540,15 +353,8 @@ if (RUN_T8 && have_dml && have_add) {
     
     # -----------------------------------------------------------------
     # THE SAME ACCOUNTING WITH THE FORCED CONSTRAINT FIRST (R13)
-    #
-    # A waterfall attributes each loss to whichever step happens to come
-    # first, so its story depends on the ordering. Here the ordering is
-    # actively misleading: an observed own wage is NOT a discretionary
-    # restriction, it is the outcome variable, so it cannot be relaxed. Put
-    # last, it appears to cost a few thousand rows because the employment
-    # filters have already absorbed most of it. Put first, where it belongs,
-    # it is the largest single constraint by a factor of three. Both orders
-    # are printed so the attribution cannot be read off one of them alone.
+    # A waterfall attributes each loss to whichever step happens to come first,
+    # so its story depends on the ordering.
     # -----------------------------------------------------------------
     n_matched   <- nrow(wf_matched)
     n_wage_m    <- sum(!is.na(wf_matched$ln_wage))
@@ -588,26 +394,11 @@ if (RUN_T8 && have_dml && have_add) {
     
     # -----------------------------------------------------------------
     # THE COUPLE-WAVE SUPPLY, WHICH SETTLES IT (R14)
-    #
-    # Everything above counts person-waves, and person-waves can be argued
-    # about: whether each couple-wave contributes one row or two, whether
-    # the wage is required of one partner or both. Couple-waves cannot. A
-    # couple-wave exists only if BOTH partners are matched respondents in
-    # that wave, and the published sample needs a definite number of them.
-    # Comparing that against the panel's total supply, before any wage or
-    # employment filter, decides between the two candidates rather than
-    # leaving both open.
     # -----------------------------------------------------------------
     cpl_base <- wf_matched %>%
       mutate(couple_id = paste0(pmin(person_id, partner_id), "_",
                                 pmax(person_id, partner_id)))
-    # n_cw counts distinct COUPLE-waves, not rows (R15). The first version
-    # used n(), which counts person-waves, so it was double for every
-    # reciprocal couple. The tell was in its own output: the counts at nine
-    # and ten waves came out identical, which can only happen if the
-    # quantity is even for almost every couple. That made the wave-minimum
-    # axis in the grid half as demanding as its label said, and it compared
-    # a couple-wave requirement against a person-wave count.
+    # n_cw counts distinct COUPLE-waves, not rows (R15).
     cpl_flags <- cpl_base %>%
       group_by(couple_id) %>%
       summarise(n_cw = dplyr::n_distinct(wave),
@@ -669,49 +460,6 @@ if (RUN_T8 && have_dml && have_add) {
     
     # -----------------------------------------------------------------
     # WHICH SAMPLE DEFINITION LANDS ON THE PUBLISHED PAIR (R25)
-    #
-    # The row accounting narrows this a long way. The published 84,292 sits
-    # BETWEEN "has a partner id" and "partner matched in wave", and its
-    # 4,661 couples are far fewer than either step gives, at 18.1 rows per
-    # couple against 11.5 at the matched step. Fewer couples with more waves
-    # each is the signature of a couple-level classification applied to
-    # long-observed couples, not of a wave-level restriction. So the search
-    # is over two axes: whether the dual-earner test is contemporaneous or
-    # a property of the couple, and how many matched waves a couple needs.
-    # Neither axis is guesswork once both are printed against the target.
-    # -----------------------------------------------------------------
-    # v21.11: THE SAMPLE SEARCH IS RETIRED. What stood here searched
-    # fifteen sample rules for the one reproducing 84,292 person-waves
-    # and 4,661 couples, reported pct_off_rows, pct_off_couples and
-    # pct_off_rpc against those targets, derived a row ceiling to prove
-    # no rule could reach them, and closed with a verdict about which
-    # axis the published definition sat on.
-    #
-    # There is no published pair to reach. Without one, every column in
-    # that table measured distance from a target nobody is pursuing, and
-    # the verdict framed absence of agreement as failure. The sample rule
-    # is now chosen on its merits.
-    #
-    # WHAT WAS WORTH KEEPING IS KEPT, above and elsewhere. The couple-wave
-    # supply and the rows-per-couple arithmetic are printed by the
-    # diagnostic that precedes this, and they are the power constraint
-    # that actually binds. pre_analysis_diagnostics.R ITEM 2 reports the
-    # same supply from an independent code path: 6,762 couples and 39,150
-    # couple-waves on 20-55, of which 5,098 and 23,529 are dual-earner.
-    # And the finding that partner_id is not perfectly reciprocal on four
-    # couple-waves is a fact about the release, recorded in
-    # PAPER_ATTENTION.md section 7 rather than lost with the search.
-    #
-    # Nothing downstream depended on it: gr was read only by its own
-    # closing report, and thr and asym are both redefined later.
-    # -----------------------------------------------------------------
-    # THE ROW CEILING SURVIVES THE RETIREMENT, because it is not a
-    # comparison against anything. Every sample rule also requires an
-    # observed own wage, since the outcome IS the wage, and that is forced
-    # rather than chosen. So there is a hard ceiling no restriction can
-    # lift, and it is the power constraint that binds whatever rule is
-    # picked. n_matched, n_wage_m, n_partnered and wage_rate come from the
-    # wage-first waterfall above; only the loosened-link figure is new.
     ceil_loose <- if (is.finite(wage_rate)) round(n_partnered * wage_rate) else NA
     cat(sprintf(paste("\nRow ceiling: %s of %s partner-matched person-waves",
                       "carry an observed\n  wage (%.1f%%), so no restriction",
@@ -732,103 +480,16 @@ if (RUN_T8 && have_dml && have_add) {
                  format(n_wage_m, big.mark = ",")))
     # -----------------------------------------------------------------
     # T8a. A ONE-SIDED STOCK, AND DOES THE SWAP MOVE THE REGRESSOR? (R9)
-    #
-    # Two problems with the swap as first run, both visible in its own
-    # output rather than in anything external.
-    #
-    # THE WEIGHT IS TWO-SIDED. 02 builds the FTE weight as h / 38 subject
-    # to a ceiling of 1.25, so it does not only discount a part-time year,
-    # it CREDITS an overtime year at up to 1.25. The ceiling binds on 27.9
-    # percent of male employed person-waves against 10.0 percent of female
-    # ones, so in the hybrid stock the male overtime credit and the female
-    # part-time discount both operate and their net effect on the GAP is
-    # ambiguous by construction. The hypothesis the section exists to test
-    # is one-sided: that a mother's calendar year holds fewer hours than a
-    # father's. A weight that also inflates his years tests something else.
-    # So a third stock is built here with the weight capped at one, which
-    # discounts part-time and credits nothing, and it is the arm that
-    # answers the stated question. The two-sided arm stays as a secondary.
-    # This belongs in 02 beside the other stocks; it is built here so the
-    # fix does not require a rebuild.
-    #
-    # THE SWAP MAY NOT MOVE THE TREATMENT ENOUGH TO MOVE ANYTHING. Every
-    # training design in this script carries an MDE against a substantive
-    # benchmark and is dropped when the MDE exceeds it. T8 had no analogous
-    # gate, and the quantity it turns on is not the sample size but the
-    # DISTANCE BETWEEN THE TWO TREATMENTS. The hybrid stock is the
-    # pre-panel calendar base plus in-panel accumulation, and the weight
-    # touches only the in-panel part, so if the base dominates then the two
-    # treatments are near-identical, the two gaps are near-identical by
-    # construction, and the movement between them is noise. The first run
-    # showed the treatment's spread moving from 9.56 to 9.82 for men and
-    # from 8.55 to 8.58 for women: the group whose experience the weight is
-    # meant to discount saw its spread move by a third of one percent.
     # -----------------------------------------------------------------
     cat("\n--- T8a. Treatment construction and divergence ---\n")
     
     # -----------------------------------------------------------------
-    # THE GAP TREATMENT, WHICH REVISION 2 CONFOUNDED WITH THE WEIGHT (F2)
-    #
-    # 02 accumulates in-panel experience over a FILLED person-by-wave span
-    # grid, from each person's first observed wave to their last, and it
-    # carries two accumulations of the same weight:
-    #   exp_fte_obs  gap waves contribute nothing   coalesce(fte_w, 0)
-    #   exp_fte_int  interior gaps interpolated     approx(..., rule = 2)
-    # and one calendar accumulation, exp_cal_obs = cumsum(coalesce(employed,
-    # 0)), which is gap-blind like the first. It then defines
-    #   exp_hybrid_cal = base_exp_cal + exp_cal_obs   GAP-BLIND
-    #   exp_hybrid_fte = base_exp_cal + exp_fte_int   GAP-INTERPOLATED
-    # so those two differ in the WEIGHT and in the GAP TREATMENT at once.
-    # Revision 2 read the difference between them as the units swap, and it
-    # built its one-sided stock by accumulating over observed panel rows,
-    # which makes that stock the analogue of exp_fte_obs and not of
-    # exp_fte_int. Its comment claimed the only difference was the ceiling.
-    #
-    # Whether that mattered is an empirical question. Interior wave gaps
-    # could be correlated with motherhood, which would make the credit
-    # larger for women and inflate the contrast; they could equally be
-    # correlated with job mobility, which runs the other way. So the size
-    # and the sign are measured and printed rather than assumed, here and in
-    # 02's Section B. Revision 3 builds the one-sided stock in both gap
-    # treatments, reads the stocks from the addendum, and pairs every
-    # reported contrast so both sides share a gap treatment. exp_hybrid_fte minus exp_hybrid_fte_obs isolates the gap
-    # credit with the weight held fixed, and it is printed by sex below: if
-    # it differs by sex, the revision-2 contrast was partly a gap-treatment
-    # contrast acting differently on mothers.
-    #
-    # THE WEIGHT IS TWO-SIDED. 02 builds the weight as h / FT_HOURS subject
-    # to WEIGHT_RULE; under the "cap" rule in force that is
-    # pmin(h / 38, 1.25), so it does not only discount a part-time year, it
-    # CREDITS an overtime year at up to 1.25. The hypothesis this section
-    # exists to test is one-sided: that a mother's calendar year holds fewer
-    # hours than a father's. A weight that also inflates his years tests
-    # something else. So the one-sided stock caps the weight at one,
-    # discounting part-time and crediting nothing, and it is the arm that
-    # answers the stated question. The two-sided arms stay secondary.
-    #
-    # THE SWAP MAY NOT MOVE THE TREATMENT ENOUGH TO MOVE ANYTHING. Every
-    # training design here carries an MDE against a substantive benchmark
-    # and is dropped when the MDE exceeds it. The quantity T8 turns on is
-    # not the sample size but the DISTANCE BETWEEN THE TWO TREATMENTS: the
-    # hybrid stock is the pre-panel calendar base plus in-panel
-    # accumulation, the weight touches only the in-panel part, so if the
-    # base dominates then the two treatments are near-identical and the
-    # movement between them is noise. Revision 2 had the gate but computed
-    # it on the two-sided arm and then issued the verdict on the one-sided
-    # one, which is a different number (F1). The gate is now computed per
-    # arm and each contrast is gated on its own arm.
+    # THE GAP TREATMENT (F2): how an unobserved interior wave is credited, kept
+    # apart from the weight.
     # -----------------------------------------------------------------
     
     # -----------------------------------------------------------------
     # THE STOCKS COME FROM THE ADDENDUM WHERE 02 SUPPLIES THEM (F2)
-    #
-    # 02 revision 3 builds all three weights in both gap treatments on one
-    # span grid and ships them. This block therefore does no construction at
-    # all when it is reading a current addendum; it checks what arrived,
-    # names what is missing, and falls back to a local build only for an
-    # addendum written by 02 revision 2. The fallback is announced, because
-    # a stock built here from `panel` rows cannot be guaranteed to match
-    # 02's grid and that mismatch is the whole subject of F2.
     # -----------------------------------------------------------------
     want <- c(cal        = "exp_hybrid_cal",
               one_obs    = "exp_hybrid_one_obs",
@@ -907,12 +568,7 @@ if (RUN_T8 && have_dml && have_add) {
       }
     }
     
-    # Construction checks, run on whatever arrived or was rebuilt (R26). The
-    # pairing matters: the one-sided stock cannot exceed the two-sided one at
-    # the same gap treatment, and it cannot exceed the calendar stock when
-    # both are gap-blind. An interpolated stock CAN exceed a gap-blind
-    # calendar stock, which is exactly the confound, so that comparison is
-    # measured below rather than treated as a fault.
+    # Construction checks, run on whatever arrived or was rebuilt (R26).
     chk <- function(a, b, la, lb) {
       if (!all(c(a, b) %in% names(base))) return(invisible(NULL))
       v <- sum(base[[a]] > base[[b]] + 1e-8, na.rm = TRUE)
@@ -954,15 +610,7 @@ if (RUN_T8 && have_dml && have_add) {
       mutate(couple_id = paste0(pmin(person_id, partner_id), "_",
                                 pmax(person_id, partner_id)))
     
-    # How large the gap credit is with the weight held fixed. This is the
-    # quantity revision 2's calendar-against-FTE contrast absorbed.
-    #
-    # ON THE STACKED ROWS, WHICH IS WHAT THE COMMENT USED TO CLAIM (F15).
-    # Revision 3 computed this over every row of the addendum join, 133,911
-    # of them, while saying it was on the T8 rows, of which there are
-    # 52,649. 02 reports the same quantity on terminal stocks, so there were
-    # three figures in circulation and none of them was on the sample the
-    # arms are fitted to. The sample is named in the print.
+    # How large the gap credit is with the weight held fixed.
     if (all(c("exp_hybrid_fte", "exp_hybrid_fte_obs") %in% names(stacked))) {
       # p95 among the rows that CARRY a credit (F16). Taken over everyone it
       # is zero whenever fewer than five percent have one, which repeats
@@ -1009,12 +657,10 @@ if (RUN_T8 && have_dml && have_add) {
     
     # -----------------------------------------------------------------
     # DIVERGENCE, PER ARM AND PER SEX, AND THE GATE (F1)
-    #
-    # The gap can only move if the treatments diverge, and it can only move
-    # by sex if they diverge differently by sex, so the ratio is computed
-    # for each candidate treatment against the calendar baseline within sex,
-    # and the binding value is the smaller of the two sexes. Each contrast
-    # below is then gated on the divergence of ITS OWN arm.
+    # The gap can only move if the treatments diverge, and it can only move by
+    # sex if they diverge differently by sex, so the ratio is computed for each
+    # candidate treatment against the calendar baseline within sex, and the
+    # binding value is the smaller of the two sexes.
     # -----------------------------------------------------------------
     div_cand <- c(one_obs = "exp_hybrid_one_obs",
                   one_int = "exp_hybrid_one_int",
@@ -1127,14 +773,9 @@ if (RUN_T8 && have_dml && have_add) {
     }
     # -----------------------------------------------------------------
     # WHAT THE GATE TABLE SAYS TAKEN TOGETHER (F14)
-    #
-    # Only two arms are gap-consistent with the calendar baseline, one_obs
-    # and fte_obs, and a units contrast has to be gap-consistent to be a
-    # contrast of weights. If neither of those clears the gate then no
-    # units verdict is available on this panel at all, whatever the
-    # interpolated arms do, and that is a statement about the design rather
-    # than a failure of the run. It is printed as one sentence rather than
-    # left for the reader to assemble from the table above.
+    # Only two arms are gap-consistent with the calendar baseline, one_obs and
+    # fte_obs, and a units contrast has to be gap-consistent to be a contrast
+    # of weights.
     # -----------------------------------------------------------------
     if (gate_blocked) {
       cat("\nNO GAP-CONSISTENT CONTRAST CLEARS THE GATE. The only arms whose\n")
@@ -1166,19 +807,6 @@ if (RUN_T8 && have_dml && have_add) {
     
     # -----------------------------------------------------------------
     # IS THE REMEDY THE SCRIPT SUGGESTS ACTUALLY AVAILABLE? (F14)
-    #
-    # The obvious response to a weight that cannot reach most of the stock
-    # is to restrict to person-waves where it can. Revision 3 suggested
-    # that and left it as advice. Advice that is one group_by away from
-    # being a result should be the result: the divergence ratio is
-    # recomputed inside the high in-panel-share subgroup, so the suggestion
-    # either rescues T8 on a stated subsample or is closed.
-    #
-    # Note what the restriction costs, beyond sample size. In-panel share
-    # rises with time observed and falls with age at entry, so the retained
-    # subsample is younger at entry and longer observed, and its return to
-    # experience need not be the population's. That is a caveat on the
-    # subsample estimate rather than a reason not to compute it.
     # -----------------------------------------------------------------
     REMEDY_GATE_OK <- FALSE; REMEDY_N <- NA_integer_
     if (all(c("base_exp_cal", "exp_hybrid_cal") %in% names(stacked)) &&
@@ -1199,12 +827,7 @@ if (RUN_T8 && have_dml && have_add) {
                     format(nrow(st_ip), big.mark = ",")))
         if (nrow(st_hi) >= 500) {
           # slice to the BINDING sex rather than summarising, so sd_cal and
-          # sd_div survive into the table (F19). The ratio is sd_div / sd_cal
-          # and the subsample is selected on having little pre-panel base, so
-          # some of any improvement is sd_cal falling rather than the
-          # treatments moving apart, and sd_cal falling is less treatment
-          # variation, which is precision. Both components and their change
-          # against the full sample are reported so the reader can tell which.
+          # sd_div survive into the table (F19).
           div_hi <- bind_rows(lapply(names(div_cand), function(a) {
             cc <- unname(div_cand[a])
             st_hi %>%
@@ -1249,12 +872,9 @@ if (RUN_T8 && have_dml && have_add) {
                 "  the same reason the ratio improves.\n")
           gc_hi <- div_hi$passes[div_hi$arm %in% gap_consistent]
           # THE VERDICT IS DEFERRED, NOT ISSUED HERE (F19). Clearing the gate
-          # is one of the two preconditions; the other is that the baseline
-          # gap be distinguishable from zero, and that cannot be known until
-          # the arms are fitted below. Revision 3.1 wrote a decision note
-          # here telling the reader to re-run the arms on this subsample, and
-          # on this panel that re-run would have been refused by
-          # swap_verdict for want of a baseline gap.
+          # is one of the two preconditions; the other is that the baseline gap
+          # be distinguishable from zero, and that cannot be known until the
+          # arms are fitted below.
           REMEDY_GATE_OK <- length(gc_hi) && any(gc_hi)
           REMEDY_N <- nrow(st_hi)
           if (REMEDY_GATE_OK) {
@@ -1297,48 +917,7 @@ if (RUN_T8 && have_dml && have_add) {
                       .names = "{.col}_w")) %>%
         ungroup()
     }
-    # v21.20. WITHIN-PERSON, which the within-COUPLE arms do not deliver.
-    #
-    # C5 puts OLS and DML side by side and on the v21.14g run they
-    # disagreed in SIGN on two of four cells: childless men +0.182 under
-    # OLS against -0.133 under DML, childless women +0.139 against -0.306.
-    # The first candidate named was that the DML carries no person effect
-    # while experience_years holds the entry-cohort recall vintage as a
-    # PERSON-CONSTANT term.
-    #
-    # WHY THE EXISTING _w ARMS DO NOT ANSWER IT. Couple demeaning removes
-    # what is constant WITHIN A COUPLE. A vintage attached to each
-    # partner's own panel entry is not: partners who joined in different
-    # waves keep a within-couple difference in it, and the loader measures
-    # that gradient at one to two years at the same age. So the couple
-    # arms leave exactly the term in question.
-    #
-    # AND THE MASTER HAS ALREADY SHOWN THIS MATTERS ON THIS DATA. Its
-    # Eq. 4 pair, pooled against person fixed effects, flips the sign of
-    # the men's parenthood interaction: -0.0887 significant under OLS,
-    # +0.0097 with p = 0.75 under FE. Pooled and within are measuring
-    # different things here, which makes the C5 disagreement plausibly the
-    # same phenomenon rather than an estimator failure. This tests it.
-    #
-    # TWO TRANSFORMATIONS, because they answer slightly different
-    # questions and the pair is more informative than either.
-    #
-    #   _wp  WITHIN-PERSON. Demean y, D and the continuous controls by
-    #        person. Removes every person-constant term including the
-    #        vintage. Costs the between-person variation entirely, and
-    #        single-observation persons contribute nothing and are dropped.
-    #
-    #   _mk  MUNDLAK. Keep the levels and ADD each person's own mean of D
-    #        and of the controls as extra regressors. Controls the person
-    #        effect without discarding between variation, and it suits DML
-    #        better than the within transform does, because the ML learner
-    #        sees the means as ordinary features rather than having the
-    #        transformation imposed on the nuisance functions.
-    #
-    # If theta moves toward the OLS sign under EITHER, the disagreement is
-    # person-level confounding. If it moves under NEITHER, the person
-    # effect is not the explanation and the sensitivity route from
-    # Ichimura's 2025 lecture is the next step.
+    # WITHIN-PERSON, which the within-COUPLE arms do not deliver.
     demean_by_person <- function(d, vars) {
       key <- if ("person_id" %in% names(d)) "person_id" else "person_couple"
       d %>% group_by(.data[[key]]) %>%
@@ -1356,18 +935,12 @@ if (RUN_T8 && have_dml && have_add) {
     }
     
     # married is not demeaned: both partners of a couple are married, so the
-    # demeaned column would be identically zero (F11).
-    # v21.17a FIX. ctrl_w asks for experience_is_proxy_w and nothing
-    # builds it: the _w columns come from demean_by_couple(stacked_cc,
-    # w_vars), and experience_is_proxy was never in w_vars. intersect()
-    # then drops the name silently, which is why the run's within-couple
-    # control list prints without it while the pooled one has the
-    # undemeaned version.
-    #
-    # Same defect as promotion_training in the loader's select: a name
-    # requested in one place, constructed in none, and dropped by a
-    # tolerant intersect rather than raised as an error. G4 specified
-    # this control for BOTH arms, and it reached one.
+    # demeaned column would be identically zero (F11). v21.17a FIX. ctrl_w asks
+    # for experience_is_proxy_w and nothing builds it: the _w columns come from
+    # demean_by_couple(stacked_cc, w_vars), and experience_is_proxy was never
+    # in w_vars. intersect() then drops the name silently, which is why the
+    # run's within-couple control list prints without it while the pooled one
+    # has the undemeaned version.
     w_vars <- intersect(c("ln_wage", "educ", "exp_pub", "exp_hybrid_cal",
                           "experience_is_proxy",
                           "exp_hybrid_fte", "exp_hybrid_fte_obs",
@@ -1379,15 +952,6 @@ if (RUN_T8 && have_dml && have_add) {
     
     # -----------------------------------------------------------------
     # ARMS, AND ONE COMMON SAMPLE FOR ALL OF THEM (F3)
-    #
-    # Revision 2 asserted in prose that the between-arm contrasts were
-    # "computed on identical rows" while run_dml applied complete.cases
-    # separately inside each arm over that arm's own variable set. Whether
-    # the claim held was left to whichever missingness patterns happened to
-    # coincide. It is now constructed: the complete-case mask is taken once
-    # over the union of every arm's variables, before any fit, and the
-    # within-couple demeaning is applied AFTER that restriction so the
-    # couple means belong to the estimation sample and not to a superset.
     # -----------------------------------------------------------------
     arm_spec <- list(
       pub     = list(col = "exp_pub",            p = "p_exp_pub",
@@ -1410,34 +974,7 @@ if (RUN_T8 && have_dml && have_add) {
       cat("\nArms requested but unavailable in this build:",
           paste(dropped_arms, collapse = ", "), "\n")
     
-    # v21.17. THE PROVENANCE CONTROL, specified in the project's own
-    # analysis notes (G4) and never added.
-    #
-    # G4: "DML-PLR has no person fixed effect, and the hybrid stock's base
-    # term is experience_years at the person's first observed wave, which
-    # is exactly the pre-panel history the fallback imputes. The proxy
-    # therefore enters a level comparison across people with nothing
-    # absorbing it, and IF THE PROXY SHARE DIFFERS BY SEX the swap is
-    # contaminated on the arm that matters."
-    #
-    # THAT CONDITION IS NOW MEASURED AND MET. The v21.11 loader run puts
-    # the Mincer proxy on 5.2% of men's person-waves and 4.4% of women's,
-    # and the two provenances have visibly different experience densities:
-    # the proxy peaks near ten years with almost no mass below five, where
-    # ehtjb has its heaviest mass at nought to five and a long right tail.
-    # Potential experience assumes continuous work, so it cannot represent
-    # an interruption at all.
-    #
-    # Ichimura's 2025 Frisch lecture frames why this has to be done by
-    # hand: "Introducing conditioning variables involve decisions about
-    # which variables to include and how. Some of the ML methods solve
-    # both questions at the same time." DML solves the HOW. It does not
-    # solve the WHICH, and a control absent from this vector is absent
-    # from the estimate however flexible the learner is.
-    #
-    # This is also the cheapest available test of the C5 sign
-    # disagreement. If adding one indicator moves theta materially, the
-    # disagreement is confounding rather than an estimator failure.
+    # THE PROVENANCE CONTROL (G4).
     `%||%` <- function(a, b) if (is.null(a) || is.na(a)) b else a
     ctrl_pool <- intersect(c("educ", "hours", "age_sq", "married", "fulltime",
                              "has_children", "wave", "p_educ", "p_hours",
@@ -1455,24 +992,9 @@ if (RUN_T8 && have_dml && have_add) {
       c(arm_spec[[a]]$col, arm_spec[[a]]$p)))
     need_cc <- intersect(unique(c("ln_wage", "is_female", "couple_id",
                                   ctrl_pool, arm_cols)), names(stacked))
-    # v21.32. REPORT THE SEX ASYMMETRY IN COMPLETE CASES.
-    #
-    # stacked is bind_rows(his_data, her_data), each a transmute of the
-    # SAME dual_earner frame, so it starts with exactly equal halves and
-    # an EVEN total. The v21.31 run reported his n = 25,870 against her
-    # n = 26,779, a total of 52,649 -- an ODD number, so 909 more men than
-    # women are being dropped by the control set.
-    #
-    # That means the his and her arms are estimated on DIFFERENT couple
-    # sets, and the gap carries a composition difference on top of the
-    # price difference it is meant to measure. It also undercuts the
-    # independence note attached to every gap SE: the two arms are not
-    # merely correlated, they are not the same couples.
-    #
-    # Reported rather than repaired, because the fix depends on the
-    # cause. If one control drives it, drop that control. If it is spread
-    # across many, complete-case on the COUPLE (drop both partners when
-    # either is incomplete), which restores symmetry at the cost of rows.
+    # REPORT THE SEX ASYMMETRY IN COMPLETE CASES. stacked is
+    # bind_rows(his_data, her_data), each a transmute of the SAME dual_earner
+    # frame, so it starts with exactly equal halves and an EVEN total.
     .cc_all <- stats::complete.cases(stacked[, need_cc, drop = FALSE])
     .by_sex <- table(stacked$is_female[!.cc_all])
     cat(sprintf(paste("\n  Complete cases: %s of %s rows. Dropped by sex:",
@@ -1481,13 +1003,6 @@ if (RUN_T8 && have_dml && have_add) {
                 format(nrow(stacked), big.mark = ","),
                 format(unname(.by_sex["0"]) %||% 0L, big.mark = ","),
                 format(unname(.by_sex["1"]) %||% 0L, big.mark = ",")))
-    # v21.34: the v21.32 run returned "52,649 of 52,649, dropped men 0,
-    # women 0", so complete-casing is NOT the source of the 25,870/26,779
-    # split. The stacked frame is unbalanced BEFORE any filtering, which
-    # points at the partner link: 11.64% of partnered person-waves name a
-    # partner who does not appear in the same wave, so a person-wave can
-    # enter without its counterpart. Hypothesis tested and disproved;
-    # the check stays because it is what disproved it.
     if (length(.by_sex) == 2L && min(.by_sex) > 0 &&
         abs(diff(as.numeric(.by_sex))) > 0.05 * min(as.numeric(.by_sex))) {
       cat("  *** ASYMMETRIC. The stacked frame starts with equal halves, so\n")
@@ -1519,16 +1034,7 @@ if (RUN_T8 && have_dml && have_add) {
       cat("  The restriction is the union over arms, so it binds on the\n",
           "  baseline arm too. That is the price of a like-for-like contrast.\n")
     
-    # v21.45. The frame every arm is fitted on, persisted BEFORE the first
-    # fit. Without this it exists only in the session that built it, so a
-    # screen or a diagnostic in another session has to re-run the arms to
-    # get at it. res at 1549 is the results list and is no substitute.
-    #
-    # v21.46. STAMPED, for the same reason td_frame() stamps the panel. This
-    # frame is built by joining the addendum onto the panel, so a 02 re-run
-    # makes it stale while leaving it readable, and a reader in another
-    # session gets pre-rebuild numbers with nothing to warn them. The
-    # addendum's path and mtime ride along and the consumer checks them.
+    # The frame every arm is fitted on, persisted BEFORE the first fit.
     if (!isTRUE(get0("TD_NO_WRITE", ifnotfound = FALSE))) {
       .cc_out <- stacked_cc
       attr(.cc_out, "addendum_path")  <- add_path
@@ -1551,11 +1057,8 @@ if (RUN_T8 && have_dml && have_add) {
                         names(stacked_w))
     
     # ---------------------------------------------------------------
-    # DML-PLR, matching the published settings: random-forest nuisance
-    # with 500 trees, five folds, three repetitions, partialling-out
-    # score, seed 42. The learner and repetition count are configurable
-    # only so a fast lasso pass can be run first; the reported numbers
-    # should come from the random-forest settings.
+    # DML-PLR, matching the published settings: random-forest nuisance with 500
+    # trees, five folds, three repetitions, partialling-out score, seed 42.
     # ---------------------------------------------------------------
     run_dml <- function(data, label, treatment, outcome, controls) {
       all_vars <- unique(c(outcome, treatment, controls))
@@ -1609,34 +1112,15 @@ if (RUN_T8 && have_dml && have_add) {
                      treat, outcome, ctrls)
       if (is.null(his) || is.null(her)) return(NULL)
       gap <- his$theta - her$theta
-      # TWO ASSUMPTIONS IN THIS STANDARD ERROR, BOTH STATED (F8).
-      #
-      # First, sqrt(se_his^2 + se_her^2) treats the two arms as independent.
-      # They are estimated on disjoint sexes, but a man and his partner are
-      # the same couple, so the two estimates are correlated through the
-      # household and the true standard error on the difference is not this
-      # one. The sign of the error depends on the sign of that correlation,
-      # so it cannot even be signed as conservative.
-      #
-      # Second, DoubleMLData is constructed without a cluster column, so
-      # neither arm's own standard error accounts for repeated person-waves
-      # on the same person. Both are understated by whatever the
-      # within-person correlation is.
-      #
-      # Revision 2 printed the p-value with neither caveat attached, next to
-      # a published p-value computed some other way. Read the gap and the
-      # movement between arms; do not read this p-value as a test.
+      # TWO ASSUMPTIONS IN THIS STANDARD ERROR, BOTH STATED (F8). First,
+      # sqrt(se_his^2 + se_her^2) treats the two arms as independent. They are
+      # estimated on disjoint sexes, but a man and his partner are the same
+      # couple, so the two estimates are correlated through the household and
+      # the true standard error on the difference is not this one.
       se  <- sqrt(his$se^2 + her$se^2)
       z   <- gap / se
       p   <- 2 * stats::pnorm(-abs(z))
-      # The same gap expressed per standard deviation of the treatment. A
-      # coefficient in log points per calendar year and one in log points per
-      # FTE year are not directly comparable, because the unit itself has
-      # changed. The scaling uses the mean of the two sexes' spreads, so it
-      # is a common rescaling of the gap rather than a per-sex one, and when
-      # sd(D) barely moves across arms it multiplies every arm by nearly the
-      # same constant and adds nothing (F9). Whether it moves is checked
-      # after the arms are in, not here.
+      # The same gap expressed per standard deviation of the treatment.
       sdm <- mean(c(his$sd_d, her$sd_d))
       cat(sprintf("    %-26s gap=%+.4f%% (SE %.4f, p=%.4f) | per sd: %+.4f%%\n",
                   tag, gap * 100, se * 100, p, gap * sdm * 100))
@@ -1668,46 +1152,8 @@ if (RUN_T8 && have_dml && have_add) {
         sp <- arm_spec[[a]]
         tc <- paste0(sp$col, "_w"); pc <- paste0(sp$p, "_w")
         if (!(tc %in% names(stacked_w))) next
-        # v21.20: the two person-level arms, run on the same rows with the
-        # same learners and folds so the ONLY difference is the transform.
-        # v21.34. THE WITHIN-PERSON ARM IS NOT IDENTIFIED, and the run
-        # that dropped the collinear stocks proves it rather than fixing
-        # it. Reported and NOT used.
-        #
-        # After dropping the 13 other experience stocks the two person-
-        # level arms still disagree by a factor of eight:
-        #   within person  gap +2.3205  p 0.0000  sd(D) 2.82  theta 6.12%
-        #   Mundlak        gap +0.2784  p 0.3350  sd(D) 9.53  theta 2.16%
-        # In a linear model these estimate the SAME coefficient. A 6.12%
-        # annual return to experience is also three to five times the
-        # Mincer literature, which is a magnitude check failing on its
-        # own.
-        #
-        # THE CAUSE IS STRUCTURAL. Within a person, experience and age
-        # advance together by construction: for anyone employed
-        # throughout, exp(t) - mean(exp) equals age(t) - mean(age)
-        # exactly. Simulated on a panel with 12% interruption:
-        # corr(exp, age) is 0.11 in LEVELS and 0.98 WITHIN PERSON, with
-        # corr(exp, age_sq) at 0.97. And age_sq is one of the six
-        # surviving controls.
-        #
-        # So the demeaned treatment is nearly collinear with a control,
-        # DML partials that control out of it, and what remains is the
-        # residual deviation from lockstep growth - which IS the
-        # interruption pattern. sd(D) collapsing 9.53 to 2.82, a 70%
-        # loss, is that happening; the simulation reproduces 68%.
-        #
-        # The arm therefore estimates the wage return to INTERRUPTION,
-        # not to experience, on a sample where interruption is what
-        # distinguishes the sexes. That is the quantity the paper is
-        # about measured as though it were a control, and it is why the
-        # gap is large and significant here and nowhere else.
-        #
-        # This is not fixable by respecification: it is the age-period
-        # problem, and a person effect cannot separate experience from
-        # age when one is a deterministic function of the other. Mundlak
-        # keeps the between variation and CAN separate them, which is why
-        # the two disagree and why Mundlak is the one to read.
+        # the two person-level arms, run on the same rows with the same
+        # learners and folds so the ONLY difference is the transform.
         .wp_frame <- demean_by_person(stacked, w_vars) %>%
           filter(n_obs_person > 1L)
         .mk_frame <- mundlak_means(stacked, w_vars)
@@ -1718,37 +1164,8 @@ if (RUN_T8 && have_dml && have_add) {
                             "nothing after demeaning; dropped.\n"),
                       format(.n_drop, big.mark = ","),
                       format(nrow(stacked), big.mark = ",")))
-        # v21.20a. THE CONTROL SET CANNOT CARRY FIVE COPIES OF THE
-        # TREATMENT ONCE IT IS DEMEANED.
-        #
-        # The first run returned a significant gap on the published-units
-        # arm, +2.7042 with p = 0.0016, where every level arm returns
-        # nothing. It also returned Mundlak +0.3070 on the same rows and
-        # the same question, and in a linear model those two estimate the
-        # SAME coefficient. A factor of nine between them, and a sign flip
-        # on the calendar arm, says the transform is doing something the
-        # theory does not sanction.
-        #
-        # It is the control set. w_vars carries SIX experience stocks
-        # (exp_pub, exp_hybrid_cal, exp_hybrid_fte, exp_hybrid_fte_obs,
-        # exp_hybrid_one_obs, exp_hybrid_one_int), their partner
-        # equivalents, and age_sq. Every one increments by about 1 a wave
-        # for anyone employed throughout, so within a person they are the
-        # same time index. Measured on simulated panels: two stocks
-        # correlate 0.999 in levels and 1.000 after demeaning, and
-        # exp_pub against age_sq goes to 0.87.
-        #
-        # So the partialling-out step residualises the treatment against
-        # five other measures of itself. What survives is the DEVIATION
-        # from lockstep growth, which is the interruption pattern -
-        # common for women, rare for men - and the arm then reports a
-        # large "gender gap in the return to experience" that is a gender
-        # difference in interruption. The standard errors show it: his
-        # 0.116 in levels against 0.693 within, hers 0.116 against 0.502.
-        #
-        # The other stocks are dropped from the within control set. They
-        # were there to let the level arms adjust for alternative
-        # measures; within a person they are the treatment.
+        # THE CONTROL SET CANNOT CARRY FIVE COPIES OF THE TREATMENT ONCE IT IS
+        # DEMEANED.
         .exp_like <- grep("^(p_)?exp", w_vars, value = TRUE)
         .ctrl_wp <- intersect(paste0(setdiff(w_vars,
                                              c("ln_wage", .exp_like)), "_wp"),
@@ -1809,38 +1226,14 @@ if (RUN_T8 && have_dml && have_add) {
       write.csv(dml_tbl, file.path(OUTDIR, "T8_dml_swap.csv"), row.names = FALSE)
       saveRDS(res, file.path(OUTDIR, "T8_dml_swap.rds"))
 
-      # v27. THE ARMS ENTER THE LEDGER. Until now this module contributed
-      # zero rows to it, not by choice but because report() opens with
-      # fixest::coeftable() and these are DoubleML fits, so there was no
-      # route in. Section 5 tells the reader the ledger file carries every
-      # specification with its status; these twenty were the ones it did
-      # not carry, and a thirteen-hour run left no n, SE or MDE anywhere a
-      # verifier could check.
-      #
-      # BENCHMARK IS NA AND THAT IS DELIBERATE. These arms measure the
-      # gender difference in the return to experience, in percentage
-      # points, so a quarter of a training base rate would grade them
-      # against a quantity they do not estimate. The MDE stands on its
-      # own; Section 7.3 compares it to the pooled difference in prose.
-      #
-      # THE FIVE _wp ARMS ARE MARKED, not omitted. sig_tab$identified
-      # already excludes them from n_sig because within-person is
-      # structurally unidentified here, and a row sitting unlabelled
-      # beside the identified arms with p = 0.0000 is exactly the reading
-      # that block was written to prevent.
+      # The arms enter the ledger.
       if (exists("report_manual", mode = "function")) {
         TD03_LEDGER_MODULE <- "03c_experience_units"
         for (.i in seq_len(nrow(dml_tbl))) {
           .a <- dml_tbl$arm[.i]
           .wp <- grepl("_wp$", .a)
           # THE fe COLUMN RECORDS THE SPECIFICATION, NOT THE SAMPLE, and
-          # dml_tbl$panel does not. It reads "pooled" for the Mundlak and
-          # within-person arms as well as the pooled ones, because all
-          # three use the full sample; only the within-couple arms differ
-          # on that field. Writing panel into fe would put "pooled"
-          # against ten rows whose whole point is that they are not, and
-          # the ledger exists to make exactly that distinction checkable.
-          # The suffix on the tag is the reliable key.
+          # dml_tbl$panel does not.
           .fe <- if (.wp) "within-person (not identified)" else
                  if (grepl("_mk$", .a)) "Mundlak" else
                  if (grepl("_w$", .a))  "within-couple" else "pooled"
@@ -1851,17 +1244,8 @@ if (RUN_T8 && have_dml && have_add) {
             se     = dml_tbl$se_pct[.i],
             unit   = "pp",
             fe     = .fe,
-            # BOTH STRINGS CARRY "post-hoc", and that is load-bearing
-            # rather than decorative. Table 6 is the pre-commitment ledger
-            # and build_ledger_table() holds a row back by matching
-            # "post-hoc" in this field. The first version of this line read
-            # "diagnostic (not identified)" for the _wp arms, so the
-            # fifteen IDENTIFIED arms were held back and the five
-            # unidentified ones were the only T8 rows that reached the
-            # page: the exact inverse of what belongs there, and worse
-            # than printing none. Section app_arms names all twenty as
-            # post-hoc and not tabulated in Table 6; these statuses are
-            # what make that true.
+            # Both status strings carry "post-hoc": the ledger is the
+            # pre-commitment record, and these arms came later.
             status = if (.wp) "diagnostic (post-hoc, not identified)" else
               "descriptive (post-hoc)",
             quiet  = TRUE)
@@ -1875,15 +1259,7 @@ if (RUN_T8 && have_dml && have_add) {
         cat("  03_common.R before the run that gets reported.\n")
       }
       # Is gap_per_sd carrying information, or is it the gap times a constant
-      # (F9)? If sd(D) hardly moves across arms the column looks like a second
-      # piece of evidence and is a rescaling of the first.
-      #
-      # PER PANEL (F20). Revision 3.1 ran this over every arm at once, so the
-      # range ran from the couple-demeaned arms to the pooled ones and
-      # reported a spread of more than half. That is the demeaning, which
-      # removes between-couple variation, and not the units. Within a panel
-      # the arms differ only in the weight and the gap treatment, which is
-      # what the check is about.
+      # (F9)?
       for (pn in unique(dml_tbl$panel)) {
         sdv <- dml_tbl$sd_treatment[dml_tbl$panel == pn &
                                       is.finite(dml_tbl$sd_treatment)]
@@ -1907,27 +1283,10 @@ if (RUN_T8 && have_dml && have_add) {
     }
     
     # ---------------------------------------------------------------
-    # The comparison the section exists for. The two arms are estimated
-    # on the same rows with treatments that are strongly correlated, so
-    # their sampling errors are positively correlated and the naive
-    # standard error on the difference of the two gaps is too large.
-    # That makes the test conservative: a rejection is safe, a failure to
-    # reject is not informative on its own, and the size of the movement
-    # is the thing to read.
-    # ---------------------------------------------------------------
-    # varies says what the two sides of the contrast differ in, and the
-    # conclusion follows from it (F13):
-    #   "weight"  both sides share a gap treatment, so the movement is a
-    #             units change and the units verdict is permitted
-    #   "gap"     both sides share a weight, so the movement is a gap
-    #             treatment; the size is reported and no units verdict is
-    #             issued
-    #   "both"    the two sides differ in weight AND gap treatment, so the
-    #             movement is unattributable and is refused outright
-    # Revision 3 had no such argument, and because the only arm clearing the
-    # divergence gate on this panel is the interpolated one, the only two
-    # contrasts that would have printed a verdict were a "both" pair and a
-    # "gap" pair. Both would have been given units language.
+    # The comparison the section exists for. The two arms are estimated on the
+    # same rows with treatments that are strongly correlated, so their sampling
+    # errors are positively correlated and the naive standard error on the
+    # difference of the two gaps is too large.
     swap_verdict <- function(a, b, label, what = "pooled gap",
                              varies = "weight") {
       if (is.null(a) || is.null(b)) return(invisible(NULL))
@@ -1960,20 +1319,8 @@ if (RUN_T8 && have_dml && have_add) {
         return(invisible(NULL))
       }
       if (abs(a$gap) < 1e-8) return(invisible(NULL))
-      # A proportional-shrinkage rule is only meaningful if the baseline
-      # gap is distinguishable from zero to begin with. Two estimates that
-      # are both indistinguishable from zero can differ by any percentage
-      # at all, and reading that percentage as evidence would be reading
-      # noise. This precondition was missing from the first version of the
-      # rule and it is the more important half of it.
-      # The criterion is significance, NOT the MDE (R14). An MDE bar asks
-      # whether the design could have detected an effect of a given size; it
-      # is the wrong question for "is this estimate distinguishable from
-      # zero". The two differ by a factor of 1.43, and the difference is not
-      # academic here: the PUBLISHED pooled gap of -0.260 has p = 0.016 and
-      # an implied SE near 0.108, so its own MDE is about 0.303 and the gap
-      # is below it. An MDE gate would therefore refuse to issue a verdict
-      # even on a perfect reproduction of the published result.
+      # A proportional-shrinkage rule is only meaningful if the baseline gap is
+      # distinguishable from zero to begin with.
       if (!is.finite(a$p) || a$p >= ALPHA) {
         cat(sprintf("  The calendar gap is not distinguishable from zero (p = %.3f,\n",
                     a$p))
@@ -2009,18 +1356,8 @@ if (RUN_T8 && have_dml && have_add) {
     
     # -----------------------------------------------------------------
     # WHICH CONTRASTS ARE READ, AND ON WHOSE DIVERGENCE (F1, F2)
-    #
     # Every reported contrast is gap-consistent: both sides share a gap
-    # treatment, so the difference between them is the weight and nothing
-    # else. Each is gated on the divergence of its own non-baseline arm, so
-    # an arm cannot be read on another arm's divergence, which is what
-    # revision 2 did.
-    #
-    # The fte_int against fte_obs row is not a units contrast at all. Both
-    # sides carry the same two-sided weight and differ only in whether
-    # interior wave gaps are interpolated, so it measures the gap treatment
-    # on its own. It is here because it is the size of the confound that was
-    # inside revision 2's headline contrast.
+    # treatment, so the difference between them is the weight and nothing else.
     # -----------------------------------------------------------------
     contrast_list <- list(
       list(a = "cal_pool",     b = "one_obs_pool",  arm = "one_obs",
@@ -2101,21 +1438,9 @@ if (RUN_T8 && have_dml && have_add) {
           "  not available on this panel.\n")
     # -----------------------------------------------------------------
     # THE TWO PRECONDITIONS, AGGREGATED (F18)
-    #
     # A units verdict needs both of these and the script tested them in two
-    # places without putting them together:
-    #   DIVERGENCE  the treatments must be far enough apart for the swap to
-    #               relocate the gap. Gated in T8a, per arm.
-    #   A GAP       the baseline arm's gender gap must be distinguishable
-    #               from zero, because a swap can only shrink something that
-    #               is there. Checked inside swap_verdict, per pair, and so
-    #               never summarised.
-    # They point at different fixes. A divergence failure is about the FTE
-    # construction and the panel's coverage of a working life. A missing gap
-    # is about the SAMPLE: if the reconstruction does not recover the
-    # published gap, there is nothing for any re-measurement to act on, and
-    # no weight will create one. Reporting only the first sends the reader to
-    # the wrong place.
+    # places without putting them together: DIVERGENCE the treatments must be
+    # far enough apart for the swap to relocate the gap.
     # -----------------------------------------------------------------
     sig_tab <- bind_rows(lapply(names(res), function(nm) {
       r <- res[[nm]]
@@ -2126,17 +1451,7 @@ if (RUN_T8 && have_dml && have_add) {
                  stringsAsFactors = FALSE)
     }))
     if (nrow(sig_tab)) {
-      # v21.46. IDENTIFICATION IS PART OF THE PRECONDITION, not a caption.
-      # The `_wp` arms are marked NOT IDENTIFIED at L1453: within a person,
-      # experience and age advance together by construction, so demeaning
-      # leaves a treatment that is age in disguise. They were still counted
-      # toward "is there a gap for the swap to act on", and on the 18:21 run
-      # they were the ONLY arms counted: five of twenty significant, all
-      # five `_wp`. The remedy verdict then read a baseline gap that no
-      # identified arm carries, and told the reader to re-run the arms on a
-      # subsample to relocate it. n_sig now excludes them and n_sig_all
-      # keeps the old count so the difference is visible rather than
-      # silently corrected.
+      # IDENTIFICATION IS PART OF THE PRECONDITION, not a caption.
       sig_tab$identified <- !grepl("_wp$", sig_tab$arm)
       cat("\nIs there a gap for a swap to act on? Every fitted arm:\n")
       print(as.data.frame(sig_tab), row.names = FALSE)
@@ -2213,13 +1528,10 @@ if (RUN_T8 && have_dml && have_add) {
                      "re-run there cannot produce a verdict either. Reconcile",
                      "the sample first."))
         } else if (isTRUE(REMEDY_GATE_OK)) {
-          # v21.46. SIZE IT BEFORE RECOMMENDING IT. The restriction costs
-          # rows AND treatment dispersion, and the second is the one the
-          # remedy test already warns about: the gate clears partly because
-          # sd_cal falls, and sd_cal is the variation the coefficient is
-          # identified from. Both together scale the SE by roughly
-          # sqrt(n_full / n_sub) / sd_cal_x. Telling someone to re-run for
-          # seven hours without that number is advice, not a verdict.
+          # SIZE IT BEFORE RECOMMENDING IT. The restriction costs rows AND
+          # treatment dispersion, and the second is the one the remedy test
+          # already warns about: the gate clears partly because sd_cal falls,
+          # and sd_cal is the variation the coefficient is identified from.
           .se0 <- suppressWarnings(min(sig_tab$se[sig_tab$identified &
                                                     grepl("_pool$", sig_tab$arm)],
                                        na.rm = TRUE))
@@ -2280,14 +1592,6 @@ if (RUN_T8 && have_dml && have_add) {
     
     # -----------------------------------------------------------------
     # REPRODUCTION, JUDGED ON THE PUBLISHED-UNITS ARM (F6)
-    #
-    # Revision 2 compared the CALENDAR HYBRID arm against the manuscript and
-    # called the result a sample diagnostic. That mixes two differences: the
-    # sample and the treatment construction. The arm that shares the
-    # published treatment variable is the one whose miss is diagnostic of the
-    # sample alone, and it is the one used here. The calendar-hybrid arm is
-    # printed beside it so the construction difference is visible as the
-    # difference between the two columns.
     # -----------------------------------------------------------------
     if (!is.null(res$pub_pool)) {
       cat("\nReproduction check, by sex. The gap is a difference of two\n")
@@ -2331,13 +1635,7 @@ if (RUN_T8 && have_dml && have_add) {
       }
       
       # The asymmetry test, on the published-units arm and with a middle band
-      # (F6). Revision 2 used the calendar arm and a bare max > 3 * min rule,
-      # which reports "similar" for a threefold asymmetry the moment the ratio
-      # sits at 2.9. Three bands, on the same ground as R17.
-      # SIGNED, and the direction computed rather than delegated (F22).
-      # Revision 3.1 printed absolute values and then told the reader to note
-      # which way each miss moved the gap, which is the whole story when the
-      # signs differ.
+      # (F6).
       sh <- res$pub_pool$his - MS_DML_HIS_POOLED
       sf <- res$pub_pool$her - MS_DML_HER_POOLED
       dh <- abs(sh); df_her <- abs(sf)

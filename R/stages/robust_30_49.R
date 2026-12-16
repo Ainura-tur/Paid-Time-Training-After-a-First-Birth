@@ -1,65 +1,8 @@
 # =============================================================================
-# robust_30_49.R   The headline estimates on the conventional 30-49 window
-#
-# WHAT IT DOES. Section 4 uses ages 20 to 55 and says why, and it promises the
-# conventional 30-49 restriction as a robustness check. This script delivers
-# it. It refits six headline quantities on person-waves aged 30 to 49:
-#
-#   sa     employer-financed training, Sun-Abraham average
-#          over k >= 0, employed only, the paper's headline cs_post_period_att.csv
-#   emp    employer-financed training, employed only        T1_jttpewt_any_employed
-#   att    employer-financed training, employed or on leave T1_attached
-#   own    own-time training, employed only                 T1_jttpeot_any_employed
-#   ddd    the financing triple difference, sex-specific
-#          source-by-wave path, as Section 6.1 reports it   T3_ddd
-#   wage   the wage gap's late window less its early window
-#          (years 5-10 less years 0-4), log points          wage_path_tests.csv
-#
-# REPRODUCE FIRST. Every quantity is fitted twice, on the full frame and then
-# on the window. The full-frame fit must reproduce the published value: the
-# sealed coefficient and standard error in BLIND_training_estimates.rds and
-# the ledger's n for the four static arms, cs_post_period_att.csv for the
-# Sun-Abraham average and wage_path_tests.csv for the wage window. If any
-# does not, the script writes what it found and stops before the window fits.
-# A window estimate from a specification that is not the paper's would
-# compare nothing with nothing.
-#
-# v-cw, 14 OCTOBER. THE TWO SUN-ABRAHAM ARMS FOLLOW THE WEIGHTS CS PUBLISHED.
-# With the common-weight patch (sa_common_weights.R and sa_patches.R),
-# CS_event_study.R's gap row is the women-minus-men difference formed inside
-# each cohort-by-event cell and averaged on pooled weights, the earlier
-# estimator moves to the gap_separate row, and the wage tests use the common-
-# weight path. A gap_separate row in cs_post_period_att.csv is the sign, and
-# then sa and wage are formed the same way here, from the same fits, so the
-# full window reproduces the paper and the 30-49 window uses its estimator.
-# Without that row, both arms difference the two sexes' own averages, as
-# before. The csv's `weights` column says which.
-#
-# THE SPECIFICATIONS ARE COPIED, NOT REWRITTEN. The four training arms are
-# 03a's and 03b's formulas: feols(y ~ post + post_f | person_id + wave^female)
-# for the three T1 arms, and the stacked employer-and-own-time triple
-# difference with person^source and wave^source^female effects. The cohorts,
-# the Sun-Abraham fit, the covariance helpers and the window arithmetic are
-# CS_event_study.R's own code, reproduced below with its names.
-#
-# THE WINDOW IS APPLIED TO PERSON-WAVES, NOT TO PEOPLE. Event time comes from
-# each person's full history on the frame, as in the main analysis, and only
-# then are waves outside ages 30-49 dropped. Recomputing the cohorts inside
-# the window would turn every mother whose first birth came before 30 into a
-# left-censored parent, and drop her.
-#
-# POST-HOC, AND IT WRITES NOTHING THE BLINDING OWNS. The check was added after
-# the estimates were unsealed. It writes neither the ledger nor the sealed
-# estimates; its outputs are robust_30_49.csv in output/diagnostics and its log.
-#
-# NOT IN output/results. That folder holds MASTER's artefacts, and the
-# verifier's Check 7b dates the timing paths against the newest file in it, so
-# a csv written there this morning made the 24 September paths look 2.8 days
-# stale. Diagnostics is where the referee scripts write, and paper_tables.R
-# searches it. A copy left in output/results by an earlier run is removed.
-#
-# RUN from the project root: source("robust_30_49.R"). It loads 00_contract.R
-# when the session lacks it and stops if it cannot.
+# robust_30_49.R refits the headline estimates on the conventional 30 to 49 age
+# window. It first refits the published 20 to 55 estimates and stops if they do
+# not reproduce. It writes robust_30_49.csv, which paper_tables.R reads for the
+# AgeWindow macros.
 # =============================================================================
 
 suppressPackageStartupMessages({ library(dplyr); library(fixest) })
@@ -310,13 +253,13 @@ rm(g_tbl, panel_rb)
   if (!nrow(r)) return(c(est = NA_real_, se = NA_real_, n = NA_real_))
   c(est = r$estimate[1], se = r$se[1], n = NA_real_)
 }
-# v-rev. THE HEADLINE, published by CS_event_study.R as the gap row for
+# THE HEADLINE, published by CS_event_study.R as the gap row for
 # jttpewt_emp in cs_post_period_att.csv. That file carries no n.
 .rb_cspa <- local({
   f <- file.path(.rb_results, "cs_post_period_att.csv")
   if (file.exists(f)) utils::read.csv(f, stringsAsFactors = FALSE) else NULL
 })
-# v-cw. WHICH WEIGHTS CS PUBLISHED, and the functions to form them here.
+# WHICH WEIGHTS CS PUBLISHED, and the functions to form them here.
 RB_CW <- !is.null(.rb_cspa) && any(.rb_cspa$sex == "gap_separate")
 if (RB_CW && !(exists("sa_common_gap", mode = "function") &&
                exists("sa_cells", mode = "function"))) {
@@ -390,7 +333,7 @@ cat("  Sun-Abraham arms: ", if (RB_CW)
     nn  <- nn + stats::nobs(m)
     ids <- c(ids, d$id[fixest::obs(m)])
   }
-  # v-cw. On common weights the gap path is one arm against a zero arm, as
+  # On common weights the gap path is one arm against a zero arm, as
   # CS_event_study.R hands it to .wage_path_tests().
   cw <- if (RB_CW) {
     cg <- sa_common_gap(cl$women, cl$men)
@@ -402,7 +345,7 @@ cat("  Sun-Abraham arms: ", if (RB_CW)
   else
     out$wage <- list(est = cw$est, se = cw$se, p = cw$p, n = nn,
                      persons = length(unique(ids)), horizons = cw$horizons)
-  # v-rev. THE HEADLINE: the Sun-Abraham post-birth average of employer-
+  # THE HEADLINE: the Sun-Abraham post-birth average of employer-
   # financed training on employed person-waves, women less men, the two arms'
   # variances summed, as CS_event_study.R computes it. Unbinned, as Section 5.1
   # says; on fixest 0.14 that is also what CS's fit() falls back to.

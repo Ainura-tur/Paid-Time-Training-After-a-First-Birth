@@ -1,47 +1,13 @@
 # =====================================================================
-# paid_own_divergence.R  (v2)
-#
-# Four blocks, one shared sample construction.
-#
-#   A. FUNDING DIVERGENCE. Does the employer-funded path diverge
-#      significantly from the own-time path after first birth? Supplies
-#      the contrast that comparing two confidence bands by eye does not.
-#
-#   B. FOUR-WAY TRIANGLE. The mothers-minus-fathers gap is one of four
-#      contrasts the never-treated group already funds:
+# paid_own_divergence.R: the funding contrast (paid-time less own-time
+# training) and the dosage margin, in four blocks on one sample. A: the
+# contrast as an event study on the row-level difference. B: the four-way
+# comparison triangle, and the dosage split (B2). C: training at partnership
+# formation, before any birth. D: a placebo by randomization inference among
+# the never-treated.
 
 # ---------------------------------------------------------------------------
-# WHERE THIS SCRIPT WRITES, said once. Every saveRDS and write.csv below used
-# a bare filename, so the destination was getwd(): the same call put the file
-# in WG when run from the project root and in WG/TG once the scripts moved
-# into a subdirectory. That is how two copies of the panel and two of
-# train_ledger.csv came to exist a directory apart, neither obviously current,
-# and why paper_tables.R needs a four-path search to find one .rds file.
-#
-# project_dir is where these landed when the working directory WAS the root,
-# so naming it changes nothing about the layout and makes the layout explicit.
-# v-route. THE LOCAL DEFINITION WAS SHADOWING THE CONTRACT'S AND POINTING
-# SOMEWHERE ELSE. 00_contract.R defines .out_path() as td_out("results", f)
-# and seals DIR_RESULTS at PROJ_ROOT/output/results. This file redefined
-# the same name to file.path(PROJ_ROOT, f), and because it is sourced AFTER
-# the contract its version won: every saveRDS below read as routed and
-# landed in the project root instead. On 9 September six .rds files sat
-# beside the scripts at 11:01 while the master's own eight csv files, using
-# the contract's helper, went to output/results in the same run.
-#
-# The contract's own note says it: use td_out() or a local NAME, do not
-# reassign these. So the contract's helper is preferred when it is loaded,
-# and the fallback below routes to the same place rather than to the root,
-# so a standalone run puts files where a driven one does.
-#
-# v26. THE ASSIGNMENT IS NOW GUARDED, and routing to the right place was
-# only half the fix. .out_path is sealed by 00_contract.R, so reassigning
-# it here made td_check_seals() name this file on every run even though the
-# two definitions pointed at the same directory. A verifier that reports a
-# fault nobody needs to act on is a verifier people stop reading. Under the
-# guard the contract's version survives untouched when it is loaded, and
-# the block below is reached only by a standalone run, which is the case it
-# was written for.
+# Where this script writes: through .out_path().
 if (!exists(".out_path", mode = "function")) {
   .out_path <- if (exists("td_out", mode = "function")) {
     function(f) td_out("results", f)
@@ -73,80 +39,9 @@ if (!exists(".out_path", mode = "function")) {
   }
 }
 
-#        (i)   mothers vs childless women       = the women-only SA ATT
-#        (ii)  fathers vs childless men         = the men-only SA ATT
-#        (iii) mothers vs fathers               = the women-minus-men gap
-#        (iv)  childless women vs childless men = the placebo, Block D
-#      (i) and (ii) need no new estimation, only reporting: the
-#      sex-specific Sun-Abraham ATT is already identified against that
-#      sex's never-treated group. They are printed because a referee
-#      wants to know whether the gap is mothers falling or fathers
-#      rising, and the pooled gap cannot say.
-#
-#   C. PARTNERSHIP EVENT. Does women's employer-funded training fall at
-#      partnership formation, BEFORE any birth? If it does, employers are
-#      updating on expected fertility rather than realised fertility. If
-#      it does not, the response is to the realised event. Either answer
-#      is informative, which is what makes it a test.
-#
-#   D. PLACEBO BY RANDOMIZATION INFERENCE. Never-treated persons are
-#      given a synthetic birth wave drawn from the age-at-first-birth
-#      distribution of their own sex, and the pipeline is re-run. If a
-#      women-minus-men gap appears among people who never have children,
-#      the design manufactures gaps and Block A is not about children.
-#      Repeated N_PLACEBO times, so the output is a reference
-#      distribution rather than one draw.
-#
-# ---------------------------------------------------------------------
-# WHY BLOCK A DIFFERENCES THE OUTCOME RATHER THAN STACKING THE MODELS.
-# The two training measures are recorded on the SAME person-wave, so the
-# four ATTs are correlated and adding their variances (which is what
-# gap() in training_event_study.R does) is wrong in an unknown direction.
-# Differencing at the row level, d = paid - own, makes the funding
-# contrast a single-equation object: one model per sex, covariance
-# handled by construction. The remaining women-minus-men difference IS
-# across disjoint persons, so variance addition there is legitimate.
-#
-# Two side effects. The structural zero (PAPER_ATTENTION 2.1) imputes a 0
-# for never-asked person-waves in BOTH components, so it cancels exactly
-# in d and can only dilute toward zero, never flip a sign. And any
-# person-wave reporting propensity common to both items differences out.
-#
-# SCALE. Employer-funded training has a higher base rate than own-time
-# (about 29.8% for women pre-birth), so an absolute contrast conflates
-# "falls more" with "starts higher". Both are estimated:
-#   d_abs = paid - own                     (percentage points)
-#   d_rel = paid/base_paid - own/base_own  (proportional to own base)
-# d_rel is the behavioural question.
-#
-# SELF-EMPLOYMENT. Employer-funded training is undefined for the
-# self-employed, and the loader's own column contract says they must be
-# separated rather than counted as untrained. DROP_SELFEMP removes them
-# from the employed-only arm. Leaving them in loads zeros onto whichever
-# group self-employs more, and mothers' self-employment rises from 4.0%
-# pre-birth to 11.1% at k >= 6.
-#
-# LEVELS, AND WHAT THIS CANNOT CLAIM. Women receive MORE employer-funded
-# training than men at every wage bin (PAPER_ATTENTION 2.8). Nothing here
-# should be written as a gender gap in employer investment; the claim is
-# about the response to an event, and Block D is what licenses that.
-#
-# v2.1, against loader BUILD_TAG v21.22:
-#   - the GATED funding pairs (_obs) are run alongside the _any pairs,
-#     because the structural zero cancels in the contrast but not in the
-#     component levels Block B reports;
-#   - the AIM pair (promotion vs maintenance, both _z) is added, which is
-#     hypothesis 4;
-#   - every pooled estimate carries a minimum detectable effect, so a null
-#     bounds a mechanism instead of merely failing to find one;
-#   - the wave-20 questionnaire break is documented and DROP_BREAK_WAVE
-#     tests the part of it the sex-specific wave effects do not absorb.
-#
-# Sample construction, cohort definition, endpoint binning and clustering
-# mirror training_event_study.R so the numbers match the log.
-#
-# Writes paid_own_divergence_results.rds.
-# =====================================================================
+# Block A differences the outcome within the person-wave (paid less own) rather
+# than stacking two models, because both measures come from the same
+# person-wave and their estimates are correlated.
 
 stopifnot(requireNamespace("fixest", quietly = TRUE))
 suppressPackageStartupMessages({ library(dplyr); library(fixest) })
@@ -180,44 +75,14 @@ PARTNER_DEF  <- "either"  # "partner_id", "married", or "either"
 # not something a master run should pay for on every pass.
 N_PLACEBO    <- if (isTRUE(getOption("tfd_fast"))) 0L else 50L
 # The loader declares TRAINING_GATE_POSITION_BREAK_WAVE and
-# TRAINING_AIM_POSITION_BREAK_WAVE, both 20: the gate item moves PQ E1 to
-# E6 and the aim battery PQ E7 to E12, a uniform +5 shift, in the same
-# wave as the pandemic and not separable from it.
-#
-# MOSTLY ABSORBED HERE, AND IT IS WORTH BEING EXPLICIT ABOUT WHY. Women
-# and men are fitted in SEPARATE models, so each carries its own wave
-# fixed effects. Any wave-20 shock common within a sex, which is what a
-# questionnaire renumbering is, is absorbed in both models and differences
-# out of the women-minus-men gap. What survives is only a shock that hits
-# treated and never-treated differently WITHIN a sex at wave 20. Setting
-# DROP_BREAK_WAVE tests for exactly that residual; it costs a wave and
-# unbalances the event-time cells, so it is a robustness arm, not the
-# default.
+# TRAINING_AIM_POSITION_BREAK_WAVE, both 20: the gate item moves PQ E1 to E6
+# and the aim battery PQ E7 to E12, a uniform +5 shift, in the same wave as the
+# pandemic and not separable from it.
 DROP_BREAK_WAVE <- FALSE   # TRUE drops wave 20 entirely
 BREAK_WAVE      <- 20
 set.seed(42)
 
 # Each entry is c(first, second) and the contrast is FIRST MINUS SECOND.
-# The paid/own naming is historical; for the aim pairs it reads
-# promotion minus maintenance.
-#
-# WHY THE GATED PAIRS ARE NOW HERE. The loader's own column contract says
-# of the _any family: "_any imputes a zero where never asked; _obs DROPS
-# those rows", and marks the _obs twins "THESE ARE THE COLUMNS TO USE".
-# The header argument above is that the structural zero cancels in the
-# DIFFERENCE, which is true, and it is why the _any pairs are kept. It is
-# not true of Block B, which reports each component as a LEVEL, and a
-# level built on an imputed zero moves at the birth wave because the
-# employed-only composition moves. Both families are run so the two can
-# be compared rather than assumed equivalent.
-#
-# THE AIM PAIRS ARE HYPOTHESIS 4. promotion_training_z is jttrpfj and
-# maintenance_training_z is jttrmps, both on the unconditional gate, so
-# a person-wave with no training is a measured zero rather than a
-# dropped row. The wide variants add jttrhgs and jttrhsc respectively.
-# The battery is genuinely multi-response, joint cell 20.7% against
-# 19.9% under independence, so a differential response is behavioural
-# rather than forced by exclusive coding.
 ALL_PAIRS <- list(
   pooled_place  = c(paid = "training_paid_time",     own = "training_own_time"),
   pooled_gated  = c(paid = "training_paid_time_obs", own = "training_own_time_obs"),
@@ -231,61 +96,21 @@ ALL_PAIRS <- list(
 # the expensive ones, so name only what this run needs.
 RUN_PAIRS <- c("pooled_gated", "pe_gated", "aim")
 
-# SOLO OUTCOMES. total_training_hours_z cannot join a pair: jtthrs is one
-# item and the loader has no funding-split hours, so hours measure TOTAL
-# training, not employer-funded training. It is the INTENSIVE margin of
-# the phenomenon the binaries measure extensively, which is a different
-# and better-powered question, not a third funding contrast.
-#
-# v21.48. total_courses_z, the gated twin: NA if never asked, 0 if asked
-# and did not train, the count otherwise, the rule total_training_hours_z
-# follows. The ungated total_courses read a missing count as 0, so on the
-# unconditional arm it kept the never-asked as zeros while hours dropped
-# them, and the two solo outcomes sat on different samples. On a panel
-# built before loader v21.48 the frame check below falls back to
-# total_courses and says so.
+# SOLO OUTCOMES. total_training_hours_z cannot join a pair: jtthrs is one item
+# and the loader has no funding-split hours, so hours measure TOTAL training,
+# not employer-funded training. It is the INTENSIVE margin of the phenomenon
+# the binaries measure extensively, which is a different and better-powered
+# question, not a third funding contrast. total_courses_z, the gated twin: NA
+# if never asked, 0 if asked and did not train, the count otherwise, the rule
+# total_training_hours_z follows.
 SOLO_OUTCOMES <- c("total_training_hours_z", "total_courses_z")
 PAIRS <- ALL_PAIRS[intersect(RUN_PAIRS, names(ALL_PAIRS))]
 
-# THE FEE ITEM IS NOT A PAIR, AND THE GUARD BELOW IS WHY IT WILL NOT
-# BECOME ONE BY ACCIDENT.
-#
-# jttrcst is the only item in the training module that records who met
-# the FEES, so it looks like the natural third funding contrast, and it
-# arrived in the panel as training_self_funded at loader v18 with a
-# gated twin training_self_funded_z at v21.43. It is not a third
-# contrast.
-#
-# EVERY PAIR ABOVE CONTRASTS TWO ITEMS MEASURED ON THE SAME POPULATION.
-# jttpewt and jttpeot are both put to everyone the module reaches, so a
-# person who trained none contributes a zero to both arms and the
-# structural zero cancels in the difference, which is the argument in
-# this file's header for keeping the _any family at all. The aim pair is
-# gated to the same end. jttrcst is asked ONLY of people who trained.
-# Pairing it against jttpewt would put a conditional item on one side of
-# a difference and an unconditional one on the other, so the contrast
-# would move whenever training incidence moves, and training incidence
-# is the outcome. That is the T3b problem, and T3b is graded secondary
-# in 03training_designs.R for exactly this reason.
-#
-# THE GATED TWIN DOES NOT RESCUE THE PAIRING. training_self_funded_z
-# fixes the conditioning and leaves the arms differing in what a ZERO
-# MEANS: on jttpewt a zero is "no employer-provided training", on the
-# fee column it is "no training, or training with no contribution".
-# Differencing those is not a funding contrast, it is two constructs
-# subtracted.
-#
-# WHERE THE FEE ITEM IS REPORTED INSTEAD. 03training_designs.R T3c
-# carries it as a LEVEL, graded descriptive, with the birth-wave
-# contrast kept for its MDE alone. The loader's v21.43a diagnostic found
-# no birth-wave dynamic on this margin, |t| 0.98 with the k = 0 cell
-# excluded, so there is no dynamic here for this script to estimate and
-# adding a pair would manufacture a design around a known null.
-#
-# A COMMENT WOULD NOT HOLD. The decision is a stop(), because the cost
-# of a future reader adding "fee" to RUN_PAIRS and getting a plausible
-# number back is a result that no one can tell is wrong by looking at
-# it. This file already turns two other decisions into checks.
+# THE FEE ITEM IS NOT A PAIR, AND THE GUARD BELOW IS WHY IT WILL NOT BECOME ONE
+# BY ACCIDENT. jttrcst is the only item in the training module that records who
+# met the FEES, so it looks like the natural third funding contrast, and it
+# arrived in the panel as training_self_funded at loader v18 with a gated twin
+# training_self_funded_z at v21.43. It is not a third contrast.
 .fee_cols <- c("training_self_funded", "training_self_funded_z", "jttrcst")
 if (length(PAIRS) && any(vapply(PAIRS, function(p) any(p %in% .fee_cols),
                                logical(1))))
@@ -302,108 +127,14 @@ rm(.fee_cols)
 
 # =====================================================================
 # 1. Data and birth cohorts, mirroring training_event_study.R
-# =====================================================================
-# ---- DATA SOURCE ----------------------------------------------------
-# The original branch here, inherited from training_event_study.R, read
-# `if (exists("panel")) tr_data <- panel` BEFORE looking at the RDS. A
-# `panel` object left in the session by an earlier loader run therefore
-# shadowed a panel you had just rebuilt, and the only symptom was a pair
-# quietly missing from the results. The file wins by default now, and
-# whichever source is used is reported with its build_tag and column
-# count so a stale read is visible instead of silent.
-# v23. THE CALLER CAN NAME THE FRAME, and under a master it must.
-#
-# THE FILE-FIRST DEFAULT IS RIGHT FOR STANDALONE USE and the reason above is
-# a real incident: a stale in-memory `panel` shadowed a freshly rebuilt one
-# and the only symptom was a missing pair. That default is unchanged.
-#
-# IT IS WRONG UNDER A MASTER, and quietly so. MASTER_train.R applies
-#
-#     filter(between(age - experience_years, 10, 35))
-#
-# on load, so its `panel` is 129,544 rows and 19,661 persons. This script
-# reaches past that to hilda_panel_data_training.rds, which is a COLUMN
-# subset of analysis_sample with NO row filter: 134,131 rows, 20,205
-# persons. So a master run estimates T1 to T9 on one sample and the funding
-# contrast on another, 4,587 person-waves and 544 people apart, and then
-# prints -0.117 beside -0.063 in the same ledger table as though they were
-# comparable.
-#
-# options(tfd_frame = "panel") makes the master hand over its own frame, the
-# same way options(tfd_fast = TRUE) already hands over a run-length
-# decision. Standalone behaviour is untouched: no option set, file first.
-# ---- the frame, resolved by the contract -----------------------------
-# This replaces about forty lines: the tfd_frame option, the PREFER_FILE
-# branch, .try_file() and the file fallbacks. One resolver, used by every
-# script, so the sample cannot differ between them without the difference
-# appearing at a single point.
-#
-# The failure it removes: run standalone in a warm session and
-# getOption("tfd_frame") is NULL, so the old block fell through to
-# hilda_panel_data_training.rds - the panel AS LOADED, 134,131 rows -
-# while the master was working on the ANALYSIS SAMPLE at 129,544.
 .tr_names <- unique(unlist(PAIRS))
 tr_data <- td_frame(need_cols = c("person_id", "wave", "female",
                                   "ever_parent", "employed", "age"),
                     context = "funding contrast")
-# v24.11. THIS BANNER IS DELETED, NOT REPAIRED.
-#
-# It read `.src`, a variable from the forty lines the refactor above
-# removed: the tfd_frame option, the PREFER_FILE branch and .try_file()
-# each set it, and the td_frame() resolver that replaced them does not.
-# One use, no assignment anywhere in the file, so the module died here on
-# "object '.src' not found" three lines after successfully resolving its
-# frame. Everything above ran; nothing below it did, including
-# saveRDS(out, .out_path("paid_own_divergence_results.rds")) at the end.
-#
-# The failure was near-silent. source_logged() caught it, MASTER_training.R
-# printed one NOTE and carried on, and the run record 800 lines later found
-# a STALE `out` in the session, resolved all five of its keys to NA inside
-# tryCatch, and printed five rows of "n/a (SE n/a)" with no indication that
-# the module had not run.
-#
-# Repairing it would have restored a duplicate: td_frame() already prints
-# "frame: <src> | <rows> rows, <persons> persons | build_tag <bt> | funding
-# contrast" from the same resolution, including the context string passed
-# above. Two provenance lines that can disagree is what this file has spent
-# forty lines removing. The column count is the only thing lost, and the
-# mismatch check immediately below reports on rows and persons instead,
-# deliberately, for the reason its own comment gives.
-#
-# .bt went with it: it existed only to feed that sprintf and is read
-# nowhere else, so keeping it would leave an assignment whose only purpose
-# was a line that no longer exists.
-# v23. THE MISMATCH CHECK COMPARES ROWS AND PERSONS, NOT COLUMNS.
-#
-# It used to test ncol only. Under a master that is exactly the wrong
-# dimension: the column counts differ for a harmless reason (the training
-# RDS is a deliberate column subset) so the note fired and said so, while
-# the ROW difference that makes the estimates incomparable went unmentioned.
-# A reader saw "a panel with 391 columns was not used", concluded the
-# training panel had the columns it needed, and never learned the samples
-# were 4,587 person-waves apart.
-#
-# A column difference is a NOTE. A row or person difference is a WARNING,
-# because it means two sets of numbers in the same log are not on the same
-# sample.
-# The sample-mismatch check that stood here is gone with the source-
-# selection block it policed. td_frame() resolves ONE frame for every
-# script and prints its rows, persons and build_tag, so two scripts
-# can no longer be on different samples for the check to detect.
 stopifnot(all(c("person_id","wave","female","ever_parent","employed","age")
               %in% names(tr_data)))
 
-# v23. THE SAMPLE CONTRACT, asserted rather than reported.
-#
-# The options(tfd_frame=) mechanism above still works and is still the way a
-# caller hands over a frame. What it could not do was FAIL when it was
-# forgotten: it printed a note and carried on, so the only defence was an
-# analyst reading a row count in a log every run.
-#
-# This call stops the run instead. If a master has declared a fingerprint
-# and this script is on a different sample, the estimates never reach a
-# table. Under a standalone run no fingerprint is declared, the call prints
-# one line and returns, and nothing changes.
+# THE SAMPLE CONTRACT, asserted rather than reported.
 if (exists("assert_analysis_sample"))
   assert_analysis_sample(tr_data, "paid_own_divergence")
 
@@ -422,7 +153,7 @@ PAIRS <- PAIRS[!.missing]
 if (!length(PAIRS)) stop("None of RUN_PAIRS is on the panel.")
 cat("Pairs in this run:", paste(names(PAIRS), collapse = ", "), "\n")
 
-# v21.48. THE GATED COURSE COUNT, OR SAY WHY NOT. Without this, an older
+# THE GATED COURSE COUNT, OR SAY WHY NOT. Without this, an older
 # panel would lose the courses rows of Block B2 to intersect() below
 # without a word.
 if (!"total_courses_z" %in% names(tr_data) && "total_courses" %in% names(tr_data)) {
@@ -465,35 +196,7 @@ g_tbl <- tr_data %>% group_by(person_id) %>% arrange(wave) %>%
 
 # ---- COHORT CENSUS, PRINTED BEFORE THE TRAINING-WAVE RESTRICTION ----
 # PURPOSE: to make this script's cohort assignment comparable with
-# 03training_designs.R. The "Sample:" line further down counts persons in
-# `cs`, which is AFTER tpanel restricts to training waves, so it cannot be
-# read against 03's event-sample line. This one can: it counts g_tbl,
-# which is the same object 03 calls `coh`.
-#
-# WHY IT IS HERE AT ALL. The two scripts assign cohorts by different
-# rules. 03 and 02fte_experience.R filter ever_parent to non-missing,
-# take the value at the earliest wave, drop anyone already a parent
-# there, and set the birth wave to min(wave[ever_parent == 1]). This
-# script uses diff(ever_parent) > 0 with first()/last() for the endpoints
-# and no missing-value filter. On a panel where ever_parent has no
-# missing values and is monotone the two agree exactly, and this panel
-# appears to satisfy both conditions. "Appears to" is not a basis for a
-# control run, so the counts are printed and compared rather than
-# reasoned about: the diff() form is the same construction that silently
-# dropped every parent from the C5b pre-birth panel in
-# RUN_FIGURES_EDA.R, and it failed there precisely because a condition
-# everyone assumed held did not.
-#
-# WHAT TO COMPARE. 03 prints:
-#   Event sample: N person-waves, P persons (T treated)
-# where P is persons with ep_at_entry == 0 and T is those with a first
-# birth in panel. If the two lines below do not match P and T, the rules
-# have diverged on this panel and the funding contrast in T3 is being
-# estimated on a different population from the pairs here.
-#
-# THIS PRINTS AND NOTHING ELSE. No filter, no assignment, no change to
-# any downstream object, so it is safe to add immediately before a
-# control run.
+# 03training_designs.R.
 .coh_n   <- nrow(g_tbl)
 .coh_tr  <- sum(!is.na(g_tbl$cohort) & g_tbl$cohort < 10000)
 .coh_nev <- sum(!is.na(g_tbl$cohort) & g_tbl$cohort == 10000)
@@ -556,36 +259,10 @@ cat(sprintf("Sample: %d persons (%d never-treated, %d treated); K = %d\n",
 
 # =====================================================================
 # 2. Estimation helpers
-# ---------------------------------------------------------------------
-# THE FIXEST TRAP, AND HOW THIS LAYER WORKS AROUND IT.
-# For a sunab model, coef(m) auto-aggregates across cohorts and returns
-# event-time coefficients named "wave::-3", while vcov(m) does not return
-# a matrix carrying those names. Indexing one with the other's names
-# fails: silently with NAs on a named vector, loudly with "subscript out
-# of bounds" on a matrix. training_event_study.R never hit this because
-# it only used coef() and se(), both aggregated and both reliable.
-#
-# So this layer never requires the aggregated covariance matrix.
-#   per-horizon SE   fixest::se(m), the aggregated diagonal. Always there.
-#   pooled post ATT  summary(m, agg = "att"), which the original script
-#                    already uses successfully.
-#   window ATT       the same aggregation on a sample restricted to the
-#                    window, which is exact rather than approximate: the
-#                    controls and the pre-period are untouched and only
-#                    post rows outside the window are dropped.
-#   joint test       Holm across horizons on the marginal p-values. This
-#                    controls the family-wise error rate, so "minimum
-#                    adjusted p below 0.05" is a valid joint rejection.
-#   decay            late minus early with the variances summed. The two
-#                    windows share the control group and the pre-period,
-#                    so their covariance is positive and the summed
-#                    variance is CONSERVATIVE. A rejection therefore
-#                    holds a fortiori; a non-rejection is inconclusive.
-#
-# es_obj() still tries to obtain the exact matrix, and uses it for the
-# exact Wald and exact decay when it succeeds. vcov_diag() prints what is
-# actually available on the first model so the exact route can be fixed
-# later without another failed run.
+# THE FIXEST TRAP, AND HOW THIS LAYER WORKS AROUND IT. For a sunab model,
+# coef(m) auto-aggregates across cohorts and returns event-time coefficients
+# named "wave::-3", while vcov(m) does not return a matrix carrying those
+# names.
 # =====================================================================
 
 fit <- function(d, y, kmax = K, fam = c("gaussian", "poisson")) {
@@ -617,15 +294,8 @@ fit <- function(d, y, kmax = K, fam = c("gaussian", "poisson")) {
 }
 
 # Minimum detectable effect: two-sided 5%, 80% power. A null WITHOUT this
-# beside it says only that nothing was found; a null WITH it bounds how
-# large an effect the design could have found, which is a result. It
-# matters most for the aim pair, where promotion sits near an 8.5%
-# unconditional base and is the thinnest outcome in the design.
-# mde() comes from 00_contract.R and is SEALED there. The definition that
-# stood here was scalar and hard-coded 5%/80%: it broke every vector call
-# and, worse, silently substituted its own constants for the project POWER
-# and ALPHA wherever it happened to win the source order. td_check_seals()
-# at the foot of this file now fails if any local definition reappears.
+# beside it says only that nothing was found; a null WITH it bounds how large
+# an effect the design could have found, which is a result.
 .MDE_K <- stats::qnorm(1 - ALPHA / 2) + stats::qnorm(POWER)
 .fmt <- function(x) sprintf("%+.4f (SE %.4f) p %.4g [MDE %.4f]",
                             x["est"], x["se"], x["p"], mde(x["se"]))
@@ -722,7 +392,7 @@ own_path <- function(o) {
              p = unname(2 * stats::pnorm(-abs(est / se))))
 }
 wm_path <- function(ow, om) {
-  # v-cw. The gap path on common weights when both arms have cells.
+  # The gap path on common weights when both arms have cells.
   cg <- .tfd_cg(ow, om)
   if (!is.null(cg) && !is.null(cg$V))
     return(data.frame(event_time = cg$k, delta = cg$g, se = cg$path$se,
@@ -754,7 +424,7 @@ holm_joint <- function(path, ks) {
 
 # Exact joint Wald, used only when the covariance matrix was obtainable.
 wm_wald <- function(ow, om, ks) {
-  # v-cw. On the common-weight path and its covariance when both arms have
+  # On the common-weight path and its covariance when both arms have
   # cells. The fallback below needs a vcov carrying fixest's aggregated
   # names, which a sunab fit never has, so before this it always gave NA.
   cg <- .tfd_cg(ow, om)
@@ -783,34 +453,9 @@ wm_wald <- function(ow, om, ks) {
 
 # =====================================================================
 # LEE (2009) BOUNDS FOR THE CONDITIONAL-ON-TRAINING ARM
-# ---------------------------------------------------------------------
-# Part 2 of the two-part model is estimated among trainees, and trainee
-# status is itself affected by the birth: part 1 puts P(any training) down
-# about 12.6 points for mothers. So the post-birth trainee pool is not the
-# same population as the pre-birth pool, and part 2 is a comparison of two
-# differently-composed groups. Lee bounds are the standard response.
-#
-# THE LOGIC. If birth only ever pushes women OUT of training and never in,
-# the post-birth trainees are a subset of the women who would have trained
-# anyway. The pre-birth pool is then larger by the selection share
-#     p = (s_pre - s_post) / s_pre
-# and the identified set for the effect among always-trainers is obtained
-# by trimming the pre-birth outcome distribution by p from each tail in
-# turn. Trimming from BELOW raises the pre mean and gives the LOWER bound
-# on the post-minus-pre gap; trimming from ABOVE gives the UPPER bound.
-#
-# MONOTONICITY IS THE ASSUMPTION AND IT IS NOT FREE. It requires that no
-# woman trains BECAUSE of the birth. Retraining after a career break is a
-# real counterexample, and if it happens the bounds are not valid, merely
-# indicative. The direction of the violation matters: two-sided flows make
-# the true set WIDER than what is reported here, so these bounds are a
-# best case, not a conservative one. Stated rather than assumed away.
-#
-# WHY THE MEN'S ARM IS NOT TRIMMED. Selection has to move for trimming to
-# be needed. Men's P(any training) is flat at the birth (Block B puts the
-# fathers-versus-childless-men contrast at about zero), so the men's arm
-# is differenced in untrimmed and the function reports the men's selection
-# share so that premise can be checked rather than believed.
+# Part 2 of the two-part model is estimated among trainees, and trainee status
+# is itself affected by the birth: part 1 puts P(any training) down about 12.6
+# points for mothers.
 lee_bounds <- function(d0, y, sel_var = NULL) {
   # sel_var defaults to "the outcome is positive", which is the selection
   # rule part 2 actually conditions on.
@@ -839,7 +484,7 @@ lee_bounds <- function(d0, y, sel_var = NULL) {
     return(NULL)
   
   men_gap <- mean(mpost) - mean(mpre)
-  # v25. THE UNFLOORED SHARE IS CARRIED TOO. max(0, .) is right for the
+  # THE UNFLOORED SHARE IS CARRIED TOO. max(0, .) is right for the
   # bound, but a trimming share of zero means one of two different things:
   # selection into training is flat, or it runs the way monotonicity rules
   # out. The bounds collapse to the point estimate in both cases, and only
@@ -870,20 +515,6 @@ lee_bounds <- function(d0, y, sel_var = NULL) {
 }
 
 # Unconditional quantile gaps: the assumption-free complement.
-# ---------------------------------------------------------------------
-# Lee bounds buy a conditional estimand at the price of monotonicity. The
-# alternative is to stop conditioning. Because the outcome is non-negative
-# with a mass at zero, every quantile ABOVE that mass is a well-defined
-# feature of the UNCONDITIONAL distribution and needs no selection
-# assumption at all: at tau = 0.9 the question is what the 90th percentile
-# of training does, over everyone, trainees and non-trainees together.
-#
-# WHAT THIS IS NOT. A difference of quantiles is not a quantile treatment
-# effect: it describes the distribution's movement, not any individual's,
-# and reading it as an effect on the same person requires rank invariance,
-# which nothing here establishes. Reported as a description of where in
-# the distribution the loss falls, which is the question the mixture made
-# interesting in the first place.
 quantile_gaps <- function(d0, y, taus = c(0.5, 0.75, 0.9, 0.95)) {
   trt <- d0$cohort < 10000
   cell <- function(fem, post) {
@@ -908,14 +539,14 @@ rd <- function(df) {
   df[num] <- lapply(df[num], round, 4); df
 }
 
-# v-cw. COMMON COHORT WEIGHTS. sa_common_weights.R, beside this script, forms
-# each women-minus-men contrast inside the cohort-by-event-time cells and
-# averages it on one set of weights, pooled cell counts over common support.
-# fit_pair() keeps each fit's cells, and wm_att(), wm_path() and wm_wald()
-# read them, so every women-minus-men number below is on common weights. The
-# per-sex rows keep each sex's own weights. .tfd_cells() returns NULL, with a
-# note, when a fit's cells cannot be read; that pair then falls back to
-# separate weights and says so.
+# COMMON COHORT WEIGHTS. sa_common_weights.R, beside this script, forms each
+# women-minus-men contrast inside the cohort-by-event-time cells and averages
+# it on one set of weights, pooled cell counts over common support. fit_pair()
+# keeps each fit's cells, and wm_att(), wm_path() and wm_wald() read them, so
+# every women-minus-men number below is on common weights. The per-sex rows
+# keep each sex's own weights. .tfd_cells() returns NULL, with a note, when a
+# fit's cells cannot be read; that pair then falls back to separate weights and
+# says so.
 if (!exists("sa_common_gap", mode = "function")) {
   .sa_f <- c("sa_common_weights.R",
              file.path(if (exists("PROJ_ROOT")) PROJ_ROOT else ".", "sa_common_weights.R"))
@@ -956,7 +587,7 @@ fit_pair <- function(d, y, kmax = K, fam = "gaussian") {
   if (is.null(mw) || is.null(mm)) return(NULL)
   ow <- es_obj(mw); om <- es_obj(mm)
   if (is.null(ow) || is.null(om)) return(NULL)
-  # v-cw. Each fit's cohort-by-event cells, for the common weights.
+  # Each fit's cohort-by-event cells, for the common weights.
   ow$cells <- .tfd_cells(mw, paste(y, "women"))
   om$cells <- .tfd_cells(mm, paste(y, "men"))
   list(w = ow, m = om, mw = mw, mm = mm, dw = dw, dm = dm,
@@ -965,7 +596,7 @@ fit_pair <- function(d, y, kmax = K, fam = "gaussian") {
 
 # Women-minus-men pooled ATT. ks = NULL uses the full post-birth window
 # straight from fixest; otherwise the window is refitted.
-# v-cw. ON COMMON WEIGHTS when both arms have cells. A window is refitted
+# ON COMMON WEIGHTS when both arms have cells. A window is refitted
 # exactly as before, and its common-weight average is read from the refits'
 # own cells. The separate-weight estimate rides along as attr "separate" and
 # must reproduce fixest's own aggregate of the same two fits; a mismatch
@@ -1098,11 +729,6 @@ for (pnm in names(PAIRS)) {
 
 # =====================================================================
 # BLOCK B. Four-way comparison triangle
-# ---------------------------------------------------------------------
-# (i) and (ii) are the sex-specific SA ATTs, each identified against that
-# sex's never-treated group; (iii) is their difference. Printing all
-# three answers what the pooled gap cannot: is the gap mothers falling,
-# or fathers rising?
 # =====================================================================
 cat("\n", strrep("#", 74), "\n#  BLOCK B: FOUR-WAY TRIANGLE\n",
     strrep("#", 74), "\n", sep = "")
@@ -1153,41 +779,8 @@ for (pnm in names(PAIRS)) {
 
 # =====================================================================
 # BLOCK B2. The dosage margin, and the extensive/intensive split
-# ---------------------------------------------------------------------
-# WHY THIS IS NOT A PAIR. jtthrs is a single item and the loader carries
-# no funding-split hours, so total_training_hours_z is TOTAL training
-# hours. It cannot be contrasted against an own-time counterpart and must
-# never be read as an employer-funded intensive margin.
-#
-# WHAT IT IS FOR. The binaries measure whether training happened; hours
-# measure how much. Together they decompose the loss:
-#     total hours = P(any training) x E[hours | any]
-# If hours fall by the same PROPORTION as incidence, the whole loss is
-# fewer mothers training and those who still train train as much as
-# before. If hours fall by more, there is an intensive component too.
-# That is a real decomposition and it is the question the incidence
-# results cannot answer.
-#
-# AND IT IS WHERE THE POWER IS. The v21.9 recode took coverage from 34.2%
-# to 99.8% of the employed sample, and hours are continuous, so this
-# outcome carries far more information than a binary sitting on a 14%
-# base. The proportional estimand that d_rel could not resolve is
-# resolvable here.
-#
-# FOUR FORMS, because hours are skewed with a mass at zero:
-#   level     hours, interpretable, but the right tail dominates
-#   prop      the level effect divided by the sex-specific pre-birth mean.
-#             The base is treated as FIXED, so the SE is the level SE on
-#             the same scale and understates uncertainty slightly. One
-#             division, not two, so none of the d_rel amplification.
-#   asinh     handles the zeros, approximately log in the tail, keeps
-#             every person
-#   poisson   the coefficient IS the proportional effect, estimated
-#             without dividing by anything. CAVEAT: fepois drops persons
-#             whose outcome is zero in every wave, so it conditions on
-#             EVER training and its estimand is not the same as the other
-#             three. The dropped count is reported; read it before
-#             comparing.
+# WHY THIS IS NOT A PAIR. jtthrs is a single item and the loader carries no
+# funding-split hours, so total_training_hours_z is TOTAL training hours.
 # =====================================================================
 cat("\n", strrep("#", 74), "\n#  BLOCK B2: DOSAGE AND THE EXTENSIVE/INTENSIVE SPLIT\n",
     strrep("#", 74), "\n", sep = "")
@@ -1196,12 +789,7 @@ SOLO_OUTCOMES <- intersect(SOLO_OUTCOMES, names(cs))
 if (!length(SOLO_OUTCOMES)) {
   cat("No solo outcomes on this panel; Block B2 skipped.\n")
 } else {
-  # v25. THE DECOMPOSITION IS AN ARTEFACT NOW. Section 6.5 quotes part 2 and
-  # its Lee bounds as proportional effects; this block computed them in logs
-  # and converted only inside cat(), so -35.2 and -44.4 existed on no file
-  # and the manuscript check could not reach them. Every row below carries
-  # both units, the trimming share floored and unfloored, and the sample it
-  # was fitted on.
+  # The decomposition is saved as dosage_decomposition.csv.
   .dose <- NULL
   for (arm in c("unconditional", "employed_only")) {
     dd <- make_arm(cs, arm)
@@ -1274,18 +862,11 @@ if (!length(SOLO_OUTCOMES)) {
       }
       
       # ---- the intensive margin, stated rather than inferred ---------
-      # The level and asinh rows answer different questions and the gap
-      # between them is informative, but neither is a clean intensive
-      # margin: asinh loads heavily on the zero/non-zero margin and, with
-      # zeros present, its coefficient has no units-free interpretation
-      # (Chen and Roth 2023), so it evidences an effect without giving a
-      # magnitude. The margins are therefore separated explicitly.
-      #
-      # CONDITIONING ON hours > 0 SELECTS ON THE OUTCOME, because whether
-      # hours are positive is itself the extensive margin and it moves at
-      # the birth wave. The share retained is printed; treat this row as
-      # descriptive, and read the two-part block below instead when the
-      # question is about intensity.
+      # The level and asinh rows answer different questions and the gap between
+      # them is informative, but neither is a clean intensive margin: asinh
+      # loads heavily on the zero/non-zero margin and, with zeros present, its
+      # coefficient has no units-free interpretation (Chen and Roth 2023), so
+      # it evidences an effect without giving a magnitude.
       d1 <- d0[d0[[y]] > 0, , drop = FALSE]
       gi <- .na4
       if (nrow(d1) > 1000) {
@@ -1302,40 +883,6 @@ if (!length(SOLO_OUTCOMES)) {
       
       # ---- TWO-PART MODEL, and why the mean-based rows above cannot
       # ---- carry the intensity question -------------------------------
-      # The exploratory diagnostic settled what the hours tail is. The
-      # construction jttdays x jtthrs is CORRECT (days x hours-per-day is
-      # total hours), and applying the definitional bounds removes almost
-      # nothing: about twenty person-waves report more than 16 hours per
-      # course day, clustered at exactly 20 and 24, and about five report
-      # more than 260 days. Everything else between 200 and 3,000 hours is
-      # WITHIN BOUNDS: 60 to 250 days at 4 to 8 hours a day.
-      #
-      # So the tail is not error. It is people in full-time or near
-      # full-time programmes, and the distribution is a MIXTURE of short
-      # courses and long programmes. That is what defeats a mean-based
-      # design: the mean sits between two modes and describes neither, and
-      # its variance is dominated by which mode a person is in rather than
-      # by how much training they got. Winsorising would delete the second
-      # mode, and since mothers and fathers are unlikely to occupy it
-      # equally, the trim would BE the result.
-      #
-      # A two-part model takes the mixture as the object rather than
-      # fighting it:
-      #   part 1  P(any training)                 -- the extensive margin
-      #   part 2  E[hours | hours > 0], in logs   -- intensity among trainees
-      # Part 2 is estimated in LOGS because within the positives the
-      # distribution is still right-skewed but has no zeros, so a log is
-      # well defined and its coefficient is a proportional effect with a
-      # real interpretation. That is the thing asinh could not give: with
-      # zeros present, asinh has no units-free reading and its magnitude
-      # moves with the scale of the units (Chen and Roth 2023).
-      #
-      # WHAT PART 2 IS AND IS NOT. It is the effect among trainees, and
-      # trainee status is selected. It is NOT the intensity effect for a
-      # fixed population. Reported because the selection is INTO the
-      # sample being described, which is a defensible estimand as long as
-      # it is named that way; the naive conditional row above is the same
-      # object and is kept only for comparison.
       two_part <- list(part1 = .na4, part2 = .na4, share = NA_real_,
                        n_pos = NA_real_)
       if (nrow(d1) > 1000) {
@@ -1424,7 +971,7 @@ if (!length(SOLO_OUTCOMES)) {
       .pct <- function(b) if (is.finite(b)) 100 * (exp(b) - 1) else NA_real_
       .lb  <- two_part$lee
       .g1  <- function(v, nm) if (is.null(v)) NA_real_ else unname(v[nm])
-      # v-cw. The separate-weight estimate wm_att() carries, and which
+      # The separate-weight estimate wm_att() carries, and which
       # weights the gap columns are on.
       .gs  <- function(v) { s <- attr(v, "separate")
         if (is.null(s)) NA_real_ else unname(s[["est"]]) }
@@ -1500,17 +1047,8 @@ if (!length(SOLO_OUTCOMES)) {
 
 # =====================================================================
 # BLOCK C. Partnership formation, before any birth
-# ---------------------------------------------------------------------
-# Person-waves are censored at first birth, so every post-partnership
-# horizon is childless BY CONSTRUCTION and the coefficient cannot be a
-# birth response. The cost is that late horizons are selected toward
-# people who delayed childbearing: at-risk counts are printed at each k
-# so the selection is visible rather than assumed away, and K_PART is
-# short for the same reason.
-#
-# Left-censored persons (already partnered at first observation) are
-# dropped, mirroring the birth design's treatment of left-censored
-# parents. Never-treated = never observed partnered within the window.
+# Person-waves are censored at first birth, so every post-partnership horizon
+# is childless BY CONSTRUCTION and the coefficient cannot be a birth response.
 # =====================================================================
 cat("\n", strrep("#", 74), "\n#  BLOCK C: PARTNERSHIP FORMATION (PRE-BIRTH)\n",
     strrep("#", 74), "\n", sep = "")
@@ -1612,12 +1150,9 @@ if (!has_pid && !has_mar) {
 
 # =====================================================================
 # BLOCK D. Placebo by randomization inference
-# ---------------------------------------------------------------------
-# Never-treated persons are split at random; half are given a synthetic
-# birth wave at the age drawn from the age-at-first-birth distribution of
-# their own sex, the rest remain the control group. The women-minus-men
-# pipeline is then re-run on childless people only, and the real gap is
-# compared against the resulting reference distribution.
+# Never-treated persons are split at random; half are given a synthetic birth
+# wave at the age drawn from the age-at-first-birth distribution of their own
+# sex, the rest remain the control group.
 # =====================================================================
 cat("\n", strrep("#", 74), "\n#  BLOCK D: PLACEBO (RANDOMIZATION INFERENCE)\n",
     strrep("#", 74), "\n", sep = "")
@@ -1629,13 +1164,6 @@ if (N_PLACEBO > 0L) {
   cat(sprintf("Age at first birth: women median %.1f, men median %.1f\n",
               stats::median(afb_l[["1"]]), stats::median(afb_l[["0"]])))
   
-  # WHY THIS IS BUILT THE WAY IT IS. The first version split the
-  # never-treated frame into one data frame per person and looped over
-  # roughly 15,000 of them inside every draw, so the split alone ran once
-  # per draw per outcome and dominated the model fits by an order of
-  # magnitude. The assignment is a grouped minimum over one column, so it
-  # is done as one vectorised pass instead, and the per-person index is
-  # built ONCE per frame rather than once per draw.
   placebo_prep <- function(dd) {
     nt <- dd[dd$cohort == 10000 & !is.na(dd$age), , drop = FALSE]
     list(nt  = nt,

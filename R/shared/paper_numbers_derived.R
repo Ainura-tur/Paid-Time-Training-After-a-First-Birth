@@ -1,24 +1,6 @@
 # =============================================================================
-# v-notes-trwin13, 19 October: trwin k = 1 to 3 forms (apply_notes_trwin13.R).
-# paper_numbers_derived.R
-#
-# Numbers the text states in a form no results table holds: a share as a
-# percentage, an estimate in percentage points, a ratio of two estimates, a
-# bound, a dollar amount to the hundred, or a count in words. Each is declared
-# once here as a formula over registered keys. pn_write_tex() reads this file
-# and computes every number from the registry each time it writes the macro
-# file, so a derived number cannot drift from the estimates it comes from.
-#
-# Keep this file in the project root, beside paper_numbers.R. Do not source it
-# yourself; paper_numbers.R reads it.
-#
-# A key that transforms one registered number is that key plus a suffix:
-#   .pct  a share as a percentage       .pp   a proportion as percentage points
-#   .d4   four decimals                 .dollars  thousands of dollars, to the $100
-#   .words  in words, checked against the value
-# A key that combines several numbers is named for what it measures.
-# A phrase in words = "..." must suit the value (check_words() in
-# paper_numbers.R holds the ranges), or pn_write_tex() stops.
+# paper_numbers_derived.R declares the derived numbers (PN_DERIVED): each key's
+# formula over registered keys, one pn_derive() call each.
 # =============================================================================
 
 # pn_write_tex() and pn_check() clear the declarations before they read this
@@ -323,7 +305,7 @@ pn_derive("trwin.unconditional.men.any_training.0.2.size_hi",
                    -trwin.unconditional.men.any_training.0.2.pct_lo,
                    trwin.unconditional.men.any_training.0.2.pct_hi), digits = 0)
 
-# v-trwin-13, 19 October. The same three forms over the first to third year
+# The same three forms over the first to third year
 # after the birth, k = 1 to 3, the window of Ma, Nakab, Navajas-Ahumada and
 # Vidart (2026), who leave out the birth year. training_event_study.R writes
 # these rows once TR_WINDOWS carries c(1L, 3L); until MASTER reruns, the keys
@@ -420,20 +402,20 @@ pn_derive("hoursarm.BC.attenuation.words",
           ~ 1 - (hoursarm.B.est + hoursarm.C.est) / (2 * hoursarm.A.est), words = "about a third",
           note = "arms B and C against the baseline A, on average")
 
-# v-pdfread-code, 19 October: four-decimal SEs set beside the couple-robust SEs (6.1, 9.2, D.4).
+# four-decimal SEs set beside the couple-robust SEs (6.1, 9.2, D.4).
 pn_derive("ledger.T1_attached.se.d4", ~ ledger.T1_attached.se, digits = 4,
           note = "static DiD SE, employed or on leave, beside the couple-robust SE")
 pn_derive("wptest.plain.late_window_minus_early_window.se.d4",
           ~ wptest.plain.late_window_minus_early_window.se, digits = 4,
           note = "wage-window contrast SE, beside the couple-robust SE")
 
-# v-armleads-d3, 19 October: the arm lead tests of Section 7.3 to three decimals.
+# the arm lead tests of Section 7.3 to three decimals.
 pn_derive("R1rec.all.E2.2pp4.5pp8.leads_p_women.d3", ~ R1rec.all.E2.2pp4.5pp8.leads_p_women, digits = 3,
           note = "mothers' leads against never-mothers, joint p, three decimals as 7.1 prints p")
 pn_derive("R1rec.all.E2.2pp4.5pp8.leads_p_men.d3", ~ R1rec.all.E2.2pp4.5pp8.leads_p_men, digits = 3,
           note = "fathers' leads against childless men, joint p, three decimals")
 
-# v-levels-hours, 19 October: whether each at-given-hours level contrast is significant, in words.
+# whether each at-given-hours level contrast is significant, in words.
 pn_derive("R14.a_all_parents_kge2.CL_E1_O2.post_f.sig.words", ~ abs(R14.a_all_parents_kge2.CL_E1_O2.post_f.est) / R14.a_all_parents_kge2.CL_E1_O2.post_f.se,
           words = function(t) if (t >= 1.96) "distinguishable from zero at the 5 percent level" else "not distinguishable from zero",
           note = "8.3: is the Table I.3-design level contrast significant?")

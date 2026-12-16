@@ -1,25 +1,8 @@
 # =====================================================================
-# 03a_design_audit.R
-# ---------------------------------------------------------------------
-# The design audit: which specifications can carry the claim.
-#
-# Designs: T0b complete-case rates, T1 estimand labelling, T2 reference period, T4 full-time returners, T5 incidence against dosage, T6 within-couple, T7 anticipation, T9 substitution into study
-# Paper:   Section 6, the investment margin
-# Source:  03training_designs.R lines 1282-2145 and 2794-3778, extracted verbatim.
-#
-# FAST. Every design here is a linear probability model or a small fixed-effects fit, so this is the module to re-run while iterating. It carries the headline: T1's employer-financed difference-in-differences is the -0.116 that Table 7 reports.
-#
-# HOW THIS FILE RELATES TO THE OTHER TWO. 03training_designs.R was 5,884
-# lines doing three jobs. 03_common.R holds the prelude all three need:
-# the contract guard, the configuration, report()/note()/fe_block(), the
-# panel, the event frame and the benchmarks. 03_finish.R holds the ledger
-# merge and the close. This file holds only its own designs, so it can be
-# read, edited and re-run without the other two.
-#
-# THE LEDGER IS MERGED, NOT OVERWRITTEN. Re-running this module alone
-# refreshes its own rows through the registry and leaves the other
-# modules' rows in place. 03_finish.R explains why that is not the
-# default-clobber behaviour the single file had.
+# 03a_design_audit.R is part one of the blind design audit: designs T0b, T1,
+# T2, T4 to T7, T9 and T12. Run alone, it logs standard errors, minimum
+# detectable effects and a verdict for each design, and writes the point
+# estimates to BLIND_training_estimates.rds.
 # =====================================================================
 
 TD03_MODULE <- "03a_design_audit.R"
@@ -45,44 +28,11 @@ pn_begin("03a_design_audit.R", build_tag = attr(panel, "build_tag"))
 
 # =====================================================================
 # T0b. COMPLETE-CASE RATES BY GROUP, BEFORE ANY DESIGN RUNS
-#
-# The F1 diagnostic measures missingness separately for childless men,
-# fathers, never-mothers and mothers, and mothers are highest on nearly
-# every variable: tenure_employer 29.5% against 14.5% for never-mothers,
-# precarious_score 37.5% against 19%, hourly_wage_clean 36% against 19%,
-# training_paid_time_obs 22.5% against 8%.
-#
-# So a complete-case specification on any of those does not compare
-# mothers with never-mothers. It compares the mothers who ANSWERED with
-# the never-mothers who answered, and the first group is selected roughly
-# twice as hard. T8 already shows this at the sex level: the stacked
-# frame starts with equal halves and returns 909 more men than women.
-#
-# Reported here rather than inside each design, because the number a
-# reader needs is the same one every time and it belongs before the
-# estimates. It is a fact about the sample, not a fix: nothing below
-# drops or imputes on the strength of it.
-# THE GROUPING IS A CROSS-SECTION, SO IT NEEDS THE LIFETIME COLUMN.
-# ever_parent is absorbing without being constant within a person: it is 0
-# for a mother's pre-birth waves, correctly, because she was not a parent
-# when they were recorded. Cutting a comparison group on it puts every
-# future mother's pre-birth waves in never-mothers and only her post-birth
-# ones in mothers, so the table below was comparing a group against part of
-# itself. On the 4 September panel that is 6,245 person-waves across 1,423
-# women.
-#
-# IT BIT HERE HARDER THAN THE COUNT SUGGESTS. Missingness in this table is
-# employment appearing as missingness, and pre-birth waves are the most
-# employed a mother ever is. They were sitting in the never-mothers column
-# holding its rates down and out of the mothers column holding its rates up,
-# which is the direction that makes the table's own conclusion look
-# stronger. Moving them narrows the mother-minus-never gap on every
-# employment-conditional row.
-#
-# group_ever_life comes from the loader and matches the rule
-# MASTER_training_y.R applies. Where it is absent the lifetime maximum is
-# taken here rather than falling back to the wave-varying column, because a
-# fallback that reintroduces the contamination is worse than none.
+# The F1 diagnostic measures missingness separately for childless men, fathers,
+# never-mothers and mothers, and mothers are highest on nearly every variable:
+# tenure_employer 29.5% against 14.5% for never-mothers, precarious_score 37.5%
+# against 19%, hourly_wage_clean 36% against 19%, training_paid_time_obs 22.5%
+# against 8%.
 .g4_src <- if ("group_ever_life" %in% names(panel)) "group_ever_life" else
   if ("group_ever" %in% names(panel) &&
       all(tapply(as.character(panel$group_ever), panel$person_id,
@@ -103,7 +53,7 @@ if (exists("panel") && all(c("female", "ever_parent") %in% names(panel))) {
                             ifelse(female == 0 & .ep_life == 0, "childless men",
                                    ifelse(female == 0 & .ep_life == 1, "fathers",
                                           ifelse(female == 1 & .ep_life == 0, "never-mothers", "mothers")))))
-  # v21.48: the gated course count where the panel has it, so this table
+  # the gated course count where the panel has it, so this table
   # describes the column T5b estimates on. The ungated one is complete by
   # construction, which is why the manuscript flagged its zero.
   .crs_t0b <- if ("total_courses_z" %in% names(panel)) "total_courses_z" else
@@ -120,16 +70,7 @@ if (exists("panel") && all(c("female", "ever_parent") %in% names(panel))) {
       data.frame(variable = v, t(round(100 * r, 1)), check.names = FALSE)
     }))
     print(.tab, row.names = FALSE)
-    # WRITE IT. This table is typed into the manuscript by hand, which is
-    # why the provenance names a run log and no file for it and why nobody
-    # could rebuild it when the grouping changed. paper_tables.R reads this.
-    # AND SAY WHETHER IT WROTE. The first version guarded on
-    # exists("OUTDIR") and did nothing when it was unset, silently, and
-    # write.csv prints nothing on success either, so the 14:57 log showed
-    # no trace of this line in either direction. A guard that skips
-    # without a word is the failure mode this whole module exists to
-    # catch, and paper_tables.R waits on this file: absent, it carries
-    # the values typed into the manuscript and marks them red.
+    # Write T0b_missingness_by_group.csv.
     .t0b_dir <- if (exists("OUTDIR")) OUTDIR else
       if (exists("DIR_DESIGNS")) DIR_DESIGNS else NA_character_
     if (is.na(.t0b_dir)) {
@@ -179,20 +120,6 @@ if (exists("panel") && all(c("female", "ever_parent") %in% names(panel))) {
 # =====================================================================
 cat("\n--- T1. Unconditional against employed-only ---\n")
 
-# v21.8. What this block used to do: compute pct_coded_zero and
-# pct_missing on jttpewt_any among the non-employed, then conclude from
-# a high first and a low second that "the zeros are structural". Both
-# numbers are fixed by construction. The column is coalesced, so
-# pct_missing is 0 in every panel this script will ever see, and
-# pct_coded_zero is then whatever one minus the rate happens to be. The
-# conclusion was true, but it was not being tested; the block would have
-# printed the same reassurance on a panel where it was false.
-#
-# The loader measures it now. rate_obs_nonemployed is jttpewt among the
-# non-employed WHO WERE ASKED, which is the only group that can say
-# whether the imputed zero is a true zero. jttpewt is a past-twelve-
-# months item and employed is a status at interview, so a person who
-# left a job in March can legitimately carry a 1.
 .tg <- tryCatch(training_gate_facts(panel), error = function(e) NULL)
 
 nonemp_zero <- ev %>% filter(employed == 0) %>%
@@ -252,39 +179,14 @@ assert_training_gate(c("jttpewt_any", "jttpeot_any"),
                      context = "T1 unconditional estimand",
                      allow_structural_zero = TRUE, data = panel)
 
-# v21.14e. THE SECOND THING ABOUT THIS OUTCOME, declared in the loader's
-# manifest and previously enforced nowhere. jttrwrk is PQ E1 in waves 7 to
-# 19 and PQ E6 in 20 to 24, so every training design here pools across a
-# position change in the gate item, and wave 20 is also 2020.
-#
-# Declared rather than fixed, because there is nothing to fix. Restricting
-# to one side halves the window and does not identify which of the two
-# things moved; interacting on training_gate_regime absorbs both together.
-# The guard exists so the choice is visible in the log.
+# Assert the gate item's position break, which the loader declares.
 if (exists("assert_training_gate_position"))
   assert_training_gate_position(
     c("jttpewt_any", "jttpeot_any", "any_training"),
     context = "T1-T6 training outcomes, waves 12-24",
     data = panel, allow_pooled_regime = TRUE)
 
-# v23. any_training JOINS THE LOOP, and the reason is a ledger row with no
-# design behind it.
-#
-# TRAINING_PAPER_OUTLINE section 2 carries "Any training, -0.110 (SE 0.019),
-# preferred". Every other row in that table matches a tag this module prints.
-# That one did not. The nearest SE in the whole log is T4_any at 0.0191, and
-# T4 is FULL-TIME RETURNERS on jttpewt_any, not any training - so the ledger
-# was either mislabelled, or quoting a number nothing here produces.
-#
-# any_training was on the panel the whole time. It is asserted through the
-# training gate three lines above and used as a denominator in T5. It was
-# trusted everywhere except where it was estimated, which is the one place
-# that would have caught this.
-#
-# THE BASE RATE CHANGES WITH THE OUTCOME and the old two-way `if` would have
-# silently handed any_training the OWN-TIME benchmark, which is roughly a
-# third of the employer-funded one. That would have graded a wide MDE as OK.
-# Explicit switch instead.
+# any_training joins the loop, so its ledger row has a design behind it.
 for (out in c("jttpewt_any", "jttpeot_any", "any_training")) {
   if (!out %in% names(ev)) {
     cat(sprintf("  [T1_%s] not on the panel; skipped.\n", out)); next
@@ -303,33 +205,6 @@ for (out in c("jttpewt_any", "jttpeot_any", "any_training")) {
          m2, "post_f", "pp", bm, bmf)
 
   # --- AGE FIXED EFFECTS, THE SAME ARM WITH ONE MORE ABSORPTION --------
-  #
-  # WHAT IT ANSWERS. The comparison pool runs 20 to 55 and neither this
-  # specification nor the Sun-Abraham one carries age. Mothers are younger
-  # than the never-treated pool on average and training incidence falls with
-  # age, so part of a post-birth decline could be the treated drifting up an
-  # age gradient the controls are averaged over. Absorbing age compares
-  # people of the SAME AGE in the SAME WAVE, one of whom has had a first
-  # birth and one of whom has not.
-  #
-  # post_f IS STILL IDENTIFIED, and the reason is worth writing down because
-  # the arithmetic looks collinear. Given person fixed effects, age is a
-  # deterministic function of wave: age = wave - year of birth, and year of
-  # birth is fixed within person. But `post` steps at the person's OWN birth
-  # wave, which differs across people of the same age, so two people who are
-  # 31 in wave 18 can differ in post. That variation is what identifies
-  # post_f, and adding age removes the between-age comparison rather than
-  # the one the estimate rests on.
-  #
-  # WHAT IT DOES NOT FIX. The age dummies themselves are the classic
-  # age-period-cohort problem and are not separately interpretable here;
-  # they are absorbed and never read. fixest drops whatever levels are
-  # collinear, which is correct and will appear in the log.
-  #
-  # POST-HOC AND STAYS POST-HOC. The pre-analysis ledger does not contain
-  # this arm. It is a robustness row answering a referee, and reporting it
-  # as anything else would repeat the T4c promotion the table note has to
-  # explain.
   if ("age" %in% names(d_emp)) {
     m3 <- fixest::feols(
       stats::as.formula(paste0(out, " ~ post + post_f | ", fe_block("age"))),
@@ -371,31 +246,7 @@ pn_register("business_zero_wage_women",
             digits = 2, scale = 100, note = "women's person-waves in the frame, business income, zero wages")
 rm(.mo, .w, .need)
 # ---------------------------------------------------------------------
-# T1b. THE EMPLOYMENT MARGIN  (was: reconciliation with the published
-#      number, R2)
-#
-# v21.31 SCOPE. The heading and the framing below were about matching a
-# published headline. There is no published number to match, and
-# PAPER_ATTENTION.md section 0 says a comparison against a target nobody
-# is pursuing frames disagreement as failure.
-#
-# What the block computes survives the reframing entirely, because the
-# quantity is substantive and not a comparison: the raw women-minus-men
-# change from k = -1 to k = 0 on BOTH samples, whose difference IS the
-# employment margin. That margin is already counted in the experience
-# path, so reporting it again as a training result would double-count the
-# same behaviour. Read what follows as a measurement of that margin, not
-# as a reconciliation.
-#
-# Both estimands are adequately powered, so the choice between them is a
-# labelling decision rather than a design constraint. It is not, however,
-# a cosmetic one. The raw women-minus-men change from k = -1 to k = 0 is
-# computed on both samples below. If the published headline matches the
-# unconditional version, then the difference between the two is the
-# employment margin, and that margin is already counted in the experience
-# path. Reporting it again as a training result would double-count the
-# same behaviour and would contradict the claim in the discussion that
-# the training margin is independent of the wage and experience measures.
+# T1b. THE EMPLOYMENT MARGIN
 # ---------------------------------------------------------------------
 raw_gap_drop <- function(d, yvar, k_from = -1L, k_to = 0L) {
   g <- d %>%
@@ -421,13 +272,7 @@ cat(sprintf("  difference, the employment margin: %+.4f\n", emp_margin))
 cat(sprintf("  manuscript headline      : %s\n",
             if (is.finite(MS_HEADLINE)) sprintf("%+.4f", MS_HEADLINE) else "not registered yet"))
 # The share is taken against the UNCONDITIONAL RAW DROP, not against the
-# manuscript headline (R21). The first version divided by MS_HEADLINE, which
-# is a Sun and Abraham estimate, while the numerator is a raw two-period
-# change; the ratio then mixed estimators and understated the margin, 19%
-# against the 23% the internally consistent denominator gives. The gap
-# between the raw drop and the headline is a separate quantity and is
-# reported as such, because it is a reproduction question rather than a
-# decomposition.
+# manuscript headline (R21).
 if (!is.na(emp_margin) && !is.na(drop_unc) && drop_unc != 0)
   cat(sprintf("  employment margin as a share of the unconditional drop: %.0f%%\n",
               100 * emp_margin / drop_unc))
@@ -475,15 +320,8 @@ note(sprintf(paste("T1: name the estimand. The employment margin is %+.3f of the
 
 # ---------------------------------------------------------------------
 # T1c. THE THIRD ESTIMAND
-#
-# The choice above is between counting a mother who has left employment
-# as a zero and dropping her. Neither is right, because a mother on paid
-# parental leave has not left her employer and has not made a training
-# decision either: she is attached and unavailable. The discovery run
-# found nlreapm, "Not looking for work - Pregnancy/Maternity leave",
-# present in all 13 waves. With it the sample can be defined as employed
-# OR on leave, which is the estimand the text actually wants and which
-# resolves the labelling problem rather than naming it.
+# The choice above is between counting a mother who has left employment as a
+# zero and dropping her.
 # ---------------------------------------------------------------------
 leave_col <- intersect(c("on_maternity_leave", "on_parental_leave",
                          "nlf_reason_maternity", "nlreapm"), names(ev))
@@ -517,38 +355,17 @@ if (length(leave_col)) {
 
 # =====================================================================
 # T2. REFERENCE PERIOD
-#
-# The items ask about the last twelve months. If the drop is a reference
-# window straddling the birth rather than a post-birth response, three
-# things should hold: the discontinuity sits at k = 0 under the natural
-# clock and moves to k = -1 under a clock shifted by one wave; the men's
-# series does not move; and the never-treated series is flat in calendar
-# time. Test all three before reading the birth-wave coefficient.
+# The items ask about the last twelve months. If the drop is a reference window
+# straddling the birth rather than a post-birth response, three things should
+# hold: the discontinuity sits at k = 0 under the natural clock and moves to k
+# = -1 under a clock shifted by one wave; the men's series does not move; and
+# the never-treated series is flat in calendar time.
 # =====================================================================
 cat("\n--- T2. Reference-period diagnostic ---\n")
 
-# v21.8. Everything from here to T6 estimates on employed == 1, so the
-# routing is handled by the SAMPLE rather than by the column, and the
-# _any pair is legitimate on this frame. That is a declaration and it is
-# made once, to the guard, rather than left to be inferred from the
-# filters at each site.
-#
-# The message it prints is the one that matters: employment is the main
-# reason the module goes unasked but not the only one, and the residual
-# is gap_emp in the coverage table above. On the v21.7 loader run that
-# residual was 17 person-waves in 108,199, spread across eleven of the
-# thirteen waves, so it is keying rather than a wave-specific routing
-# failure. It is small enough to leave in and too small to be worth
-# changing published estimates over, but it should be a known 17 rather
-# than an assumed zero.
-#
-# NOTE on the !is.na(jttpewt_any) filters below: they are INERT. The
-# loader coalesces the column so it is never NA, and the filter drops
-# nothing. They are left in place deliberately, because replacing them
-# with the live test (training_module_asked == 1, or !is.na of the _obs
-# twin) would drop those 17 rows and move published estimates in the
-# fourth decimal for no substantive gain. Do not read them as
-# non-response handling; the handling is the employed == 1 beside them.
+# Everything from here to T6 estimates on employed == 1, so the routing is
+# handled by the SAMPLE rather than by the column, and the _any pair is
+# legitimate on this frame.
 assert_training_gate(c("jttpewt_any", "jttpeot_any"),
                      context = "T2-T6 employed-only frames",
                      employed_frame = TRUE, data = panel)
@@ -615,17 +432,7 @@ if ("female_1" %in% names(nt_wide)) {
                    error = function(e) NA_real_)
   cat(sprintf("Linear drift: women %+.4f per wave, men %+.4f per wave.\n", sl, sl_m))
   
-  # J8. THE SAME DRIFT WITHOUT THE REFRESHER WAVE. Wave 24 carries a
-  # sample refresher, which the loader flags as a composition break and
-  # records in educ_trend_comparable. A calendar drift estimated through
-  # it is partly the new intake, and this series shows exactly that: on
-  # the first v21.5 run the never-treated female rate ran 0.257 at wave
-  # 23 and 0.296 at wave 24, so a single wave carried most of the
-  # end-to-end movement while the male series FELL over the same step.
-  #
-  # This is a diagnostic split, not a design change. Nothing below drops
-  # the wave. What it decides is whether the sentence about a sex-specific
-  # calendar path is about a path or about an intake.
+  # J8. THE SAME DRIFT WITHOUT THE REFRESHER WAVE.
   .nt_pre <- nt_wide[nt_wide$wave < STUDY_ITEM_BREAK_WAVE, , drop = FALSE]
   if (nrow(.nt_pre) >= 4) {
     .sl_f2 <- tryCatch(unname(stats::coef(stats::lm(female_1 ~ wave,
@@ -656,26 +463,6 @@ if ("female_1" %in% names(nt_wide)) {
   # -------------------------------------------------------------------
   # THE DRIFT IS SEX-SPECIFIC, AND COMMON WAVE FIXED EFFECTS DO NOT
   # ABSORB IT (R10)
-  #
-  # The previous version of this block asserted that wave fixed effects
-  # absorb the placebo drift in every regression below. That is false as
-  # stated, and it is the script contradicting its own diagnostic. A wave
-  # fixed effect absorbs whatever is COMMON to a wave. The drift measured
-  # here is steeper for women than for men, and female is time-invariant
-  # and therefore already absorbed by the person effect, so nothing in
-  # person_id + wave removes a sex-specific calendar path. What removes it
-  # is wave^female, which is nearly free: post and post_f stay identified
-  # off variation in event timing across cohorts within a sex-by-wave cell,
-  # which is the identification the staggered design claims anyway.
-  #
-  # Direction, IF the drift is established. Women's never-treated rate
-  # rises faster in this sample, and the post period is later in calendar
-  # time by construction, so an uncorrected post_f would be biased toward
-  # zero and the true fall larger than reported. Whether the drift is
-  # distinguishable from zero at all is tested below and the direction
-  # claim is printed only when it is (F7). Revision 2 stated it here as
-  # settled and then refused to attribute anything to it eighty lines
-  # later, which is the script contradicting itself in the same run.
   # -------------------------------------------------------------------
   if (is.finite(sl) && is.finite(sl_m)) {
     dd <- sl - sl_m
@@ -719,11 +506,7 @@ if ("female_1" %in% names(nt_wide)) {
           " below turns on the answer.\n")
       
       # The decisive test, which the ratio above is only a proxy for (R18).
-      # Composition can only move a series by changing WHO is in it. Restrict
-      # to persons present in every wave and composition is held fixed by
-      # construction, so any drift that survives is behaviour. This answers
-      # the question directly rather than inferring it from how the two
-      # sexes move relative to each other.
+      # Composition can only move a series by changing WHO is in it.
       n_all <- dplyr::n_distinct(ev$wave)
       bal_ids <- ev %>% count(person_id) %>% filter(n == n_all) %>%
         pull(person_id)
@@ -738,13 +521,7 @@ if ("female_1" %in% names(nt_wide)) {
       cat("drift here cannot be attrition.\n")
       
       # Fitted at PERSON-WAVE level with clustered errors, not as a slope
-      # through thirteen wave means (R19). The first version reported a
-      # retained fraction with no standard error on either side of the
-      # ratio. The balanced panel here is a small fraction of the
-      # never-treated, so its differential slope is imprecise, and a ratio
-      # whose numerator cannot be distinguished from zero cannot support a
-      # verdict in either direction. This is the same fault the T8 shrinkage
-      # rule had before its detectability gate was added.
+      # through thirteen wave means (R19).
       drift_fit <- function(d) {
         if (dplyr::n_distinct(d$person_id) < 50) return(c(est = NA, se = NA))
         # The interaction is built as a column rather than left to formula
@@ -904,35 +681,6 @@ cat("see the interview_date keyword set in 01_discovery_extended.R.\n")
 
 # ---------------------------------------------------------------------
 # T2c. WHAT THE SEX-BY-WAVE TERM CHANGES (R10)
-#
-# v21.31. WHAT THIS BLOCK MUST NOT BE READ AS SAYING.
-# PAPER_ATTENTION.md section 2: "Do not write that the common-wave
-# specification was confounded."
-#
-# The term moves post_f by -47.5% at a precision cost of 1.13x, which
-# looks like a correction. It is not one. The never-treated differential
-# drift that motivated it is +0.00174 with SE 0.00150, and 04's split of
-# all 18 flagged level steps by sex finds NONE clearly differential at
-# |z| >= 2.5.
-#
-# So the two specifications identify different contrasts rather than one
-# being the corrected version of the other: person_id + wave compares
-# women with men net of common wave effects; person_id + wave^female
-# compares treated women with other women in the same wave. Choose on
-# identification grounds and report both. The numbers below are the size
-# of the difference, not evidence for either.
-#
-# The correction above is asserted on the placebo drift. Whether it matters
-# is an empirical question, and the comparison IS the design decision, so
-# it is released from blinding under the same pre-set rule the clock
-# comparison uses: withholding both coefficients would withhold the
-# decision rather than protect it.
-#
-# Read the direction. Women's never-treated rate rises faster than men's
-# and the post period is later in calendar time, so the uncorrected
-# coefficient should be biased toward zero. If the corrected one is LARGER
-# in magnitude, that is the predicted sign and the correction is doing what
-# the placebo said it would.
 # ---------------------------------------------------------------------
 cat("\n--- T2c. The sex-specific calendar trend ---\n")
 m_common <- fixest::feols(jttpewt_any ~ post + post_f | person_id + wave,
@@ -1086,15 +834,6 @@ for (nm in c("any", "all")) {
          m, "post_f", "pp", bm_pewt, bm_f_pewt,
          status = if (nm == "any") "PREFERRED" else "secondary")
 }
-# v23. THE "CLOSED" CLAIM IS WITHDRAWN. This block used to say that
-# survival here closes the part-time composition story. It does not, and the
-# reason is in T4's own construction: BOTH rules select on full-time status
-# AFTER the birth, k = +1..+5 and k = +1..+3. That is selection on an
-# outcome. Mothers observed back on full-time hours are not a random
-# subsample of mothers; they are the ones for whom returning was feasible,
-# and whatever made it feasible - a job that held, an employer that
-# accommodated, a partner's hours - can bear on training directly. Survival
-# in T4 is evidence. It is not closure.
 cat("If the coefficient survives here the part-time composition story is\n")
 cat("NARROWED, not closed: both rules select on full-time status AFTER the\n")
 cat("birth, which is selection on an outcome. Report the 'any' rule, which\n")
@@ -1106,38 +845,8 @@ note(paste("T4: both returner rules select on POST-birth full-time status.",
 
 # ---------------------------------------------------------------------
 # T4c. THE PRE-BIRTH RESTRICTION
-#
-# STATUS: POST-HOC. Designated AFTER the blind ledger was fixed and after
-# T4's coefficients had been seen. That is recorded here rather than
-# quietly, because the whole value of the ledger is that a reader can tell
-# which specifications were chosen in advance, and an arm added later does
-# not acquire that property by sitting next to ones that were. It is
-# reported as secondary and must not be described as pre-committed.
-#
-# WHY IT IS ADDED AT ALL. TRAINING_PAPER_OUTLINE section 7 names hours as
-# the one alternative the timing argument cannot dismiss: a mother working
-# part time trains less AND accumulates less experience, so training and
-# wages move in that order with no employer decision anywhere. T4 addresses
-# it and, as above, addresses it with a post-treatment restriction.
-#
-# WHAT CHANGES HERE. Full-time status in k = -3..-1 is fixed BEFORE
-# treatment, so restricting on it is conditioning and not selection. The
-# question it answers is the one a referee asks: among women who were
-# attached full time going in, does the employer-funded gap still open?
-#
-# WHY NOT A CONTROL. Adding fulltime or hours to the right-hand side is a
-# bad control in the Angrist-Pischke sense - hours respond to the birth, so
-# conditioning on them blocks part of the causal path and can induce bias
-# with no sign guarantee. Attenuation under such a control would not be
-# evidence that hours explain the gap. A restriction on a pre-determined
-# value has no such problem, which is why this is a sample rule and not a
-# regressor.
-#
-# READ T4c AND T4_any AS A PAIR. T4 shows the gap surviving among mothers
-# who RETURNED to full time; T4c among mothers who WERE full time going in.
-# Only the second is free of selection on an outcome. Two restrictions
-# failing to kill the coefficient for different reasons is worth more than
-# either alone, and the pair is what section 9.3 should cite.
+# STATUS: POST-HOC. Designated AFTER the blind ledger was fixed and after T4's
+# coefficients had been seen.
 if ("fulltime" %in% names(ev)) {
   pre_ft <- ev %>%
     filter(treated == 1, employed == 1, k >= -3, k <= -1, !is.na(fulltime)) %>%
@@ -1167,22 +876,6 @@ if ("fulltime" %in% names(ev)) {
   cat("  not selection. It is the arm to cite when the hours alternative is\n")
   cat("  raised. It was designated post-hoc; say so.\n")
   
-  # WHAT THE FIRST RUN SHOWED, and it is the argument for T4c in one line.
-  #
-  #   T4_any   1,567 persons,  538 mothers,  SE 0.0191
-  #   T4_all     894 persons,  155 mothers,  SE 0.0282  LIMITED
-  #   T4c      1,574 persons,  741 mothers,  SE 0.0182  OK
-  #
-  # T4c has MORE mothers than either returner rule on essentially the same
-  # n. That is the selection problem made arithmetic: the post-birth rules
-  # drop the 200-plus mothers who reduced hours after the birth, which is
-  # precisely the group the hours alternative is about. Restricting on
-  # pre-birth status keeps them and asks whether the gap opens anyway.
-  #
-  # It is also better powered than T4_all, which the ledger grades LIMITED
-  # on 155 mothers. A pre-birth window that looks more demanding is in fact
-  # less costly, because it does not condition on an outcome that the
-  # treatment moves.
   cat(sprintf(paste0("  Mothers: T4c %s vs T4_any %s. The pre-birth rule KEEPS\n",
                      "  the mothers who reduced hours; the post-birth rules drop\n",
                      "  them, and they are the group the alternative is about.\n"),
@@ -1200,43 +893,17 @@ if ("fulltime" %in% names(ev)) {
 
 # =====================================================================
 # T5. INCIDENCE AGAINST DOSAGE
-#
-# total_training_hours is days x hours and is structurally missing for
-# everyone coded as not training, so the intensive margin as it stands is
-# observed only on the trained and is therefore selected. Recoding the
-# structural missings to zero recovers the unconditional dosage margin,
-# which is the one that combines with incidence.
+# total_training_hours is days x hours and is structurally missing for everyone
+# coded as not training, so the intensive margin as it stands is observed only
+# on the trained and is therefore selected.
 # =====================================================================
 cat("\n--- T5. Incidence against dosage ---\n")
 
 # =====================================================================
 # T5b. THE COURSE COUNT, WHICH IS A CLEANER DOSAGE THAN HOURS
-#
-# total_training_hours is jttdays x jtthrs, a PRODUCT of two self-reports,
-# so its measurement error is multiplicative and its tail is a reporting
-# problem in one component: the C1 diagnostic shows implausible cases
-# sitting at hours-per-day above 16 and days above 260, not at extreme
-# products of plausible parts.
-#
-# total_courses is jttnum, ONE self-report of a small count. No product,
-# no tail, additive error. It has been on the panel since v17 and nothing
-# in this file uses it, while the master does. The C4 diagnostic reports
-# the courses gap resolving where the hours gap cannot, which is what a
-# cleaner measure of the same quantity should do.
-#
-# So it is run beside the hours dosage rather than instead of it. Two
-# measures of intensity agreeing is evidence; one of them agreeing with
-# itself is not. And the interpretation differs: courses is EPISODES and
-# hours is TIME, so a fall in courses with flat hours means fewer, longer
-# spells rather than less training.
 if (any(c("total_courses_z", "total_courses") %in% names(ev))) {
-  # v21.48. THE LOADER SHIPS THE GATED COUNT NOW, as total_courses_z, so
-  # the definition lives in one place, as it has for hours since v21.9.
-  # The local gate below handled the never-asked and missed two cases the
-  # loader column gets right. A trainee who gave no count stayed 0 here
-  # and is NA there. A person-wave reporting courses with no place-and-time
-  # item kept its count here and is 0 there, matching total_training_hours_z.
-  # On the full 1 October panel that is 65 and 11 employed person-waves.
+  # The loader ships the gated count, total_courses_z, so the definition lives
+  # in one place.
   if ("total_courses_z" %in% names(ev)) {
     .cz <- ev$total_courses_z
     cat("  courses: total_courses_z, gated in the loader.\n")
@@ -1279,14 +946,7 @@ if (any(c("total_courses_z", "total_courses") %in% names(ev))) {
 
 if (all(c("any_training", "total_training_hours") %in% names(ev))) {
   ev <- ev %>%
-    # v21.9: the loader ships this now, as total_training_hours_z, so the
-    # definition lives in one place. The loader version differs from the
-    # local one here in one way that matters: it leaves a NEVER-ASKED
-    # person-wave as NA rather than recoding it to zero hours. The local
-    # version keyed on any_training, which is coalesced, so it imputed a
-    # zero dosage to person-waves the module was never put to and carried
-    # the T1 structural-zero problem into T5 without saying so. Every zero
-    # in the loader column is a MEASURED zero.
+    # The loader ships the gated hours, total_training_hours_z.
     mutate(train_hours_z = NA_real_)
   # Base assignment rather than a "." reference inside mutate(): the
   # branch is on whether a COLUMN EXISTS, which is a property of the
@@ -1381,13 +1041,7 @@ if ("partner_id" %in% names(ev)) {
       notes = FALSE, warn = FALSE)
     s1 <- report("T6_couple_x_wave", "within-couple training gap, couple x wave FE",
                  m6, "post_f", "pp", bm_pewt, bm_f_pewt, status = "PREFERRED")
-    # DECOMPOSED (R27). The previous comparison changed two things at once:
-    # m6 carried couple_id^wave AND wave^female while m6b carried neither, so
-    # the printed "cost of the interaction" was the cost of the interaction
-    # PLUS the cost of the sex-by-wave term. Those are separate decisions and
-    # only one of them is what the sentence is about. m6c holds the sex-by-wave
-    # term fixed and varies only the couple structure, which is the comparison
-    # the claim needs.
+    # Change one fixed effect at a time, so the cost of each can be read.
     fe_t6c <- if (FE_SEX_WAVE) "couple_id + wave^female" else
       "couple_id + wave + female"
     m6c <- fixest::feols(stats::as.formula(paste0(
@@ -1411,12 +1065,7 @@ if ("partner_id" %in% names(ev)) {
                   s1, s2, s1 / s2))
       cat("  The interacted version guarantees each partner is compared with\n")
       cat("  the other in the same wave, so household shocks difference out.\n")
-      # The conclusion is COMPUTED, not asserted (R24). Before the sex-by-wave
-      # term was added the cost here was 1.01x and calling the stronger design
-      # free was correct. With the term it rose to about 1.25x and the design
-      # crossed from OK to LIMITED on the pooled benchmark, at which point the
-      # printed sentence contradicted the printed number. A conclusion that
-      # cannot change when the numbers change is not a conclusion.
+      # The conclusion is COMPUTED, not asserted (R24).
       if (!is.null(s3) && !is.na(s3)) {
         cat(sprintf("  decomposed: couple-by-wave costs %.2fx holding the\n",
                     s1 / s3))
@@ -1453,59 +1102,10 @@ if ("partner_id" %in% names(ev)) {
 
 # =====================================================================
 # T7. ANTICIPATION  (R7)
-#
-# What went wrong the first time. The design used the ft* fertility
-# items, which are asked in fertility-module waves only, so the indicator
-# is missing across most of the panel and any mean over an event-time
-# window is taken over whichever module waves happen to fall in it. The
-# coding compounded it: the life-event family codes 1 = No and 2 = Yes,
-# which is why the loader builds had_birth_this_wave as event_birth == 2,
-# and a == 1 test on those items selects the noes. The symptom was a
-# pregnancy indicator that fired more often after the birth than before
-# it, which is not a power problem and could not have been fixed by a
-# larger sample.
-#
-# event_birth (leprg) is asked every wave, is carried in the panel, and is
-# reported by both sexes, so the mother-against-father interaction is
-# estimable rather than collinear with sex.
-#
-# WHAT THE ITEM ACTUALLY IS. The discovery run against the 240c release
-# settles this and corrects the loader. HILDA carries TWO life events
-# here, not one:
-#   leprg  SCQ:B23d  Pregnancy
-#   lebth  SCQ:B23e  Birth/adoption of new child
-# The loader maps leprg to a column called event_birth, with a comment
-# reading "Pregnancy/birth of new child", and derives had_birth_this_wave
-# from it. Both names are wrong: the column is a PREGNANCY report. lebth
-# is present in all 13 waves and is not read at all.
-#
-# Nothing estimated below is invalidated by this, because the treatment
-# cohort comes from ever_parent and never from this item. What changes is
-# what the coefficient is called. The local indicator is therefore named
-# preg_rep, and the anticipation measure is the contemporaneous pregnancy
-# report in the wave before the birth, which needs no lead construction.
-# The lead version is retained only as a comparison.
-#
-# Adding lebth would give the birth its own indicator, and leprgq1 to
-# leprgq4 would place the pregnancy inside the twelve-month window. Both
-# are additive. Until then, read every T7 row as a pregnancy contrast.
 # =====================================================================
 cat("\n--- T7. Anticipation ---\n")
 
-# Coverage audit of every candidate indicator. This is the diagnostic
-# that was missing the first time: the discovery run searched the
-# fertility family on the ^tc pattern and never looked at ft* coverage.
-# J2. The v17 names first, since a panel built before that rename may
-# still be in circulation, then the current ones. event_child and
-# had_child_this_wave are included for their COVERAGE only: the birth item
-# now exists and its coverage belongs in this audit, but nothing below
-# estimates on it, because T7 is an anticipation design and says so.
-# v21.8: the two pre-v17 names are REMOVED from this list.
-# compat_panel_check() stops on a panel carrying either name and it runs
-# hundreds of lines above this, so these entries were unreachable. Their
-# only live effect was to keep the loader's deprecation scan reporting
-# this file on every run, and to leave eleven unregistered decisions
-# about whether the clock is pregnancy or birth sitting in the tree.
+# Coverage audit of every candidate indicator.
 cand <- intersect(c("had_pregnancy_this_wave", "event_pregnancy",
                     "had_child_this_wave", "event_child",
                     "self_or_partner_pregnant", "currently_pregnant",
@@ -1541,16 +1141,8 @@ if (length(.ev_raw)) {
                         count(female, .data[[.ev_raw[1]]])), row.names = FALSE)
 }
 
-# Build the birth report, preferring the loader's own derived indicator so
-# that this script and the loader cannot disagree about the coding.
-# Missing is kept as missing rather than coded zero. A wave in which the
-# life-event item was not asked would otherwise arrive as a run of noes,
-# which is exactly the failure that produced the previous T7 result.
-# J2. PREGNANCY, not birth, and not because I chose: the block is titled
-# anticipation, the indicator is named preg_rep, and the comment above
-# says to read every T7 row as a pregnancy contrast. The loader's derived
-# indicator is preferred over a raw test so that the two files cannot
-# disagree about the coding.
+# Build the birth report, preferring the loader's own derived indicator so that
+# this script and the loader cannot disagree about the coding.
 if ("had_pregnancy_this_wave" %in% names(ev)) {
   ev$preg_rep <- ifelse(is.na(ev$had_pregnancy_this_wave), NA_integer_,
                         as.integer(ev$had_pregnancy_this_wave == 1))
@@ -1560,19 +1152,6 @@ if ("had_pregnancy_this_wave" %in% names(ev)) {
                         as.integer(ev$event_pregnancy == 2))
   birth_src <- "event_pregnancy == 2 (loader-determined code)"
 } else {
-  # v21.8: the two PRE-v17 fallback branches are GONE. Both read a column
-  # compat_panel_check() refuses to let through, so neither could ever
-  # execute, and a fallback that cannot run is not a safety net; it is an
-  # undeclared decision about whether the event clock is pregnancy or
-  # birth, sitting where a reader will take it for a live option.
-  #
-  # If the current names are absent the honest outcome is a stop, not a
-  # silent NA series that makes T7 estimate on nothing.
-  # The message names the removed columns via DEPRECATED_NAMES rather than
-  # as literals. The loader's deprecation scan excludes comment lines but
-  # not strings, so spelling them out here made this stop() the only
-  # remaining hit in the whole tree, which is a false positive that
-  # crowds out real ones.
   stop("T7: neither had_pregnancy_this_wave nor event_pregnancy is on the ",
        "panel. The two pre-v17 fallbacks were removed in v21.8 because ",
        "compat_panel_check() stops on a panel carrying either, so they ",
@@ -1607,13 +1186,6 @@ if (!is.na(birth_src)) {
   cat("  check on the other (R21).\n")
   # lebth is the BIRTH item and exists in all 13 waves of the release; leprg,
   # which the loader reads, is the PREGNANCY item with a twelve-month window.
-  # Until lebth arrives, everything below dates the pregnancy report, so it
-  # is named that way rather than called a birth.
-  # J4. Done. lebth arrived in the loader's v17 rename and is event_child,
-  # with had_child_this_wave derived from it, so the birth and the
-  # pregnancy ARE separated in this run. Nothing below switches to it: T7
-  # is an anticipation design and the pregnancy item is what it wants.
-  # Which of the two any OTHER site wants is that site's decision.
   lebth_col <- intersect(c("had_child_this_wave", "event_child",
                            "lebth", "event_birth_new_child", "birth_event"),
                          names(ev))
@@ -1637,16 +1209,7 @@ if (!is.na(birth_src)) {
   }
   
   # Cross-check on the cohort definition itself, which is free once the
-  # life-event item is in hand. The never-treated are the always-childless
-  # by the absorbing ever_parent rule; a large share of them reporting a
-  # birth would mean that rule is missing births, and every design in this
-  # script and in 02 inherits the same cohort assignment.
-  # Broken out by sex, because the direction is the diagnostic. If
-  # ever_parent is built on RESIDENT children, the people it misclassifies
-  # are non-resident parents, who are overwhelmingly fathers. A male share
-  # materially above the female share is that misclassification showing
-  # itself, and it contaminates the comparison group on the men's side of
-  # every contrast in both scripts.
+  # life-event item is in hand.
   nt_birth <- ev %>% filter(treated == 0) %>%
     group_by(person_id, female) %>%
     summarise(any_birth = as.integer(any(preg_rep == 1, na.rm = TRUE)),
@@ -1700,12 +1263,12 @@ if (!is.na(birth_src)) {
   write.csv(prof7, file.path(OUTDIR, "T7_preg_report_profile.csv"),
             row.names = FALSE)
   
-  # What does the item date? leprg asks whether a PREGNANCY occurred in
-  # the last twelve months, so for a first-time parent it fires in the
-  # wave before the birth and again in the birth wave, since she was
-  # pregnant during part of both reference years. Two-wave firing is
-  # therefore the expected pattern rather than a puzzle, and the report
-  # at k = -1 is the anticipation measure with no lead required.
+  # What does the item date? leprg asks whether a PREGNANCY occurred in the
+  # last twelve months, so for a first-time parent it fires in the wave before
+  # the birth and again in the birth wave, since she was pregnant during part
+  # of both reference years. Two-wave firing is therefore the expected pattern
+  # rather than a puzzle, and the report at k = -1 is the anticipation measure
+  # with no lead required.
   if ("pct_preg_rep_1" %in% names(prof7)) {
     at <- function(kk) {
       v <- prof7$pct_preg_rep_1[prof7$k == kk]
@@ -1723,14 +1286,8 @@ if (!is.na(birth_src)) {
       cat("Note this is leprg, SCQ:B23d Pregnancy, NOT the birth item lebth,\n")
       cat("whatever the loader has called the column.\n")
       
-      # How far the contemporaneous report and the lead disagree, at the
-      # wave that matters. This is not a formality. A woman flagged by the
-      # lead but not by the contemporaneous report is one who reports a
-      # birth at k = 0 having reported nothing at k = -1, which means she
-      # was not yet pregnant when the k = -1 interview happened. She cannot
-      # have been anticipating anything, so including her in the regressor
-      # is measurement error in the treatment and pulls the coefficient
-      # towards zero.
+      # How far the contemporaneous report and the lead disagree, at the wave
+      # that matters.
       ov <- d7 %>% filter(treated == 1, female == 1, k == -1L,
                           !is.na(preg_rep), !is.na(expecting))
       if (nrow(ov) > 0) {
@@ -1773,21 +1330,8 @@ if (!is.na(birth_src)) {
   }
   
   # -------------------------------------------------------------------
-  # A single pooled "expecting" indicator will not do, because the item
-  # fires again for SUBSEQUENT pregnancies. In this panel a large share of
-  # treated persons report a birth event two waves after the first birth,
-  # which is second children, not anticipation of the first. Pooling them
-  # makes the coefficient a weighted average of anticipating a first birth
-  # and anticipating a later one, and those are different behaviours with
-  # no reason to share a sign.
-  #
-  # The birth reports are therefore split into three mutually exclusive
-  # indicators that together exhaust every wave in which the item fires:
-  #   b_pre    treated, k = -1. The birth has not happened, so this is a
-  #            PREGNANCY report, and it is the anticipation measure.
-  #   b_at     treated, k = 0. The first birth wave itself.
-  #   b_other  everything else: later pregnancies and births for treated
-  #            persons, and any report by a never-treated person.
+  # A single pooled "expecting" indicator will not do, because the item fires
+  # again for SUBSEQUENT pregnancies.
   # -------------------------------------------------------------------
   d7c <- d7 %>%
     filter(!is.na(preg_rep)) %>%
@@ -1851,14 +1395,7 @@ if (!is.na(birth_src)) {
       notes = FALSE, warn = FALSE)
     report("T7_expecting_gap", "lead of the birth report, women less men",
            m7, "expecting_f", "pp", bm_pewt, bm_f_pewt, status = "secondary")
-    # The lead arm's sample is smaller AND the loss is not random (R23). The
-    # lead is undefined at a person's last observed wave, so an attriter can
-    # never be flagged as expecting, and the people who leave the panel are
-    # not a random draw on the outcome. The ledger's MDE column makes this
-    # arm look better than the contemporaneous one because a regressor with
-    # more variance buys a tighter standard error whatever it is measuring;
-    # that precision is bought with a selected sample as well as with mixed
-    # estimands, and neither is a reason to prefer it.
+    # The lead arm's sample is smaller AND the loss is not random (R23).
     n_contemp <- tryCatch(stats::nobs(m7p), error = function(e) NA_integer_)
     n_lead    <- tryCatch(stats::nobs(m7),  error = function(e) NA_integer_)
     if (is.finite(n_contemp) && is.finite(n_lead) && n_contemp > 0) {
@@ -1877,11 +1414,6 @@ if (!is.na(birth_src)) {
   }
   
   # Sharpening this further needs the quarter in which the event fell.
-  # J4. The loader reads leprgq1 to leprgq4 and lebthq1 to lebthq4,
-  # reconciles them to an exact identity (6,669 dated plus 7 multiply
-  # flagged plus 342 undated against 7,018 reported births) and summarises
-  # them as preg_quarter_event, birth_quarter_event and
-  # post_birth_window_share. The pattern below looks for those first.
   qtr <- grep(paste0("preg_quarter|birth_quarter|post_birth_window|",
                      "leprgq|lebthq|event_birth_q"),
               names(panel), value = TRUE, ignore.case = TRUE)
@@ -1905,12 +1437,8 @@ if (!is.na(birth_src)) {
     pv <- preg_var[1]
     cat("No life-event pregnancy item; falling back to", pv,
         "which is a module-wave item.\n")
-    # J7. Said to the guard as well as to the reader. These exist at waves
-    # 15, 19 and 23 only, so a mean over an event-time window is a mean
-    # over whichever of those three falls inside it. allow_span is TRUE
-    # because this branch is diagnostic and prints a warning of its own,
-    # and stopping here would remove the fallback that lets the script run
-    # against an older panel.
+    # Module items exist in waves 15, 19 and 23 only; assert_module_waves()
+    # checks that.
     assert_module_waves(ev, pv, context = "T7 module fallback",
                         allow_span = TRUE)
     d7 <- ev %>%
@@ -1930,36 +1458,12 @@ if (!is.na(birth_src)) {
 
 # =====================================================================
 # T9. IS THE TRAINING FALL A SUBSTITUTION INTO FORMAL STUDY?
-#
-# This is the one design in the script that can overturn a sentence
-# already drafted. The training subsection reads the post-birth fall as a
-# reduction in skill investment. Formal study is the obvious substitute:
-# a mother who stops attending employer courses and enrols in a diploma
-# has not reduced her investment, she has moved it to a channel the
-# training module does not see. If mothers' study enrolment rises when
-# their training falls, the section is measuring a substitution.
-#
-# The discovery run found current enrolment in all 13 waves, under
-# several spellings, so this clears the event-time coverage bar that the
-# ft* fertility items failed. Two designs are run: the same event study
-# as T2 with enrolment as the outcome, and a stacked version placing
-# study beside the two training channels so the substitution appears as a
-# single interaction rather than as two series read against each other.
 # =====================================================================
 cat("\n--- T9. Substitution into formal study ---\n")
 
-# J5. full_time_student_yes first: it is the loader's 0/1 indicator, and
-# the raw full_time_student is a 1/2 questionnaire code that the == 1 test
-# below happens to read correctly. Depending on that coincidence is how a
-# design breaks silently when a release changes a code frame.
-#
-# DO NOT ADD enrolled_in_course TO THIS LIST. It is put only to
-# respondents on the new-person questionnaire, measured at 0.0 per cent of
-# 113,926 continuing person-waves against 52.2 per cent of 9,355 entrant
-# ones, so it is observed for roughly 4 per cent of the panel in EVERY
-# wave and a rate computed on it is a statement about new entrants, who
-# are younger. It was never in this list, which was luck rather than
-# design. The guard below stops it if anyone adds it.
+# J5. full_time_student_yes first: it is the loader's 0/1 indicator, and the
+# raw full_time_student is a 1/2 questionnaire code that the == 1 test below
+# happens to read correctly.
 STUDY_DO_NOT_USE <- c("enrolled_in_course", "enrolled_in_course_yes",
                       "enrolled_in_course_comparable", "edcqen")
 study_col <- intersect(c("full_time_student_yes", "studying_now",
@@ -2027,33 +1531,6 @@ if (length(study_col)) {
          m9b, "post_f_s", "pp", bm_study, status = "PREFERRED")
 
   # --- STUDY AGAINST EMPLOYER-FINANCED, NOT AGAINST BOTH CHANNELS -----
-  #
-  # WHAT m9b ABOVE ESTIMATES. Three channels are stacked and a SINGLE
-  # post_f is fitted across all of them, with post_f_s shifting it only for
-  # study. So the two training channels are constrained to share one
-  # mother-by-post coefficient, and post_f_s is study against their
-  # constrained average. The text and the abstract describe it as study
-  # against employer-financed training, which is a different contrast: the
-  # own-time channel falls too, by -0.0185, so pooling moves the comparison
-  # base and the study coefficient inherits part of the training decline.
-  #
-  # THE BLOCK ALSO DROPS female, the same omission as the triple difference
-  # in 03b. wave^channel is a path common to both sexes. Restored below, so
-  # the sex-specific channel-by-wave drift is absorbed rather than assumed
-  # away.
-  #
-  # WHAT THIS MODEL GIVES. Employer-financed is the omitted channel, so
-  # post_f is its own mother-by-post effect, post_f_study is study MINUS
-  # employer-financed, which is the contrast the paper claims to report,
-  # and post_f_own is own-time minus employer-financed, which is the triple
-  # difference of 03b estimated a second way on a third stack. If
-  # post_f_own does not land near +0.098 the two designs disagree, and that
-  # is worth knowing before either is quoted.
-  #
-  # THE STANDALONE STUDY RESPONSE ALREADY EXISTS as T9_study_gap above,
-  # fitted on study_now alone. That is the quantity to report when the claim
-  # is about study rather than about substitution, and it depends on none of
-  # this.
   long9 <- long9 %>%
     mutate(ch_own       = as.integer(channel == "own_time"),
            ch_study     = as.integer(channel == "study"),
@@ -2106,47 +1583,6 @@ if (length(study_col)) {
 
 # =====================================================================
 # T12. WAGE COMPRESSION: UNION AND PUBLIC SECTOR
-# ---------------------------------------------------------------------
-# Folded in from 03at12compression.R at v21.46. That file declared
-# itself "Sourced by 03a_design_audit.R before 03_finish.R" and nothing
-# sourced it: not 03a, not RUN_ALL.R, not either master. So T12 had
-# never run in the pipeline, its ledger rows were never collected, and
-# a question about its structural-zero block could not be answered from
-# the files anyone was handed. A module that is not where its siblings
-# are does not get run and does not get found.
-#
-# WHY THIS IS THE FRAMEWORK'S OWN UNTESTED PREMISE. Acemoglu and Pischke
-# turn on delta < 1: wages compressed relative to productivity, so the
-# firm retains (1 - delta)Delta and will finance general training.
-# Section 3.2 says that compressed regime "is the regime this paper
-# assumes" and then never checks it. Unions and public pay scales are
-# what PRODUCE compression, so the assumption is testable on columns the
-# panel already carries.
-#
-# TWO QUESTIONS, AND THEY HAVE VERY DIFFERENT POWER.
-#
-#   THE LEVEL. Is employer-financed training concentrated where wages
-#   are compressed? Estimated on the full employed sample, precise, and
-#   it turns an assumption into evidence. This is the part worth having.
-#
-#   THE INTERACTION. Does the withdrawal at first birth differ by
-#   compression? Splits an already-split sample and is expected to be
-#   underpowered. It is estimated anyway, because an LPM costs
-#   milliseconds and the gate is about what may be CONCLUDED rather than
-#   about compute, and it is graded by its own MDE like everything else.
-#
-# THE PREDICTION IS NOT SHARP, and saying so before the estimates is the
-# point of writing it down first. A slacker investment condition in a
-# compressed sector means a given fall in E[T]E[H] is LESS likely to flip
-# the inequality, so a SMALLER withdrawal. A higher baseline means more
-# to withdraw, so a LARGER absolute fall. The two point opposite ways in
-# levels and the proportional statement is the one to read.
-#
-# AND PUBLIC SECTOR CONFOUNDS TWO CHANNELS. Stronger parental leave and
-# greater job security also hold E[T] up at a birth, through expected
-# tenure rather than through compression. Nothing here separates them, so
-# a difference in either direction is consistent with both accounts. The
-# union split is the cleaner compression proxy and the thinner cell.
 # =====================================================================
 
 .t12_need <- c("person_id", "wave", "k", "female", "treated", "post",
@@ -2172,51 +1608,6 @@ if (!exists("ev") || !all(.t12_need %in% names(ev))) {
   
   # ---------------------------------------------------------------------
   # 1. THE STRUCTURAL ZERO, AUDITED BEFORE ANYTHING IS ESTIMATED
-  # ---------------------------------------------------------------------
-  # ONE COLUMN REPRODUCES THE jbcasab FAULT AND ONE DOES NOT, and the
-  # first run of this block corrected the claim that both did. The audit
-  # below is what caught it, which is why it prints counts rather than a
-  # verdict.
-  #
-  # safe_numeric() maps HILDA's negative codes to NA. From there the two
-  # constructions diverge:
-  #
-  #   union_member  = ifelse(safe_numeric(jbmtuea) == 1, 1, 0)
-  #       NA == 1 is NA, so ifelse returns NA and the missing PROPAGATES.
-  #       CORRECT AS WRITTEN. 10,329 of 10,410 non-employed person-waves
-  #       are NA on this column, exactly as they should be.
-  #
-  #   public_sector = ifelse(safe_numeric(jbmmply) %in% c(2,5), 1, 0)
-  #       %in% IS NA-BLIND. NA %in% c(2,5) is FALSE, never NA, so every
-  #       not-asked person-wave becomes 0 and reads PRIVATE SECTOR.
-  #       CONTAMINATED.
-  #
-  #   public_sector = ifelse(is.na(public_sector), 0, public_sector)
-  #       DEAD CODE. The line above can never produce NA, so this never
-  #       fires. It documents an intention the previous line had already
-  #       defeated, which is the most misleading kind of dead line: it
-  #       reads as the missing having been handled.
-  #
-  # THE TWO COLUMNS CROSS-VALIDATE, and the arithmetic is exact. Union's
-  # 10,329 NAs identify which person-waves were never asked; 10,329
-  # imputed zeros plus 67 genuine private answers is 10,396, the observed
-  # zero count on public_sector to the person-wave. The audit reproduces
-  # this on whatever frame it is given rather than trusting these numbers.
-  #
-  # THE FIX IS ON public_sector ALONE, and it is not the removal of the
-  # dead line, which would change nothing. The guard has to come BEFORE
-  # the %in%:
-  #
-  #   .jbmmply_num = safe_numeric(., v$jbmmply),
-  #   public_sector = ifelse(is.na(.jbmmply_num), NA_real_,
-  #                          as.numeric(.jbmmply_num %in% c(2, 5)))
-  #
-  # Note this makes public_sector incomplete where it was complete, so any
-  # design using it as a control will lose rows. That is the point: those
-  # rows were being compared as private-sector workers.
-  #
-  # THIS BLOCK GATES TO THE EMPLOYED regardless, so its own estimates are
-  # clean either way. It does NOT fix the column for anything else.
   .t12_ne <- ev$employed != 1 | is.na(ev$employed)
   cat(sprintf("  non-employed person-waves: %s\n",
               format(sum(.t12_ne, na.rm = TRUE), big.mark = ",")))
@@ -2233,11 +1624,7 @@ if (!exists("ev") || !all(.t12_need %in% names(ev))) {
     cat("  public_sector. %in% is NA-blind, so the not-asked arrive as 0 and\n")
     cat("  read PRIVATE SECTOR.\n")
     # CROSS-VALIDATION, because union_member is the control that makes the
-    # contamination countable. Its construction propagates NA correctly, so
-    # its missing among the non-employed IS the never-asked set, and the
-    # difference against public_sector's zeros is the genuine private
-    # answers. If these do not reconcile, the two items are not routed
-    # together and the count below is not the imputation.
+    # contamination countable.
     .n_never <- sum(is.na(ev$union_member[.t12_ne]))
     .n_zero  <- sum(ev$public_sector[.t12_ne] == 0, na.rm = TRUE)
     cat(sprintf("    never asked (union NA):        %s\n",
@@ -2271,19 +1658,7 @@ if (!exists("ev") || !all(.t12_need %in% names(ev))) {
   
   # ---------------------------------------------------------------------
   # 2. THE SPLIT IS PRE-BIRTH, NOT CONTEMPORANEOUS
-  # ---------------------------------------------------------------------
-  # Union membership and sector both move at a birth. Splitting on the
-  # CURRENT value is Table 13's arms B and C, conditioning on an outcome
-  # the event moves; splitting on a value fixed before treatment is arm E,
-  # which is why arm E is the one that arm reports. Same distinction, same
-  # choice.
-  #
-  # Treated persons take their status over k in [-3, -1], the window T4's
-  # pre-birth restriction already uses. Never-treated persons have no
-  # birth, so they take their first three observed waves. THE TWO RULES
-  # ARE NOT THE SAME RULE: one is anchored on the event and one on panel
-  # entry. Both are pre-treatment for the persons they apply to, which is
-  # what the split needs, and the asymmetry is stated rather than hidden.
+  # Union membership and sector both move at a birth.
   .t12_pre_t <- ev %>%
     filter(treated == 1, employed == 1, !is.na(k), k >= -3, k <= -1) %>%
     dplyr::group_by(person_id) %>%
@@ -2321,12 +1696,7 @@ if (!exists("ev") || !all(.t12_need %in% names(ev))) {
               100 * mean(.t12_pre$uni_pre, na.rm = TRUE)))
   
   # ---------------------------------------------------------------------
-  # 3. THE LEVELS. This is the part that is well powered.
-  # ---------------------------------------------------------------------
-  # If the compressed regime is the one the paper assumes, employer-
-  # financed training should be HIGHER where wages are compressed. That is
-  # a statement about levels, estimated on the whole employed sample, and
-  # it does not need the event at all.
+  # 3. THE LEVELS.
   cat("\n  Employer-financed training rate, by compression and sex:\n")
   .t12_lev <- .d12 %>%
     dplyr::group_by(female, pub_pre, uni_pre) %>%
@@ -2352,15 +1722,7 @@ if (!exists("ev") || !all(.t12_need %in% names(ev))) {
     s <- sqrt(a * (1 - a) / na_ + b * (1 - b) / nb)
     cat(sprintf("  %-14s %.4f against %.4f, difference %+.4f (SE %.4f, MDE %.4f)\n",
                 lab, a, b, a - b, s, .mde_or(s)))
-    # THE FOUR NUMBERS THE FOOTNOTE QUOTES ARE a AND b, and until this
-    # returned them they existed only in the line above. Section 3.2's
-    # premise rests on 37.6 against 18.8 and 36.6 against 19.5, and on the
-    # 14 September pass Check 9 traced all four to T8_stacked_cc.rds and
-    # T0b_missingness_by_group.csv, which have nothing to do with union
-    # coverage or the public sector. They matched by coincidence, because
-    # Check 9 asks whether a number appears somewhere in the corpus, not
-    # whether it appears somewhere that could have produced it. A one
-    # decimal value in the tens will collide across 82 artefacts.
+    # Return the levels, which a footnote quotes.
     invisible(data.frame(variable = v, label = lab,
                          rate_yes = a, rate_no = b, diff = a - b, se = s,
                          mde = .mde_or(s), n_yes = na_, n_no = nb,
@@ -2377,14 +1739,8 @@ if (!exists("ev") || !all(.t12_need %in% names(ev))) {
   
   # ---------------------------------------------------------------------
   # 4. THE INTERACTION, ESTIMATED AND THEN GRADED
-  # ---------------------------------------------------------------------
-  # wave^pub_pre and wave^uni_pre are absorbed alongside the usual
-  # sex-by-wave block. Sector-specific calendar shocks are exactly what a
-  # training-budget cycle looks like, and without them a sector difference
-  # in trend arrives as a sector difference in the birth response.
-  #
-  # pub_pre and uni_pre are person-constant by construction, so person FE
-  # absorbs their main effects and only the interactions identify.
+  # wave^pub_pre and wave^uni_pre are absorbed alongside the usual sex-by-wave
+  # block.
   for (.sp in c("pub", "uni")) {
     .term <- paste0("post_f_", .sp)
     .fml <- stats::as.formula(sprintf(
@@ -2424,12 +1780,7 @@ if (!exists("ev") || !all(.t12_need %in% names(ev))) {
               "Acemoglu-Pischke premise Section 3.2 assumes. The birth-response",
               "interaction is not; report it as a bound against its MDE."))
   
-  # ARCHIVE THE LEVELS. They were computed, printed and dropped, so the
-  # premise Section 3.2 assumes lived only in a console log that each run
-  # overwrote: no ledger row, no artefact, nothing a snapshot could hold and
-  # nothing Check 9 could trace. The interactions were registered because
-  # they are coefficients; the levels are shares and fall through report().
-  # That is why they need writing by hand.
+  # Archive the levels.
   .t12_gaps$n_total   <- nrow(.d12)
   .t12_gaps$rate_yes_pct <- round(100 * .t12_gaps$rate_yes, 1)
   .t12_gaps$rate_no_pct  <- round(100 * .t12_gaps$rate_no,  1)

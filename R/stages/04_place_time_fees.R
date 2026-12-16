@@ -1,18 +1,7 @@
 # =====================================================================
 # 04_place_time_fees.R
-# ---------------------------------------------------------------------
 # T10. The financing state space: place-and-time crossed with the fee item.
 # T11. Employer investment valued in dollars, with allocation bounds.
-#
-# SOURCE THIS AFTER THE 03 STAGE. It resolves `ev` through the
-# handoff registry, and it uses 03's report(), note(), mde(), fe_block(),
-# BM_PROP and OUTDIR where they exist.
-#
-# THE PACKAGE CHECK COMES FIRST, before the alias block, because the
-# alias block is itself dplyr:: calls: a session without dplyr fails on
-# `there is no package called 'dplyr'` at line one, which names the
-# package but not the file or what it was for. Checking first buys a
-# message that says which script wants it and why.
 .FS_PKGS <- c("dplyr", "fixest")
 .fs_nopkg <- .FS_PKGS[!vapply(.FS_PKGS, requireNamespace, logical(1),
                               quietly = TRUE)]
@@ -32,26 +21,10 @@ suppressPackageStartupMessages({
   library(dplyr); library(fixest)
 })
 rm(.FS_PKGS, .fs_nopkg)
-#
-# STATUS: POST-HOC THROUGHOUT, and more so than T3c. T3c was designated
-# after the loader printed its proportions. This file was written after
-# the paper's headline coefficients were in the text, so nothing here can
-# carry a pre-committed status and nothing in it is graded preferred.
-# What it can do is state a quantity the pre-committed designs do not
-# reach, with its MDE printed the same way, and let the ledger record it
-# as descriptive.
-#
-# WHY THIS FILE EXISTS. Section 4.3 sets the fee item aside because it is
-# asked only of trainees while the time items are asked of everyone in
-# work, so the two cannot sit on opposite sides of one difference. That
-# is right about a DIFFERENCE and it does not follow for a JOINT
-# DISTRIBUTION. Time and money are two dimensions of one investment
-# decision, and the object the theory in Section 3 is about is their
-# joint incidence: firm-sponsored is released time with no worker
-# contribution, worker-sponsored is own time with one. Those are corners
-# of a state space, not endpoints of a contrast, and a state space has a
-# denominator that does not move with training incidence.
-# =====================================================================
+# STATUS: POST-HOC THROUGHOUT, and more so than T3c. T3c was designated after
+# the loader printed its proportions. This file was written after the paper's
+# headline coefficients were in the text, so nothing here can carry a
+# pre-committed status and nothing in it is graded preferred.
 
 #Namespace protection (avoid MASS/stats masking dplyr verbs)
 select <- dplyr::select;       filter    <- dplyr::filter
@@ -60,49 +33,11 @@ recode <- dplyr::recode;       rename    <- dplyr::rename
 summarise <- dplyr::summarise; summarize <- dplyr::summarize
 arrange <- dplyr::arrange;     count     <- dplyr::count;  lag <- dplyr::lag
 
-# THE PIPE IS NOT IN THE ALIAS BLOCK ABOVE, and that is what killed the
-# first run of this file: every verb resolved through its dplyr:: prefix
-# while `%>%` did not resolve at all, because it is an operator the block
-# never names. 03training_designs.R gets away without it by calling
-# library(dplyr) a few lines further down; this file is sourced into
-# sessions where that has not happened. The attach at the head of the
-# file fixes the run; this alias keeps the operator alive in a session
-# where something later detaches the package.
+# The pipe is not in the alias block above, so it is bound here.
 `%>%` <- dplyr::`%>%`
 
 # =====================================================================
 # THE LOG
-# ---------------------------------------------------------------------
-# Copied from 03training_designs.R rather than reinvented, because the
-# v23 comment there records what an invented version cost: a module that
-# unwound its caller's sinks to zero, put its own on, and removed those
-# on exit, handing control back with NO sinks at all. The master's log
-# ended at the line where the module was sourced and nothing errored, so
-# it read as the run having stopped rather than as a logging fault.
-#
-# TWO RULES, both taken verbatim from that file.
-#
-#   If a caller already has a sink, LEAVE IT. The caller's log is the
-#   record of the run and this module is part of that run. A second file
-#   would split the record in half.
-#
-#   If it opens anything, it closes exactly that and nothing else. The
-#   depths are captured here and asserted on exit, so an imbalance is a
-#   stated failure rather than a caller wondering where its output went.
-#
-# THE LOG IS TIMESTAMPED, unlike 03's fixed training_log.txt, and that is
-# a deliberate difference rather than drift. 03 produces one archived
-# record per pipeline run; this module is a diagnostic that gets re-run
-# against the same panel while its own output is being read, and a fixed
-# name overwrites the run you are still comparing against. The master's
-# run_logs/ convention is followed, with the module's own name in it: the
-# master's v-comment records what an inherited log name costs when a
-# MASTER_training run writes a household-named file.
-#
-# OPENED HERE, before the version banner and the contract guard, so the
-# banner and any contract failure land in the log rather than only on the
-# console. The package guard above runs first and deliberately stays
-# outside: a stop() there must not leave a sink open.
 .fs_sink_out_before <- sink.number()
 .fs_sink_msg_before <- sink.number(type = "message")
 .fs_owns_sink <- (.fs_sink_out_before == 0L)
@@ -136,19 +71,8 @@ fs_log_close <- function() {
     cat("fs_log_close(): this module does not own a sink; nothing to do.\n")
     return(invisible(FALSE))
   }
-  # Ordering from 03: message sink, then output sink, then the connection.
-  # Out of order leaves a sink writing to a closed file.
-  #
-  # THE TWO sink.number() CALLS DO NOT MEAN THE SAME THING, and the
-  # difference looks like a bug in the log if it is not stated. The
-  # output form returns a DEPTH, so 0 means no sink. The message form
-  # returns the CONNECTION NUMBER carrying messages, and its default is
-  # 2, stderr. So `sink.number(type = "message") > 0` is not a depth test
-  # and is true even when no message sink was ever set; it is harmless
-  # here because this branch only runs when this file opened one. What
-  # actually verifies balance is the equality check at the foot of the
-  # file, against the value captured on entry. A closing run that reports
-  # "message 2 -> 2" is balanced, not broken.
+  # Ordering from 03: message sink, then output sink, then the connection. Out
+  # of order leaves a sink writing to a closed file.
   if (sink.number(type = "message") > 0) sink(type = "message")
   if (sink.number() > 0) sink()
   .c <- get0(".fs_log_con", ifnotfound = NULL)
@@ -158,12 +82,7 @@ fs_log_close <- function() {
   invisible(TRUE)
 }
 
-# A VERSION BANNER, because a stale copy of this file is indistinguishable
-# from a current one until three hundred lines of output have gone past.
-# It has already happened once: a run reported "place dimension: NOT
-# available" and the v1 state names long after the workplace rewrite, and
-# nothing in the log said which build produced it. Print the version and
-# the marker that identifies it, first thing.
+# A version banner.
 FS_VERSION <- "v2.8 (T11 dollars; ledger reset; merges into training_ledger)"
 cat("\n=== 04_place_time_fees.R ", FS_VERSION, " ===\n", sep = "")
 cat("  If the T10 output below says 'place dimension: NOT available' or\n")
@@ -173,13 +92,8 @@ cat("    any(grepl(\"wp_released\", readLines(\"04_place_time_fees.R\")))\n")
 
 # =====================================================================
 # THE CONTRACT, BEFORE ANYTHING ELSE
-# ---------------------------------------------------------------------
-# 00_contract.R defines the dplyr aliases, mde(), gap(), td_frame() and
-# the handoff registry. This file needs the registry above all, because
-# the registry is where `ev` lives. The guard names every object it takes
-# rather than testing one, on the reasoning 03 and the master both give:
-# a session with td_frame present but mde absent skips the source() and
-# dies hundreds of lines later.
+# 00_contract.R defines the dplyr aliases, mde(), gap(), td_frame() and the
+# handoff registry.
 # =====================================================================
 .FS_NEEDS <- c("td_get", "td_has", "td_require", "mde")
 .fs_missing <- .FS_NEEDS[!vapply(.FS_NEEDS, exists, logical(1),
@@ -205,17 +119,8 @@ if (length(.fs_still))
       "  fall back to handoff/ev.rds, a global ev, or FS_FRAME.\n")
 rm(.fs_missing, .fs_still)
 
-# THE CONTRACT'S OWN LOGGER, called the way 03 and the master call it, so
-# this module appears in whatever run record the contract keeps. Guarded
-# rather than required: td_log_open is not in .FS_NEEDS above, because a
-# session that can supply ev through the registry but has no logger
-# should still run rather than stop over a bookkeeping call.
-#
-# Note the ordering with the sink block above. If td_log_open itself
-# opens a sink, the block above has ALREADY recorded a depth of zero and
-# taken ownership, which would leave two logs. It is called here, after
-# ownership is settled, so the sink depth this module reasons about is
-# the one that existed when it arrived.
+# THE CONTRACT'S OWN LOGGER, called the way 03 and the master call it, so this
+# module appears in whatever run record the contract keeps.
 if (exists("td_log_open", mode = "function"))
   try(td_log_open("04_place_time_fees.R"), silent = TRUE)
 
@@ -224,33 +129,7 @@ if (!exists("BM_PROP"))     BM_PROP     <- 0.25
 if (!exists("TD_NO_WRITE")) TD_NO_WRITE <- FALSE
 if (!exists("FS_MIN_CELL")) FS_MIN_CELL <- 100L
 
-# OUTDIR IS RESOLVED AND THEN VALIDATED, whoever supplied it. The
-# master's v24.7 note records what a bare `if (exists("OUTDIR")) OUTDIR
-# else "."` cost: two call sites fell through to the working directory,
-# where training_designs/ does not exist, and the writes went somewhere
-# nobody was reading.
-#
-# v2.3 ADDS THE SECOND HALF OF THAT LESSON. v2.2 resolved OUTDIR when it
-# was ABSENT and trusted it when present, and a run then reported
-# "OUTDIR from the caller: ...Desktop\WG" and wrote three CSVs there.
-# That is the same wrong directory arriving by the other route: a caller
-# whose own resolution already fell through hands the bad value on, and a
-# module that only checks for absence cannot see it. Presence is not
-# correctness, so the value is checked either way.
-# v2.4. THE DIRECTORY IS CALLED output/designs, NOT training_designs.
-#
-# Both the validator and the fallback named training_designs, which is the
-# LEGACY tree. 00_contract.R reports it as an artefact directory nothing reads
-# any more and asks for its contents to be moved into output/designs, so this
-# module was resolving to the folder the contract is trying to retire. Where a
-# stale copy of that folder survives it also PASSES the validator, because it
-# still carries training_decisions.txt from an older pass.
-#
-# DIR_DESIGNS is the sealed answer and is preferred over everything. The
-# artefact test stays as the fallback, because a caller may legitimately hand
-# over a directory the contract does not know about, but the retired name no
-# longer counts as evidence on its own: presence of a stale folder is not
-# correctness, which is the argument the original comment already makes.
+# OUTDIR IS RESOLVED AND THEN VALIDATED, whoever supplied it.
 fs_outdir_ok <- function(p) {
   if (!length(p) || is.na(p) || !dir.exists(p)) return(FALSE)
   .canon <- if (exists("DIR_DESIGNS") && !is.na(DIR_DESIGNS))
@@ -321,12 +200,7 @@ if (!.have_ledger)
       "        03's training_ledger and carry no status there.\n",
       sep = "")
 
-# THE MODULE'S OWN LEDGER. On the 25 August run report() was absent, so
-# roughly twenty rows of estimates, standard errors and MDEs existed
-# only as console text: printed, statused, and recorded nowhere. A run
-# that cannot be re-read is a run that has to be repeated. Every .rep()
-# call appends here whether or not 03's report() is available, and the
-# frame is written at the foot of the file.
+# The module's own ledger, kept even when report() is absent.
 .fs_ledger <- list()
 
 .mde <- if (exists("mde") && is.function(mde)) mde else
@@ -335,39 +209,16 @@ if (!.have_ledger)
 .fe <- if (exists("fe_block") && is.function(fe_block)) fe_block else
   function() "person_id + wave^female"
 
-# .note is DEFINED ABOVE, before the OUTDIR guard that calls it. Left
-# here it was a use-before-definition that only fired on the failure
-# path: under the master OUTDIR is valid, the guard never runs, and the
-# call is never reached. Standalone with a bad OUTDIR it dies with
-# "could not find function '.note'" at the exact moment it was trying to
-# tell you the directory was wrong. Same shape as the .src bug in
-# paid_own_divergence.R, and invisible for the same reason.
-
-# v2.5. OWN THE LEDGER ROWS THIS FILE PRODUCES. .rep() dispatches to
-# 03_common.R's report(), so every T10 and T11 row lands in the shared
-# .ledger accumulator. Without a name on them, whichever 03 module calls
-# 03_finish.R next stamps them as its own, and on 6 September that put
-# thirty of them into training_ledger.csv as 03a_design_audit.
-#
-# This is deliberately NOT TD03_MODULE. Setting that would tell
-# 03_logging.R and 03_finish.R that this file is the module owning the
-# transcript, which it is not: it opens no sink and calls no finisher.
-# The two facts are separate and the accumulator only needs the second.
+# OWN THE LEDGER ROWS THIS FILE PRODUCES. .rep() dispatches to 03_common.R's
+# report(), so every T10 and T11 row lands in the shared .ledger accumulator.
+# Without a name on them, whichever 03 module calls 03_finish.R next stamps
+# them as its own, and on 6 September that put thirty of them into
+# training_ledger.csv as 03a_design_audit.
 TD03_LEDGER_MODULE <- "04_place_time_fees"
 
-# v2.7. RESET THE SHARED ACCUMULATOR, because this file appends to one it
-# does not own. report() writes into .ledger, a session-level list, and
-# 03_logging.R empties it whenever a module opens its transcript. That is
-# why 03a, 03b and 03c come back at exactly 28, 12 and 20 however often
-# they run. This file calls report() through .rep(), sources no logging,
-# and so never reset it: three runs on 7 September left 90 rows in
-# training_ledger.csv where 30 belong, with T10 at 72 and T11 at 18. The
-# module's own 04_financing_space_ledger.csv was right the whole time,
-# because that uses .fs_ledger, which IS reset here.
-#
-# Guarded on existence rather than assigned unconditionally: in a cold
-# session the name does not exist yet, and creating it here would hide a
-# 03_common that failed to load.
+# RESET THE SHARED ACCUMULATOR, because this file appends to one it does not
+# own. report() writes into .ledger, a session-level list, and 03_logging.R
+# empties it whenever a module opens its transcript.
 if (exists(".ledger", envir = globalenv())) {
   .n_prev <- length(get(".ledger", envir = globalenv()))
   assign(".ledger", list(), envir = globalenv())
@@ -410,29 +261,11 @@ if (exists(".ledger", envir = globalenv())) {
 
 # =====================================================================
 # PREFLIGHT. WHICH FRAME, AND DOES IT CARRY WHAT THE DESIGNS NEED
-# ---------------------------------------------------------------------
-# v1 of this file guarded both blocks with `if (exists("ev") && ...)` and
-# followed them with `else if (exists("ev"))`. When `ev` was absent BOTH
-# tests were false, so the file ran to completion and printed nothing but
-# its own closing line. That is the one outcome a diagnostic module must
-# never produce: a run that looks like a result and is an absence.
-#
-# Two things change here. The frame is RESOLVED rather than assumed, so a
-# panel sitting under another name is found and named rather than missed.
-# And every skip below is unconditional, so a block that does not run
-# says why it did not.
 # =====================================================================
 fs_resolve_frame <- function() {
   .marks <- c("person_id", "wave", "treated", "post")
   
-  # 1. THE HANDOFF REGISTRY. This is the route the pipeline actually
-  # uses and v1 of this file did not test it, which is why a healthy
-  # pipeline produced a silent run. 03training_designs.R ends with
-  # td_put("ev", ev), which persists to handoff/ev.rds, and every
-  # consumer since has read td_get("ev") rather than the global
-  # environment. RUN_ORDER runs each script in its own process, so the
-  # global environment does not survive between them and exists("ev")
-  # is FALSE in a session where nothing whatever is wrong.
+  # 1. THE HANDOFF REGISTRY, the route the pipeline uses.
   if (exists("td_has", mode = "function") &&
       exists("td_get", mode = "function")) {
     if (isTRUE(tryCatch(td_has("ev"), error = function(e) FALSE))) {
@@ -452,14 +285,7 @@ fs_resolve_frame <- function() {
                   how = "override"))
   }
   
-  # 3. handoff/ev.rds read directly, for a session with no contract.
-  #
-  # v2.4. This was file.path("handoff", "ev.rds"), relative to getwd(). The
-  # registry lives under the project root, so a run started from the script
-  # folder looked for a handoff directory that is one level up and found
-  # nothing. Since this branch exists precisely for a session with no
-  # contract loaded, PROJ_ROOT may be absent too; every plausible root is
-  # tried and the one that answered is named.
+  # 3. handoff/ev.rds, read directly, for a session with no contract.
   .hs <- unique(as.character(unlist(list(
     if (exists("PROJ_ROOT")) file.path(PROJ_ROOT, "handoff", "ev.rds"),
     if (exists("project_dir")) file.path(project_dir, "handoff", "ev.rds"),
@@ -493,14 +319,8 @@ fs_resolve_frame <- function() {
     return(list(name = .cands[1], data = get(.cands[1], envir = globalenv()),
                 how = "GUESSED by column signature", others = .cands))
   
-  # 6. THERE IS NO STEP SIX, and that is a decision rather than an
-  # omission. ev could be rebuilt here from panel and the absorbing
-  # ever_parent rule, and the master used to do exactly that. It was
-  # removed deliberately: a second implementation of the same frame,
-  # maintained separately, used precisely when something upstream has
-  # already gone wrong, is worse than a failure that stops. This file
-  # keeps that rule. If the registry cannot supply ev, the answer is to
-  # run 03, not to reconstruct its output here.
+  # 6. No rebuild of ev here: a second recipe for the same frame could disagree
+  # with 03a's.
   list(name = NA_character_, data = NULL, how = "not found")
 }
 
@@ -533,7 +353,7 @@ if (is.null(.fs$data)) {
   cat("  rebuild fallback deliberately, and a second recipe that can\n")
   cat("  drift from the first is worse than a run that stops.\n\n")
   cat(sprintf("  Working directory: %s\n", getwd()))
-  # v2.4. The diagnostic reports every place the registry was looked for,
+  # The diagnostic reports every place the registry was looked for,
   # not just the one relative to the working directory. A message saying
   # "handoff/ exists: FALSE" while the registry sits one level up is how a
   # path problem gets read as a missing frame.
@@ -558,13 +378,7 @@ if (is.null(.fs$data)) {
               else "none"))
   rm(.df_names)
 } else {
-  # BIND UNLESS IT IS ALREADY BOUND. The test used to be
-  # `if (!identical(.fs$name, "ev"))`, which skipped the assign whenever
-  # the resolver returned the name ev - including the registry path,
-  # where the frame is a return value and nothing of that name is in the
-  # environment at all. The blocks below then failed on the same missing
-  # object the resolver had just found. The condition is about WHERE the
-  # frame came from, not what it is called.
+  # BIND UNLESS IT IS ALREADY BOUND.
   if (!identical(.fs$how, "global environment")) assign("ev", .fs$data)
   cat(sprintf("  frame: %s (%s), %s rows x %s columns.\n",
               .fs$name, .fs$how,
@@ -576,12 +390,10 @@ if (is.null(.fs$data)) {
     .note(paste("04: ran on a guessed frame,", .fs$name,
                 "- set FS_FRAME and re-run before quoting."))
   }
-  # THE AUDIT TESTS THE COLUMNS THE DESIGNS READ. v1 listed jttopwt_raw
-  # and jttopot_raw, which the primary arm no longer touches: the place
-  # dimension is recovered from jttpewt_any and jttpeot_any against the
-  # pooled columns, by the residual rule in T10. Auditing the raw pair
-  # reported the place dimension absent while the pair that matters was
-  # present all along, which is exactly the wrong answer to print.
+  # THE AUDIT TESTS THE COLUMNS THE DESIGNS READ. v1 listed jttopwt_raw and
+  # jttopot_raw, which the primary arm no longer touches: the place dimension
+  # is recovered from jttpewt_any and jttpeot_any against the pooled columns,
+  # by the residual rule in T10.
   .fs_want <- c("person_id", "wave", "k", "female", "treated", "post",
                 "employed", "training_paid_time", "training_own_time",
                 "training_self_funded_z", "training_module_asked",
@@ -601,60 +413,6 @@ cat("--- preflight complete ---\n")
 
 # =====================================================================
 # T10. THE FINANCING STATE SPACE
-# ---------------------------------------------------------------------
-# v2. TWO CORRECTIONS, and both change what the estimates mean.
-#
-# 1. THE OUTCOME NOW MATCHES THE PAPER'S. v1 built the time margin from
-#    training_paid_time and training_own_time, which the loader pools
-#    across place: training_paid_time is jttpewt | jttopwt. But
-#    03training_designs.R estimates T1 on jttpewt_any, training at the
-#    PLACE OF EMPLOYMENT during paid work time, and the loader's own
-#    select comments label that pair "place-of-employment-only
-#    indicators". The two are different outcomes, so v1's coefficients
-#    could not be set beside Table 7 at all. The run that exposed it:
-#    incidence on the pooled measure returned -0.1331 on 54,511 rows
-#    against the paper's -0.116 on 54,202, a difference of 0.017 on
-#    samples 309 rows apart. That is a measure gap, not a sample gap.
-#
-# 2. THE PLACE DIMENSION IS RECOVERABLE, contrary to v1's note. The full
-#    2x2 cannot be inverted, because a person reporting both a workplace
-#    and an other-place mention leaves the pooled column at 1 either way.
-#    THE RESIDUAL CAN BE: where jttpewt_any is 0 and training_paid_time
-#    is 1, the paid-time training happened somewhere other than the
-#    workplace, and that is identified rather than inferred. Same on the
-#    own-time margin. So the exhaustive, mutually exclusive taxonomy is
-#
-#       wp_released   jttpewt = 1, jttpeot = 0
-#       wp_mixed      jttpewt = 1, jttpeot = 1
-#       wp_own        jttpewt = 0, jttpeot = 1
-#       elsewhere     neither, but training on one of the pooled margins
-#       none          no training on any margin
-#
-#    crossed with the fee item: nine states, which is the space this
-#    design was described as building before the loader was checked.
-#
-# THE ITEMS ARE MULTI-RESPONSE, so a cross of "mentioned" indicators is
-# not a partition and a naive 2x2 double-counts. The taxonomy above is
-# exhaustive and exclusive by construction, which is what lets the
-# per-state coefficients be summed and checked. Verified across every
-# logically consistent combination of the four inputs rather than
-# assumed: nine reachable cells, no row unassigned, none double-counted.
-#
-# ONE CLASSIFICATION JUDGEMENT FALLS OUT OF THAT AND IS NOT NEUTRAL. A
-# person with jttpewt = 1, jttpeot = 0 and own-time training ELSEWHERE
-# lands in wp_released. The wp_ prefix means the state describes what
-# happened AT THE WORKPLACE, and at the workplace this person trained
-# only on paid time, so the label is accurate. But it is silent about
-# her concurrent own-time training somewhere else, and the pooled arm
-# below would call the same person "mixed". The two arms therefore
-# disagree on these rows BY DESIGN and not by error; the disagreement is
-# the price of an outcome that matches the paper's.
-#
-# THE FEE DIMENSION USES THE GATED COLUMN. training_self_funded is asked
-# of trainees; training_self_funded_z carries the loader's four-state
-# rule and is NA only where the module was never put. The gated twin is
-# what makes the denominator the ASKED population rather than the
-# trainee population.
 # =====================================================================
 .t10_need <- c("person_id", "wave", "k", "female", "treated", "post",
                "employed", "training_paid_time", "training_own_time",
@@ -683,30 +441,8 @@ if (exists("ev") && all(.t10_need %in% names(ev))) {
   }
   
   # DECLARE THROUGH THE TRAINING GATE. v1 read training_own_time and
-  # training_paid_time, both of which sit in 00compat's
-  # TRAINING_GATE_VARS, and declared nothing. The guard exists so a
-  # design's treatment of the never-asked zero is visible in the log
-  # rather than implicit in its subsetting; bypassing it is the same
-  # class of omission the guard was written to catch. This design gates
-  # explicitly, so the structural zero never enters and the declaration
-  # says so.
-  # DECLARED, NOT SUPPRESSED. This was wrapped in try(silent = TRUE) with
-  # allow_structural_zero = FALSE, which is a contradiction: the call says
-  # the structural zero is NOT allowed and then swallows the guard that
-  # enforces it. Worse, .compat_stop() writes its banner with cat() before
-  # raising, and silent = TRUE suppresses only the error message, so every
-  # run printed "*** COMPAT GUARD STOPPED THE RUN ***" from a guard that
-  # stopped nothing. A banner that lies about halting is worse than no
-  # banner, because the reader stops believing the next one.
-  #
-  # employed_frame = TRUE is the true declaration and the guard offers it by
-  # name: the frame here is already restricted to training_module_asked, so
-  # no never-asked person-wave is in it and the _any columns cannot be
-  # carrying a structural zero. allow_structural_zero = TRUE would be false,
-  # since that asserts the unconditional estimand, which this is not.
-  #
-  # The guard now acknowledges rather than raising, so try() is gone and a
-  # real objection would surface instead of being hidden.
+  # training_paid_time, both of which sit in 00compat's TRAINING_GATE_VARS, and
+  # declared nothing.
   if (exists("assert_training_gate", mode = "function"))
     assert_training_gate(
       c("jttpewt_any", "jttpeot_any", "training_own_time",
@@ -805,13 +541,7 @@ if (exists("ev") && all(.t10_need %in% names(ev))) {
     .states <- setdiff(.tab$fin_state, c("none", .small))
     if (!length(.states)) { cat("  no estimable states.\n"); return(invisible(NULL)) }
     
-    # ---- BY-HORIZON SHARES, restored -----------------------------
-    # The v2 rewrite dropped this and the CSV with it, which removed the
-    # one output an event-time profile of a single state can be built
-    # from. Keyed by tag so the workplace, employed-only and pooled arms
-    # write three files rather than overwriting one.
-    # Cells below FS_MIN_CELL are suppressed: a share computed on forty
-    # people is a coincidence with a denominator, not a descriptive fact.
+    # ---- BY-HORIZON SHARES ----
     .by_k <- d %>%
       filter(treated == 1, !is.na(k), k >= -4, k <= 6) %>%
       count(k, female, fin_state) %>%
@@ -857,11 +587,6 @@ if (exists("ev") && all(.t10_need %in% names(ev))) {
     }
     
     # ---- SUM CHECKS, FITTED RATHER THAN LEFT TO THE READER -----------
-    # v1 printed the coefficient sum and told the reader to compare it
-    # with T1 by hand. That is the check that never gets done. Both
-    # comparisons are fitted here on the SAME ROWS, which is the only way
-    # the comparison means anything: a taxonomy that partitions correctly
-    # reproduces the direct estimate, and a gap is a leak.
     .fmlx <- function(y) stats::as.formula(paste0(y, " ~ post + post_f | ",
                                                   .fe()))
     d$.any_trained <- as.integer(d$fin_state != "none")
@@ -920,12 +645,8 @@ if (exists("ev") && all(.t10_need %in% names(ev))) {
   }
   
   # ---- the arms -----------------------------------------------------
-  # PRIMARY is the workplace taxonomy on the asked population, because
-  # that is the outcome the paper estimates. The employed-only twin is
-  # what makes the coefficients comparable with Table 7's arms, which are
-  # employed and employed-or-on-leave rather than asked. The pooled arm
-  # is kept as a diagnostic so the cost of the place pooling is visible
-  # rather than argued about.
+  # PRIMARY is the workplace taxonomy on the asked population, because that is
+  # the outcome the paper estimates.
   if (.has_pe) {
     .d_pe <- fs_build_states(.base, place = TRUE)
     fs_fit_states(.d_pe, "pe", "Workplace states, asked population",
@@ -958,42 +679,10 @@ if (exists("ev") && all(.t10_need %in% names(ev))) {
 
 # =====================================================================
 # T11. EMPLOYER INVESTMENT IN DOLLARS, WITH ALLOCATION BOUNDS
-# ---------------------------------------------------------------------
-# Equation (1) is about c, and nothing in the paper measures c. Released
-# hours multiplied by the wage is the firm's forgone production, which is
-# the employer's side of the investment condition in the units the
-# condition is written in. The paper has hours, wages and the funding
-# split on the same person-wave, so the quantity is constructible.
-#
-# THE ALLOCATION PROBLEM, AND WHY IT IS A BOUND RATHER THAN AN
-# ASSUMPTION. Total training hours are days times hours per day, summed
-# over all training in the year. They are NOT split by time-type. A
-# person who reports both released and own-time training has some
-# unobserved split of those hours between the two. Rather than assume a
-# split, the block computes the two extremes:
-#
-#   lower   mixed person-waves contribute ZERO released hours
-#   upper   mixed person-waves contribute ALL their hours as released
-#
-# The truth is inside. This is partial identification on a measurement
-# problem rather than an identification one, and it needs no assumption
-# the items do not already carry.
-#
-# WHY THE WAGE IS FIXED BEFORE THE BIRTH. Valuing released hours at the
-# contemporaneous wage would make the dollar series move with the wage
-# path, which is the OTHER outcome in the paper and the one Section 7.2
-# is at pains to show moves later. A dollar measure built on a moving
-# wage would fold the price response into the quantity response and
-# destroy the ordering result it sits beside. The base wage is therefore
-# the person's own pre-birth mean, so the series moves only with hours.
-# The contemporaneous-wage version is fitted as a DIAGNOSTIC to show how
-# large that contamination would have been.
-#
-# WHAT THE FIGURE IS AND IS NOT. It values released TIME. Fees the firm
-# met are not observed and enter neither bound, so the dollar figure is a
-# lower bound on total employer investment on that account, and it is a
-# lower bound in the same direction as the paper's existing released-time
-# convention rather than a new one.
+# Equation (1) is about c, and nothing in the paper measures c. Released hours
+# multiplied by the wage is the firm's forgone production, which is the
+# employer's side of the investment condition in the units the condition is
+# written in.
 # =====================================================================
 .t11_need <- c("person_id", "wave", "k", "female", "treated", "post",
                "employed", "training_paid_time", "training_own_time")
@@ -1017,18 +706,6 @@ if (exists("ev") && all(.t11_need %in% names(ev))) {
   
   # ---- wage ----------------------------------------------------------
   # THE LOADER'S LEVEL COLUMN IS real_hourly_wage, NOT hourly_wage_real.
-  # 01_build_panel.R writes the prefix form for the level and the suffix
-  # form for the log, ln_hourly_wage_real, and v1 of this file tested
-  # only the suffix form for both. It found the log, missed the level,
-  # and exponentiated something it did not need to.
-  #
-  # The gate the loader applies is an EXCLUSION, not a winsorisation:
-  #   hourly_wage_clean = NA below $10 or above $500 nominal
-  # so no value is compressed and exp(log(x)) is exact on every retained
-  # row. What the gate does do is TRUNCATE THE SAMPLE, and the $500
-  # ceiling has a consequence the tail diagnostic below turns on: if the
-  # wage cannot exceed $500, a heavy tail in an hours-times-wage product
-  # is coming from hours and not from wages.
   .wg_col <- if ("real_hourly_wage" %in% names(ev)) {
     cat("  wage: real_hourly_wage (the loader's own level column).\n")
     "real_hourly_wage"
@@ -1052,14 +729,8 @@ if (exists("ev") && all(.t11_need %in% names(ev))) {
   
   if (!is.na(.hrs_col) && !is.na(.wg_col)) {
     
-    # THE BASE WAGE. Treated persons use their own mean over k in
-    # [-3,-1], which is the window T4's pre-birth restriction already
-    # uses. Never-treated persons have no birth, so they use the mean
-    # over their first three observed waves. THE TWO RULES ARE NOT THE
-    # SAME RULE and the asymmetry is stated rather than hidden: the
-    # comparison group's base is anchored on panel entry while the
-    # treated group's is anchored on the event. Both are pre-treatment
-    # for the persons they apply to, which is what the design needs.
+    # THE BASE WAGE. Treated persons use their own mean over k in [-3,-1],
+    # which is the window T4's pre-birth restriction already uses.
     .base_treat <- ev %>%
       filter(treated == 1, !is.na(k), k >= -3, k <= -1,
              !is.na(.data[[.wg_col]])) %>%
@@ -1115,27 +786,7 @@ if (exists("ev") && all(.t11_need %in% names(ev))) {
                 .b_lo, .b_hi))
     cat("  per person-year of released-time employer investment.\n")
 
-    # v2.5. THE THREE FIGURES SECTION 6.1 QUOTES, WRITTEN RATHER THAN READ
-    # OFF A CONSOLE.
-    #
-    # T11_investment_by_k.csv carries bounds by horizon and sex and nothing
-    # else, so two of the three dollar figures in that section could not be
-    # recovered from any artefact: an audit that went looking for the median
-    # dose and the birth-wave withdrawal found neither at cell level nor
-    # under any aggregation of the by-k table, because a cell table cannot
-    # hold a person-level median and does not carry a difference.
-    #
-    # THE PRE-BIRTH PAIR IS ALSO WRITTEN, and with the weighting named.
-    # Reconstructing it from the by-k file came within about five dollars
-    # under several defensible aggregations and matched none of them, which
-    # is what happens when a mean over pooled person-waves is compared with
-    # a mean of horizon means. This is the pooled one, over the rows below.
-    #
-    # THE MEDIAN IS OVER TRAINED PERSON-WAVES, not over all of them. A
-    # median including the untrained is zero by construction, since most
-    # person-waves carry no training at all, so the quantity Section 6.1
-    # calls a dose is conditional on a dose existing. Both are written so
-    # the text cannot quote one while meaning the other.
+    # The three dose figures, written to a file.
     .dose <- .pre %>% filter(rel_hours_hi > 0)
     .med_lo <- stats::median(.dose$inv_lo, na.rm = TRUE)
     .med_hi <- stats::median(.dose$inv_hi, na.rm = TRUE)
@@ -1160,26 +811,8 @@ if (exists("ev") && all(.t11_need %in% names(ev))) {
                        " on %s rows at k = 0.\n"),
                 .w_lo, .w_hi, format(nrow(.k0), big.mark = ",")))
 
-    # v2.6. THESE ARE COMPANIONS, NOT THE PAPER'S FIGURES, and the first
-    # version of this block wrote them under the paper's names.
-    #
-    # The audit that prompted it found that the median dose and the
-    # birth-wave withdrawal could not be recovered from
-    # T11_investment_by_k.csv, which was true, and concluded they were
-    # never computed, which was false. Both are computed several hundred
-    # lines below, on different populations and different constructions:
-    # the dose the paper quotes is dollars per TRAINEE across the sample,
-    # not a median of the bounds among pre-birth mother-waves, and the
-    # withdrawal it quotes is incidence times that dose, not a difference
-    # of two means. Writing this pair as "median_dose_if_trained" and
-    # "birth_wave_withdrawal" put three numbers in a file named for the
-    # paper's dollars that were not the paper's dollars.
-    #
-    # So they keep names that say what they are, and the file itself is
-    # assembled at the point where the reported figures exist. A companion
-    # is worth having: the two constructions bracket each other, and a
-    # reader who meets $918 and $574-$1047 in the same appendix should be
-    # able to see which is which without re-deriving either.
+    # These are companions to the paper's figures, written under their own
+    # names.
     T11_PRE_LO <<- .b_lo; T11_PRE_HI <<- .b_hi
     T11_COMPANION <<- data.frame(
       quantity = c("median_bound_among_prebirth_trained_motherwaves",
@@ -1211,12 +844,10 @@ if (exists("ev") && all(.t11_need %in% names(ev))) {
     }
     
     # ---- the wage-contamination diagnostic ---------------------------
-    # READ THE DISTANCE, NOT THE COEFFICIENT. inv_now values the same
-    # hours at the contemporaneous wage, so the gap between it and inv_hi
-    # is the part of a naive dollar estimate that is the wage path rather
-    # than the training path. If that gap is large, a dollar measure
-    # built on contemporaneous wages would have reported the ordering
-    # result's two series as one.
+    # READ THE DISTANCE, NOT THE COEFFICIENT. inv_now values the same hours at
+    # the contemporaneous wage, so the gap between it and inv_hi is the part of
+    # a naive dollar estimate that is the wage path rather than the training
+    # path.
     .mn <- try(fixest::feols(.fml("inv_now"), data = .d11,
                              cluster = ~person_id, notes = FALSE,
                              warn = FALSE), silent = TRUE)
@@ -1226,14 +857,6 @@ if (exists("ev") && all(.t11_need %in% names(ev))) {
            status = "diagnostic (contamination only)")
     
     # ---- the heavy tail ----------------------------------------------
-    # Figure 3 shows training hours spanning three orders of magnitude,
-    # and a dollar measure inherits every bit of that. A mean in levels
-    # is therefore determined by which regime a person occupies, which is
-    # the reason the paper reports course counts as its dosage measure.
-    # Two responses, both reported: a 99th-percentile winsorisation in
-    # levels, and the inverse hyperbolic sine the earnings measure
-    # already uses. If the three disagree in sign, the levels arm is
-    # being driven by its tail and should not be quoted.
     .cap <- stats::quantile(.d11$inv_hi, 0.99, na.rm = TRUE)
     .d11 <- .d11 %>% mutate(
       inv_hi_w  = pmin(inv_hi, .cap),
@@ -1254,19 +877,6 @@ if (exists("ev") && all(.t11_need %in% names(ev))) {
     }
     
     # ---- WHERE THE TAIL COMES FROM -----------------------------------
-    # v2 OF THIS BLOCK. v1 compared the tail against every other row and
-    # reported median hours of 320 against 0, which is not a comparison:
-    # sixty-nine per cent of rows are non-trainees, so the body it
-    # compared against was made of zeros. Its automated rule then tested
-    # whether the tail exceeded three times a denominator of zero, which
-    # is true for any data whatever. A diagnostic that cannot fail is not
-    # a diagnostic. The contrast here is tail against TRAINEES.
-    #
-    # The loader settles one side of the question in advance:
-    # hourly_wage_clean is NA above $500 nominal, so the wage cannot
-    # carry a tail of its own and anything heavy in an hours-times-wage
-    # product has to be hours. Figure 3 names them, the 60-to-250-day
-    # programmes at the far end of a three-order-of-magnitude spread.
     .top <- .d11$inv_hi > .cap
     .pos <- .d11$inv_hi > 0
     if (sum(.top) > 20 && sum(.pos & !.top) > 20) {
@@ -1329,34 +939,6 @@ if (exists("ev") && all(.t11_need %in% names(ev))) {
     }
     
     # ---- THE DOSE ARM: THE ONLY REPORTABLE DOLLAR FIGURE --------------
-    # WHY THE LEVELS ARMS ABOVE ARE NOT IT. Section 4.3 already settled
-    # this for hours and the same argument holds once hours are priced: a
-    # mean over a distribution spanning three orders of magnitude is
-    # determined by which part of it a person occupies. The paper reports
-    # course counts for that reason and drops the conditional-hours
-    # regression outright rather than report its null. T11's inv_lo and
-    # inv_hi are that distribution multiplied by a wage, so they inherit
-    # the problem rather than solving it, and their MDEs say so: both are
-    # roughly twice their own point estimates.
-    #
-    # The winsorised arm is the paper's own logic applied, and it cannot
-    # be adopted here. It was fitted after the untrimmed arms were seen,
-    # it doubles the effect and halves the standard error, and choosing
-    # it on that basis is the selection the blinding exists to prevent.
-    #
-    # WHAT SURVIVES is a figure built from the identified margin and a
-    # dose that the tail cannot move:
-    #
-    #     withdrawal per mother-year = D(released-time incidence)
-    #                                  x median dollars per trainee
-    #
-    # The incidence effect is the paper's own extensive margin, which is
-    # identified and precise. The dose is a median rather than a mean, so
-    # the 320-hour programmes enter as one observation each rather than
-    # as a weight. The two multiply to a dollar figure whose sampling
-    # uncertainty is the incidence coefficient's, the dose being treated
-    # as a fixed descriptive constant. THAT SIMPLIFICATION IS STATED
-    # RATHER THAN HIDDEN: a correct interval would widen it.
     .d11$inv_any <- as.integer(.d11$inv_hi > 0)
     .m_ext <- try(fixest::feols(.fml("inv_any"), data = .d11,
                                 cluster = ~person_id, notes = FALSE,
@@ -1396,12 +978,7 @@ if (exists("ev") && all(.t11_need %in% names(ev))) {
                             "exceed their point estimates."),
                       .ext * .dose_med))
 
-        # v2.6. THE THREE FIGURES SECTION 6.1 QUOTES, IN A FILE. All three
-        # were computed here all along and none reached an artefact, so an
-        # audit looking for them in T11_investment_by_k.csv found a
-        # horizon profile that cannot hold a person-level median or a
-        # product of two scalars, and reasonably concluded they did not
-        # exist. A console line is not a record.
+        # The three figures, in a file.
         .t11 <- data.frame(
           quantity = c("prebirth_base_lower", "prebirth_base_upper",
                        "median_dose_per_trainee", "mean_dose_per_trainee",
@@ -1463,28 +1040,7 @@ if (exists("ev") && all(.t11_need %in% names(ev))) {
           filter(n >= FS_MIN_CELL),
         file.path(OUTDIR, "T11_investment_by_k.csv"), row.names = FALSE)
 
-    # --- THE FIVE COUNTS THIS BLOCK PRINTS AND HAS NEVER WRITTEN --------
-    #
-    # Three cat() calls above report the base-wage recovery, the rows it
-    # costs and the mixed-state share, and the manuscript quotes all five
-    # numbers in one paragraph: 9,315 of 10,650 persons, 1,798 of 56,309
-    # employed person-waves lost, 54,511 left, 6.1 per cent mixed. Check 9
-    # reported four of them as literals with no artefact behind them, and
-    # it was right: a console line is not an artefact. The fifth escaped
-    # notice only because 6.1 also appears in T7_indicator_coverage.csv on
-    # an unrelated indicator, which is the coincidence that check warns
-    # about.
-    #
-    # RECOMPUTED HERE, NOT CAPTURED FROM THE MESSAGES. The values are
-    # derived from the same objects the cat() calls use rather than parsed
-    # back out of formatted text, so a change to either the numbers or the
-    # wording cannot make the two disagree silently.
-    #
-    # THE RESTRICTION IS SELECTIVE and the comment above says so: a person
-    # with no valid pre-birth wage has no w_base and drops out, and the
-    # coverage gap that produces falls hardest on mothers. Writing the
-    # loss down is what lets the manuscript state its size rather than
-    # describe it.
+    # --- The five counts this block prints, also written to a file ---
     if (!isTRUE(TD_NO_WRITE))
       utils::write.csv(
         data.frame(
@@ -1535,38 +1091,13 @@ if (length(.fs_ledger)) {
     cat(sprintf("\nLedger: %s rows written to %s\n", nrow(.fs_led),
                 normalizePath(.f, mustWork = FALSE)))
 
-    # v2.8. MERGE INTO THE SHARED LEDGER HERE, because nothing else will.
-    #
-    # This file contributes thirty rows through report(), and every other
-    # contributor writes them out in 03_finish.R. This one has no
-    # finisher. Until now its rows reached training_ledger.csv only when a
-    # 03 module happened to run afterwards in the same warm session, which
-    # is not a mechanism: it is why three runs on 7 September left ninety
-    # rows where thirty belong, and why a clean RUN_ALL pass would have
-    # left none at all, since the driver runs 04 last and in its own
-    # process.
-    #
-    # SAME SEMANTICS AS 03_finish.R, deliberately: this module's tags win
-    # and every other tag carries forward. A module that rewrites its own
-    # rows must not delete anyone else's.
+    # MERGE INTO THE SHARED LEDGER HERE, because nothing else will.
     if (exists("td_put", mode = "function")) {
       .prev <- if (exists("td_has", mode = "function") && td_has("ledger"))
         td_get("ledger") else if (file.exists(file.path(OUTDIR, "training_ledger.csv")))
           utils::read.csv(file.path(OUTDIR, "training_ledger.csv"),
                           stringsAsFactors = FALSE) else NULL
       # AN UNTAGGED ROW CANNOT BE DE-DUPLICATED, SO IT CANNOT BE CARRIED.
-      # The exclusion below is by tag, and NA %in% anything is FALSE, so a
-      # row with no tag survives every pass and is re-bound on the next. It
-      # is a pure accumulator, and it ran: the T10 workplace-state rows
-      # reach the ledger with tag and n both NA, thirty of them became
-      # sixty and then ninety, and the shared file went 70 -> 100 across
-      # two passes of the same three stages. They look like data, with a
-      # label, a standard error and a status, which is why nothing caught
-      # it.
-      #
-      # Dropped and COUNTED. Keeping them doubles them; keeping the first
-      # needs an identity they do not have. Sixty rows leaving in silence
-      # would be the same failure in the other direction.
       .fs_drop_untagged <- function(x, where) {
         if (is.null(x) || !nrow(x)) return(x)
         if (!"tag" %in% names(x)) {
@@ -1589,18 +1120,7 @@ if (length(.fs_ledger)) {
         }
         x[!.b, , drop = FALSE]
       }
-      # THE TWO LEDGERS HAVE DIFFERENT SCHEMAS, and that is what "no tag
-      # column" meant. .fs_ledger builds rows with id, units and
-      # benchmark_female; training_ledger.csv calls them tag, unit and
-      # benchmark_f. Binding the two produced a frame where every 04 row
-      # had tag = NA, which is why they could never be excluded and why
-      # they accumulated. The names are mapped before anything else.
-      #
-      # AND THE EXTRA COLUMNS MUST NOT TRAVEL. .fs_ledger carries an
-      # `estimate` column; training_ledger.csv has none, deliberately,
-      # because it is written under blinding and a point estimate in it
-      # would defeat the whole arrangement. So the merge keeps only the
-      # columns the shared ledger already has, and says what it dropped.
+      # The two ledgers have different schemas, so rows are converted first.
       .fs_to_shared <- function(x) {
         if (is.null(x) || !nrow(x)) return(x)
         .ren <- c(id = "tag", units = "unit", benchmark_female = "benchmark_f")
@@ -1646,27 +1166,7 @@ if (length(.fs_ledger)) {
     try(td_put("ledger_04", .fs_led), silent = TRUE)
 
   # =====================================================================
-  # OWN-TIME DECOMPOSED: what Table 7's own-time arm actually contains
-  # ---------------------------------------------------------------------
-  # WAS Report_own_time_decomposition.R, folded in at v21.46. It read this
-  # module's ledger back off disk, which meant it needed a directory, and
-  # the directory it needed was not always the one 03's ledger was in. It
-  # resolved one path by looking for training_ledger.csv and then expected
-  # 04_financing_space_ledger.csv to be beside it; on the 27 August run 03
-  # had written to output/designs and 04 had inherited
-  # OUTDIR = figures_explore, so both files existed and the stage reported
-  # the 04 ledger missing. That sent the reader to re-run a module whose
-  # output was already on disk.
-  #
-  # Here .fs_led is in memory and there is no lookup to get wrong. Only
-  # 03's ledger still has to be found, and it is optional: without it the
-  # split still prints, it just cannot be reconciled against the published
-  # arm.
-  #
-  # THE EMPLOYED ARM is the frame Table 7's own-time row uses. The asked
-  # population is reported alongside rather than instead: the two differ by
-  # the employment routing, which is what Section 4.3 spends a page on, so
-  # showing one and not the other would hide it.
+  # OWN-TIME DECOMPOSED: what the own-time arm contains.
   .pull <- function(pre, st) {
     r <- .fs_led[.fs_led$id %in% paste0(pre, st), , drop = FALSE]
     if (!nrow(r)) return(NA_real_)
@@ -1792,12 +1292,7 @@ cat("\n--- 04_place_time_fees.R complete ---\n")
 
 # =====================================================================
 # CLOSE THE LOG
-# ---------------------------------------------------------------------
-# Close only what this file opened, then PROVE the stack is level. A
-# module that quietly changes its caller's sink depth produces a caller
-# whose output goes nowhere, which is the least diagnosable failure in
-# this pipeline: nothing errors, the run continues, and the log simply
-# stops. Warn loudly rather than let that recur.
+# Close only what this file opened, then PROVE the stack is level.
 # =====================================================================
 if (isTRUE(.fs_owns_sink)) fs_log_close()
 

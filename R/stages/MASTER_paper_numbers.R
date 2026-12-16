@@ -1,66 +1,6 @@
 # =============================================================================
-# MASTER_paper_numbers.R
-#
-# Registers the numbers MASTER_training_y.R produces or reads, so the paper
-# can quote them as \pn{key} rather than as typed copies. paper_numbers.R
-# explains the registry; this file only feeds it.
-#
-# MASTER sources this file once the panel is resolved and then calls one
-# function per block, each on results that already exist. A call that fails
-# prints why, and the run continues. Nothing here changes an estimate.
-#
-#   mpn_begin(panel)                  after td_frame() and the compat check
-#   mpn_module_csv("trpost"),
-#   mpn_module_csv("trwin")           after training_event_study.R
-#   mpn_module_csv("dose")            after paid_own_divergence.R
-#   mpn_module_csv("csatt"),
-#   mpn_module_csv("wptest")          after CS_event_study.R
-#   mpn_side(.te)                     in 8.2b, while .te is in memory
-#   mpn_place(.pl_ratio)              in 8.2b, after training_place_ratio.csv
-#   mpn_A5(.A5_PROFILE, .A5_COEFS)    in 8.3, before the two are removed
-#   mpn_hours(.hrs)                   in 9.3, after hours_robustness.csv
-#   mpn_ledger(LEDGER, BLIND_EST, .led_dir)   in PART 6A
-#   mpn_end()                         before the log closes
-#
-# Each part is written to output/numbers/MASTER_training_y__<part>.csv and is
-# replaced only when it is registered again, as in 05.
-#
-# THE KEYS
-#   trpost.<frame>.<sex>.<outcome>.{att,se,mde}       training_post_att.csv
-#   trwin.<frame>.<sex>.<outcome>.<k_lo>.<k_hi>.<column>   training_window_att.csv:
-#       the average over the window, its pre-birth base (base, n_base,
-#       base_pct) and the average as a percentage of that base (pct, pct_se,
-#       pct_lo, pct_hi), as in trwin.employed_only.women.any_training.0.2.pct
-#   dose.<arm>.<outcome>.<column>                      dosage_decomposition.csv
-#   csatt.<sex>.<outcome>.{att,se,mde}                 cs_post_period_att.csv
-#   wptest.<path>.<quantity>.<column>                  wage_path_tests.csv; the
-#       rows of the gap net of the lead drift carry their horizon, as in
-#       wptest.plain.gap_net_of_the_lead_drift_k10.estimate
-#   side.<arm>.<outcome>.<k>.<column>                  8.2b, both sexes and the
-#       gap by event time, unrounded; the training path of Figure 2 is
-#       side.employed_only.training_paid_time.<k>.gap. The gap is on common
-#       cohort weights; gap_separate is the arms' own-weight difference
-#   csatt.<row>.<outcome>.att, for row in gap_separate, gap_average,
-#       gap_minimum, gap_composition, support_dropped_women and
-#       support_dropped_men: the headline under each weighting scheme,
-#       from the extra rows CS_event_study.R writes to cs_post_period_att.csv
-#   place.<arm>.<pair>.<k_lo>.<k_hi>.<column>          training_place_ratio.csv
-#   A5prof.<years>.<column>, A5coef.<sex>.<column>,
-#   A5tilt.women_minus_men.{slope,slope_se,slope_t}    8.3
-#   hoursarm.<A to E>.{est,se,t,mde,n,persons}         9.3
-#   ledger.<tag>.{est,se,t,p,mde,n,benchmark,benchmark_f}
-#   ledgersum.dagger.{n,mde_min,mde_max}               PART 6A
-#
-# WHEN A NUMBER IS LEFT OUT
-#   A module's csv is registered only if this run wrote it. Otherwise its part
-#   keeps its previous registration, with the build tag of the run that made
-#   it, so pn_write_tex() still catches a part from an older build.
-#   The ledger is read, not written, by MASTER: 03a, 03b and 03c write it, and
-#   a row can be carried from an earlier pass. A ledger row is registered only
-#   if the module that wrote it ran after the panel file was built, judged by
-#   that module's training_ledger_<module>.csv. Rows that fail are named in the
-#   log. If the panel file was only copied, not rebuilt, set
-#   options(master_pn_ledger_any_age = TRUE) before running MASTER.
+# MASTER_paper_numbers.R registers the numbers that MASTER_training_y.R
+# produces or reads, block by block, so the manuscript can quote them as keys.
 # =============================================================================
 
 suppressPackageStartupMessages(library(dplyr))
@@ -185,17 +125,7 @@ mpn_module_csv <- function(part) {
 
 # ---- 8.2b: which side moves, unrounded ---------------------------------------------
 # The same table as training_decomposition.csv, built from .te before the
-# rounding to four decimals that file applies. The training path of the
-# timing figure is the gap row of employed_only training_paid_time, so it is
-# registered here, by arm and outcome, rather than from timing_paths.csv.
-#
-# v-cw. THE GAP IS ON COMMON COHORT WEIGHTS. training_event_study.R now writes
-# "<arm> gap <outcome>", the women-minus-men difference formed inside each
-# cohort-by-event cell and averaged on pooled cell counts. side.*.gap and
-# side.*.gap_se read it, and so does mpn_place() through .MPN$side. The
-# difference of the two arms, each on its own weights, is kept as
-# side.*.gap_separate. mothers and fathers are within-sex comparisons and
-# keep their own weights.
+# rounding to four decimals that file applies.
 mpn_side <- function(te) {
   if (!is.list(te) || is.null(names(te))) {
     cat("  paper numbers: .te is not in memory, so side is not registered.\n")

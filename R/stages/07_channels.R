@@ -1,102 +1,24 @@
 # =============================================================================
-# 07_channels.R  -  the estimates the v7 draft adds
-#
-# v-v7, 7 December 2026: new script, for Motherhood_training_v7.tex.
-# v-v7b, 7 December 2026: after the first run on HILDA, the draft types its
-# readings, so the word keys give way to the TEXT CHECKS at the end; the key
-# check reads every draft beside tables/, not only the newest. No number
-# changes.
-# v-v7c, 7 December 2026: after the figures from the first run, the draft
-# reads the job outcomes against their leads (mothers' job changes dip
-# around the birth) and says more about Figures 1 and 2. Blocks C and J
-# keep the path summaries those readings rest on, and the TEXT CHECKS test
-# them. No number changes and no new keys, so the registry of the first
-# run still compiles the draft. A run of some blocks only (V7_BLOCKS) now
-# carries the other blocks' keys instead of dropping them.
-# v-v9, 14 December 2026: for Motherhood_training_v9.tex. Four new blocks
-# (G, Q, L, T, below); Figures 1 and 2 draw the workplace item, as the
-# tables do; block H skips its bootstrap when block Q runs; the TEXT
-# CHECKS test the v9 readings.
-# v-v9c, 14 December 2026: the TEXT CHECKS test the readings of the
-# submitted v9 text, which changed after the HILDA run of 14 December
-# (the selection bounds, Figures 1 and 2, the hours shares and the contrast
-# at given hours), and name its sections. Blocks C, G and Q keep the values
-# the new rows read. No number changes and no new keys.
-#
-# WHAT IT ADDS. One block per result the v7 text quotes that no earlier
-# stage computes. Each block registers its numbers as v7.* keys for \pn{}
-# and writes a csv to output/diagnostics/channels/:
-#   S  second births: the dating rule, the share of parents with a second
-#      child by event time, and the frame censored at a second birth
-#   C  the headline censored at a second birth; the paths Figures 1 and 2
-#      draw, censored and not, and the training path with age effects
-#   I  the index scale: the stacked logit with person means (equation 8)
-#   H  hours: post-birth person-waves reweighted to the pre-birth hours
-#      distribution (DiNardo, Fortin and Lemieux 1996), person bootstrap
-#   J  job stage: three job outcomes, established jobs, a tenure
-#      adjustment, and the split by tenure before the birth
-#   X  the sharpest test: same employer, same hours band, no leave
-#   R  the recovery test censored at a second birth
-#   P  anticipation: k = -3 as the reference period
-#   W  wages censored at a second birth; the return to a year with
-#      paid-time training; the wage gap the missed training implies
-#   B  validated births, and the table of censored estimates
-#   G  the log-odds contrast between the margins at given hours
-#   Q  every hours share on one estimator and one sample, with a person
-#      bootstrap
-#   L  bounds for selection into employment on the training estimate
-#   T  Table 1 on the event-study roster, before and after the birth
-#
-# EVERYTHING HERE IS POST-HOC. It was designed for the revision of
-# December 2026, after the earlier estimates were seen.
-#
-# INPUTS
-#   handoff/ev.rds                        03a_design_audit.R
-#   output/results/cs_post_period_att.csv CS_event_study.R: the headline the
-#                                         uncensored fit must reproduce
-#   output/results/training_event_study_results.rds
-#                                         the training path the text quotes,
-#                                         against which Figure 1 is checked
-#   output/diagnostics/mechanisms/R6_wage_paths.csv
-#                                         05: the wage gap the bound is read
-#                                         against
-#   output/numbers/*.csv                  earlier stages' keys, for the
-#                                         reproduction checks (R1R4, R1rec,
-#                                         trpost, Grown)
-#   output/designs/empcheck_B_validated_births.csv
-#                                         employer_profile_checks.R, when it wrote one
-# Every input but ev is optional: without it, the check it serves is skipped
-# and says so. A check that fails prints *** and the run carries on.
-#
-# OUTPUTS
-#   output/numbers/07_channels.csv     the v7.* keys; paper_tables.R
-#                                         writes them into paper_numbers.tex
-#   output/tables/v7_*.tex                three table fragments, which
-#                                         paper_tables.R syncs to the paper
-#   figures/v7_*.pdf                      four figures, in the paper's folder
-#   output/diagnostics/channels/*.csv  every table behind the keys
-# The summary at the end lists any block that failed and every \pn{v7.*}
-# key that a Motherhood_training*.tex beside tables/ uses and this run did
-# not register; the compile stops on such a key. Its TEXT CHECKS then test
-# the readings the v7 draft types ("almost unchanged", "about half the
-# fall", "not distinguishable from zero"), each against the result it
-# reads, and print *** for any reading a new run no longer supports.
-#
-# SETTINGS (environment variables)
-#   V7_BOOT_B   person-bootstrap replicates for block H. Default 199;
-#               RR_BOOT_B is used when V7_BOOT_B is unset; 0 skips it, and
-#               the bootstrap keys are then missing. The bootstrap takes
-#               most of the run time.
-#   V7_BLOCKS   which blocks to run: all (default), or a list such as S,C,H.
-#               S and C always run, because the others read their frames.
-#               The skipped blocks' keys are carried from the last registry.
-#   V7_W_CAP    cap on the hours weights in block H (default 10)
-#   V7_Q_BOOT_B person-bootstrap replicates for block Q (default V7_BOOT_B;
-#               0 skips it). When block Q runs, block H skips its own.
-#
-# RUN after 06_inference.R and before RUN_FIGURES_PAPER.R and
-# paper_tables.R:   source("07_channels.R")
-# apply_v7_stage.R adds it to RUN_ALL.R and run_all.R as stage 07.
+# 07_channels.R estimates the channels the revised text quotes. Each block
+# registers its numbers as v7.* keys and writes a csv to
+# output/diagnostics/channels/. V7_BLOCKS runs some blocks only; the others
+# keep the keys of their last run. Everything here is post hoc: it was designed
+# for the revision of December 2026, after the earlier estimates were seen.
+# Blocks: S second births; C the headline censored at a second birth, and the
+# paths that Figures 1 and 2 draw; I the index scale, a stacked logit with
+# person means; H hours, reweighted to pre-birth hours, with a person
+# bootstrap; J job stage; X the sharpest test (same employer, same hours band,
+# no leave); R the recovery test censored at a second birth; P anticipation,
+# with k = -3 as the reference; W wages, the return to training and the
+# illustrative wage gap; B validated births and the censored estimates; G the
+# log-odds contrast at given hours; Q every hours share on one estimator and
+# one sample, with a person bootstrap; L bounds for selection into employment,
+# which the paper does not report; T Table 1 on the event-study roster.
+# Inputs: handoff/ev.rds is required; the other inputs are optional, and a
+# check whose input is missing says so and is skipped. Outputs:
+# output/numbers/07_channels.csv (the v7.* keys), the ch_ table fragments and
+# figures, and output/diagnostics/channels/. The TEXT CHECKS at the end test
+# the readings of the submitted text.
 # =============================================================================
 
 suppressPackageStartupMessages({
@@ -332,11 +254,7 @@ v7_lincom <- function(m, w) {
 
 # Sun-Abraham, fitted as 05's rr_sa() fits it: person and wave effects,
 # clustered on the person, and, when k_lo and k_hi are given, the periods
-# outside [k_lo, k_hi] binned at each end. With k_lo = NA nothing is binned,
-# which is what CS_event_study.R and training_event_study.R estimate: their
-# bin.rel list names periods the data do not hold, fixest stops on it, and
-# both scripts fall back to the unbinned fit. ref_p moves the omitted
-# period; iid skips the clustered covariance, as the bootstrap fits do.
+# outside [k_lo, k_hi] binned at each end.
 v7_sa <- function(d, y, k_lo = NA_integer_, k_hi = NA_integer_, fe = "person_id + wave",
                   w = NULL, ref_p = -1L, iid = FALSE) {
   rel <- d$wave[d$cohort < 10000] - d$cohort[d$cohort < 10000]
@@ -437,16 +355,10 @@ v7_base <- function(d, y)
 
 # =============================================================================
 # S. SECOND BIRTHS
-# =============================================================================
-# A second birth is dated to the first wave after the first birth in which
-#   (a) the count of the parent's own children reaches one more than the
-#       count at the first birth (two, or three after twins), or
-#   (b) from two waves after the first birth on, the life-event item reports
-#       a new child.
-# A report one wave after the first birth is not counted on its own: it may
-# be the first birth reported late, or twice by interviews less than twelve
-# months apart. The count is the larger of children ever had and own
-# children, resident or not, whichever is answered.
+# A second birth is dated to the first wave after the first birth in which (a)
+# the count of the parent's own children reaches one more than the count at the
+# first birth (two, or three after twins), or (b) from two waves after the
+# first birth on, the life-event item reports a new child.
 v7_block("S: second births", local({
   tr <- v7_ev[v7_ev$treated == 1 & !is.na(v7_ev$k), , drop = FALSE]
   cc <- intersect(c("total_children_ever_had", "total_own_children"), names(tr))
@@ -522,11 +434,6 @@ v7_emp_c <- v7$emp_c; v7_ev_c <- v7$ev_c
 
 # =============================================================================
 # C. THE HEADLINE AND THE PATHS, CENSORED AND NOT
-# =============================================================================
-# The headline is workplace paid-time training on the employed (Table 2).
-# v-v9, 14 December 2026: the figures draw it too; before v9 they drew
-# paid-time training at any place;
-# each path is unbinned and drawn from -8 to +9.
 V7_FIG_K <- -8:9
 v7_win <- function(g, ks) v7_window(g, ks)            # simple mean of the path over ks
 v7_block("C: headline and paths, censored at a second birth", local({
@@ -585,7 +492,7 @@ v7_block("C: headline and paths, censored at a second birth", local({
   pa <- if (all(is.na(v7_emp$AGE))) NULL else
     v7_gap(v7_emp[!is.na(v7_emp$AGE), ], y_fig, fe = "person_id + wave + AGE")
   v7$p_unc <- pu; v7$p_cen <- pc; v7$p_age <- pa
-  # v-v9, 14 December 2026: what Section 5.2 reads off Figure 1's solid line.
+  # what Section 5.2 reads off Figure 1's solid line.
   if (!is.null(pu)) {
     pth <- pu$path
     a0 <- v7_at(pu$g, 0)
@@ -645,7 +552,7 @@ v7_block("C: headline and paths, censored at a second birth", local({
            note = "last horizon up to 9 at which the censored path clears the 5 percent level")
     v7_reg("v7.cens.nsig09", length(s), 0,
            note = "horizons 0..9 at which the censored path clears the 5 percent level")
-    # v-v9c, 14 December 2026: Section 5.2 says the dashed line stays close to
+    # Section 5.2 says the dashed line stays close to
     # the solid one through the second year, then is noisier and mostly above
     # it. Keep the largest distance through k = 2 in the dashed line's own
     # standard errors; from k = 3, the share of horizons at which it lies
@@ -676,7 +583,7 @@ v7_block("C: headline and paths, censored at a second birth", local({
       m <- m[m$event_time %in% V7_FIG_K, ]
       v7_reg("v7.fig.age.maxdiff", max(abs(m$gap_all - m$gap_age)), 3,
              note = "largest distance between the age-effects line and the solid line, k = -8..9")
-      # v-v9c, 14 December 2026: Section 5.2 says the dotted line stays close
+      # Section 5.2 says the dotted line stays close
       # to the solid one; keep the largest distance in its own standard errors.
       ok <- is.finite(m$se_age) & m$se_age > 0
       v7_keep("age_maxz", if (any(ok))
@@ -736,14 +643,8 @@ v7_block("C: headline and paths, censored at a second birth", local({
 
 # =============================================================================
 # I. THE INDEX SCALE
-# =============================================================================
-# The model compares the shift in log-odds of paid-time training with that
-# of own-time training when no paid-time training took place (Section 3).
-# The stack therefore pairs workplace paid time with workplace own time
-# ALONE; the pair Table 2 uses, which counts own time taken beside paid
-# time, is fitted beside it. A logit with person-by-outcome effects would
-# drop every person-outcome with no variation, most own-time ones, so the
-# person effects enter as Mundlak means of the time-varying regressors.
+# The model compares the shift in log-odds of paid-time training with that of
+# own-time training when no paid-time training took place (Section 3).
 if (v7_run("I")) v7_block("I: index scale, stacked logit with person means", local({
   one <- function(e, o, label) {
     d <- v7_emp[!is.na(v7_emp[[e]]) & !is.na(v7_emp[[o]]), , drop = FALSE]
@@ -802,16 +703,9 @@ if (v7_run("I")) v7_block("I: index scale, stacked logit with person means", loc
 
 # =============================================================================
 # H. HOURS: REWEIGHTING TO PRE-BIRTH HOURS
-# =============================================================================
-# Each parent's post-birth person-waves are reweighted so that, at every
-# event time, their usual weekly hours follow the distribution their sex
-# had in the three waves before the birth (in the five bands of 05's R7).
-# The weight on band b at event time k is p_pre(b) / p_k(b), by sex, with
-# k >= 8 pooled as the headline bins it; weights are capped at V7_W_CAP.
-# Never-treated person-waves and pre-birth ones keep a weight of one. The
-# reweighted Sun-Abraham average is the fall had hours stayed where they
-# were, IF hours move training for mothers after a birth as they do before
-# it. The person bootstrap recomputes the weights in every replicate.
+# Each parent's post-birth person-waves are reweighted so that, at every event
+# time, their usual weekly hours follow the distribution their sex had in the
+# three waves before the birth (in the five bands of 05's R7).
 v7_dfl_w <- function(d, cap = V7_W_CAP) {
   d$w_dfl <- 1; d$capped <- FALSE
   for (sx in c(0, 1)) {
@@ -860,7 +754,7 @@ if (v7_run("H")) v7_block("H: hours, reweighted to pre-birth hours", local({
     }
     out
   }
-  # v-v9, 14 December 2026: block Q bootstraps every share, this one too.
+  # block Q bootstraps every share, this one too.
   res <- run(v7_emp, if (v7_run("Q")) 0L else V7_BOOT_B)
   rc  <- tryCatch(run(v7_emp_c, 0L), error = function(e) NULL)
   v7$dfl <- res; v7$dfl_c <- rc
@@ -902,16 +796,8 @@ if (v7_run("H")) v7_block("H: hours, reweighted to pre-birth hours", local({
 
 # =============================================================================
 # J. JOB STAGE
-# =============================================================================
-# Training is front-loaded in a job, and employer tenure changes within
-# person, so person effects do not absorb the stage of the job. Four pieces:
-#   (1) event studies, mothers minus fathers, of starting a new job (tenure
-#       under a year), of employer tenure, and of changing employer;
-#   (2) the headline on established jobs, tenure of two years or more;
-#   (3) the headline net of tenure, with tenure gradients estimated within
-#       person on the never-treated, by sex (05's R7 transport, for tenure);
-#   (4) the fall for mothers who started their job within two years before
-#       the birth against those with longer tenure, both against fathers.
+# Training is front-loaded in a job, and employer tenure changes within person,
+# so person effects do not absorb the stage of the job.
 if (v7_run("J")) v7_block("J: job stage", local({
   if (all(is.na(v7_emp$TEN))) stop("tenure_employer is not on ev")
   d <- v7_emp
@@ -1039,15 +925,11 @@ if (v7_run("J")) v7_block("J: job stage", local({
 
 # =============================================================================
 # X. THE SHARPEST TEST: SAME EMPLOYER, SAME HOURS BAND, NO LEAVE
-# =============================================================================
 # Post-birth person-waves, of mothers and of fathers alike, are kept only if
-# the parent has not changed employer since the birth (block F's two rules:
-# no reported job change and no fall in tenure), works in the same band of
-# usual weekly hours as in the last employed wave before the birth, and
-# took no paid parental, family or unpaid leave in the last twelve months.
-# Pre-birth and never-treated person-waves are all kept. Every condition is
-# an outcome of the birth, so the comparison locates the fall; it does not
-# estimate a causal share.
+# the parent has not changed employer since the birth (block F's two rules: no
+# reported job change and no fall in tenure), works in the same band of usual
+# weekly hours as in the last employed wave before the birth, and took no paid
+# parental, family or unpaid leave in the last twelve months.
 v7_sharp <- function(d) {
   q <- d$post == 0 | (d$moved == 0 & d$tn_drop == 0 & !is.na(d$HB) & !is.na(d$HB_pre) &
                         as.character(d$HB) == d$HB_pre & !is.na(d$LEAVE) & d$LEAVE == 0)
@@ -1493,14 +1375,10 @@ v7_block("Table fragments", local({
 
 # =============================================================================
 # G. THE INDEX SCALE AT GIVEN HOURS
-# =============================================================================
-# Block I's stacked logit (equation 8), fitted three more ways on the
-# employed person-waves whose hours are known: as they are, reweighted to
-# the pre-birth hours distribution with block H's weights, and on full-time
-# person-waves only. The coefficient on post_f_src is the gap between the
-# shift in log-odds of paid-time training and that of own-time training,
-# mothers against fathers. A gap that survives at given hours is a fall in
-# paid-time training that the hours change does not carry.
+# Block I's stacked logit (equation 8), fitted three more ways on the employed
+# person-waves whose hours are known: as they are, reweighted to the pre-birth
+# hours distribution with block H's weights, and on full-time person-waves
+# only.
 v7_idx <- function(d, e, o, w = NULL) {
   d <- d[!is.na(d[[e]]) & !is.na(d[[o]]), , drop = FALSE]
   if (!is.null(w)) d <- d[is.finite(d[[w]]) & d[[w]] > 0, , drop = FALSE]
@@ -1562,26 +1440,15 @@ if (v7_run("G")) v7_block("G: index scale at given hours", local({
     v7_keep(sprintf("gidx_%s_%s", tab$pair[i], tab$version[i]), tab$beta[i])
     v7_keep(sprintf("gidx_%s_%s_se", tab$pair[i], tab$version[i]), tab$beta_se[i])
     v7_keep(sprintf("gidx_%s_%s_own", tab$pair[i], tab$version[i]), tab$own[i])
-    # v-v9c, 14 December 2026: own time's SE, for the reading in 6.1 and 6.5.
+    # own time's SE, for the reading in 6.1 and 6.5.
     v7_keep(sprintf("gidx_%s_%s_own_se", tab$pair[i], tab$version[i]), tab$own_se[i])
   }
 }))
 
 # =============================================================================
 # Q. HOURS: EVERY SHARE ON ONE ESTIMATOR AND ONE SAMPLE
-# =============================================================================
 # 05's R7 removes what hours predict from the static estimate; block H
-# reweights the Sun-Abraham one. Here all four methods start from the same
-# Sun-Abraham average on the same employed person-waves with hours known:
-#   dfl5      block H: reweighted to pre-birth hours, five bands
-#   dfl11     the same with eleven bands, so that cuts within a band of five
-#             count as hours, not as "given hours"
-#   transport 05's R7: training less what hours predict for the never-treated
-#   gest      05's R7: the same with the hours response fitted on everyone,
-#             the birth indicator held in the first stage
-# The share is 1 - (estimate net of hours) / (estimate on the same sample),
-# over all post-birth years (k0) and from the second year (k2). The person
-# bootstrap re-estimates the weights and the first stages in each replicate.
+# reweights the Sun-Abraham one.
 V7_Q_BOOT_B <- v7_int_env("V7_Q_BOOT_B", V7_BOOT_B)
 V7_HB11_CUT <- c(-Inf, 8, 15, 20, 24, 29, 34, 37, 40, 44, 49, Inf)
 v7_dfl_band <- function(d, band, cap = V7_W_CAP) {
@@ -1702,7 +1569,7 @@ if (v7_run("Q")) v7_block("Q: hours, every share on one estimator and sample", l
       v7_reg(paste0(s, ".lo.pct"), r$lo, 0, 100, note = "bootstrap percentile")
       v7_reg(paste0(s, ".hi.pct"), r$hi, 0, 100, note = "bootstrap percentile")
       v7_keep(sprintf("hshare_%s_%s", m, w), r$share)
-      # v-v9c, 14 December 2026: the interval ends, for the reading in 6.1.
+      # the interval ends, for the reading in 6.1.
       v7_keep(sprintf("hshare_%s_%s_lo", m, w), r$lo)
       v7_keep(sprintf("hshare_%s_%s_hi", m, w), r$hi)
     }
@@ -1727,19 +1594,7 @@ if (v7_run("Q")) v7_block("Q: hours, every share on one estimator and sample", l
 
 # =============================================================================
 # L. SELECTION INTO EMPLOYMENT: BOUNDS ON THE TRAINING ESTIMATE
-# =============================================================================
-# The headline conditions on employment, which the birth moves. The bounds
-# follow CS_event_study.R's for wages (Online Appendix F), so the paper can
-# describe both once. At each horizon, p is the fall in mothers' employment
-# relative to fathers' (the Sun-Abraham employment gap, floored at zero), q is
-# p over the employed share of mothers at that horizon, and the observed
-# training gap is shifted by what trimming a share q of employed mothers'
-# training does to their mean: trimming trainers first gives the lower bound,
-# trimming non-trainers first the upper. Training is 0 or 1, so the trimmed
-# means have a closed form. The pooled bound uses the post-birth average.
-# The second half asks which way selection runs: did the mothers who stayed
-# in work through the first years train more before the birth than those
-# who left?
+# The headline conditions on employment, which the birth moves.
 v7_trim01 <- function(m, q) c(top = max(0, m - q) / (1 - q), bot = min(1, m / (1 - q)))
 if (v7_run("L")) v7_block("L: selection into employment, bounds on the training estimate",
                           local({
@@ -1788,12 +1643,7 @@ if (v7_run("L")) v7_block("L: selection into employment, bounds on the training 
   }
   v7_keep("lee_lo", pool[["lo"]]); v7_keep("lee_hi", pool[["hi"]])
 
-  # Who stays. Mothers with an employed wave in k = -3..-1 and a wave observed
-  # in k = 0..3: those employed in every such wave ("stayed") against the
-  # others ("left"). Person fixed effects absorb differences in levels, so
-  # what matters for the estimate is selection on the change: among mothers
-  # employed again at k = 4..7, did those who left lose more training,
-  # against their own pre-birth rate, than those who stayed?
+  # Who stays.
   pre <- v7_emp %>% filter(treated == 1, female == 1, !is.na(k), k >= -3, k <= -1) %>%
     group_by(person_id) %>%
     summarise(e1_pre = mean(E1), ft_pre = mean(ft, na.rm = TRUE), .groups = "drop")
@@ -1851,11 +1701,9 @@ if (v7_run("L")) v7_block("L: selection into employment, bounds on the training 
 
 # =============================================================================
 # T. TABLE 1: THE EVENT-STUDY ROSTER
-# =============================================================================
-# The people and person-waves the event study uses, before the birth (k from
-# -3 to -1, the window of the pre-birth bases) and after it (k >= 0), beside
-# the never-treated. Every row but the employment rate is over employed
-# person-waves, the headline's sample.
+# The people and person-waves the event study uses, before the birth (k from -3
+# to -1, the window of the pre-birth bases) and after it (k >= 0), beside the
+# never-treated.
 if (v7_run("T")) v7_block("T: Table 1 on the event-study roster", local({
   pick <- function(d, g) switch(g,
     men   = d$treated == 0 & d$female == 0,
@@ -1923,12 +1771,10 @@ if (v7_run("T")) v7_block("T: Table 1 on the event-study roster", local({
 
 # =============================================================================
 # SUMMARY
-# =============================================================================
 # A run of some blocks only (V7_BLOCKS) carries the keys of the blocks it
 # skipped from the previous registry. pn_flush() replaces the registry, so
-# without this a quick run of S,C,J would drop the H keys and the draft
-# would stop compiling. The carried rows keep their build tag, so
-# pn_write_tex() still stops if they predate the current build.
+# without this a quick run of S,C,J would drop the H keys and the draft would
+# stop compiling.
 if (!"ALL" %in% V7_BLOCKS) {
   v7_old <- file.path(PN_DIR, "07_channels.csv")
   if (file.exists(v7_old)) {
@@ -2001,7 +1847,7 @@ v7_r14 <- v7_pn_value("R14.a_all_parents_kge2.E1.post_f.est") /
   v7_pn_value("R1R4.all.kge2.E1.paid_time_workplace_the_paper_s_measure.est")
 v7_lv  <- c(v7_pn_value("R15.a_no_leave_in_the_year.E1.post_f.all.kge0.TRUE.est"),
             v7_pn_value("R15.a_no_leave_in_the_year.E1.post_f.all.kge0.TRUE.se"))
-# v-v9c, 14 December 2026: the rows test the readings of the submitted v9
+# the rows test the readings of the submitted v9
 # text, and the where column names its sections. After the run of 14
 # December the text changed its readings of the selection bounds, Figures 1
 # and 2, the hours shares and the contrast at given hours.

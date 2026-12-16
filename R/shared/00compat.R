@@ -1,46 +1,7 @@
 # =====================================================================
-# 00_compat_v21.R -- GUARDS FOR THE ESTIMATION STAGE
-#
-# Sourced at the top of every script that reads a v21 panel:
-#
-#   source("00_compat_v21.R")
-#   panel <- readRDS("hilda_panel_data_W12_W24_slim.rds")
-#   panel <- compat_panel_check(panel)
-#
-# WHAT THIS FILE IS FOR. The loader can label a regime; it cannot know
-# whether the script reading the panel is about to pool across one. Five
-# restrictions were settled off the v20 log, and each of them is a rule
-# about a SPECIFICATION rather than about a column:
-#
-#   firm size      one regime at a time, never across wave 22
-#   education      wave 24 is a composition break, not a trend, and the
-#                  two study items are on a different instrument there
-#   interruption   the within-person flow, never the level
-#   superannuation household aggregate, so no individual comparison
-#   wealth         waves 14, 18 and 22 and nowhere else
-#   experience     the same recall vintage as the interruption levels,
-#                  under a name this file used not to know (v21.6)
-#   training gate  the _any indicators read a never-asked person-wave as
-#                  a training zero; the _obs twins do not (v21.6)
-#
-# A NOTE ON WHAT A GUARD CANNOT DO. Every function here is passive: it
-# fires when a script calls it and is inert otherwise. The v21 scan found
-# 03_training_designs.R naming compat_panel_check, require_cols and
-# assert_no_olf_level in its GUARD_MUST_DEFINE vector and then calling
-# only the first, so two of the three have never fired anywhere. Adding a
-# name to OLF_LEVEL_VARS does nothing for a script that does not call the
-# guard. compat_guard_coverage() at the foot of this file reports which
-# guards a script actually invokes, so that gap is visible rather than
-# assumed away.
-#
-# Everything here is mechanical: it checks a frame against a rule and
-# stops. What is NOT mechanical, and is therefore left to the analyst,
-# is the pregnancy-versus-birth decision at each of the call sites that
-# still use the names v17 removed. A default there would be a silent
-# answer to a substantive question, so event_col() stops until the site
-# is registered in EVENT_SITE_DECISIONS below.
-#
-# Nothing in this file loads data, estimates anything, or writes to disk.
+# 00compat.R: guards for the estimation stage, sourced by every script that
+# reads the panel. Each guard stops, or warns, when a script uses a column in a
+# way the panel cannot support.
 # =====================================================================
 
 # ---- contract -------------------------------------------------------
@@ -55,147 +16,27 @@ if (!exists("td_frame", mode = "function")) {
          "safe without it.", call. = FALSE)
   source("00_contract.R")
 }
-# v21.7. THIS FILE NO LONGER OPENS A LOG.
-#
-# It called td_log_open() here and td_log_close() at the foot, and that
-# combination hung a master run for three hours. td_log_close() prints its
-# completion banner and THEN unwinds the sinks, and the pre-fix unwind
-# looped on sink.number(type = "message") > 0 - a connection number that
-# FLOORS AT 2, because stderr is connection 2, so the loop could not
-# terminate. Every log in that run ended on "00compat.R completed in 0s",
-# which is the last line printed before the spin.
-#
-# The loop is fixed in 00_contract.R. Both calls are removed anyway,
-# because the fix makes the hang impossible while the calls remain wrong:
-#
-#   THIS FILE IS ALWAYS SOURCED, NEVER RUN ALONE. Every script that needs
-#   the guards sources it, so a log of its own splits one run's record
-#   across two files and produces a six-line artefact for a file whose
-#   entire output is one line. Inheriting the caller's sink is what it
-#   wanted all along.
-#
-# Run standalone, its output goes to the console, which is correct for a
-# file that prints one line.
 
 
 suppressPackageStartupMessages(library(dplyr))
 
 # ---------------------------------------------------------------------
-# CONSTANTS. Same values as the loader. The panel carries them as an
-# attribute, and compat_panel_check() compares the two rather than
-# trusting either copy, because two constants that can disagree are
-# worse than one that can be wrong.
-# ---------------------------------------------------------------------
-# The guards are compatible with a RANGE of panel builds, not one string.
-# A build that adds a diagnostic and no columns leaves the schema alone,
-# so warning on it would be the same false alarm this file exists to
-# prevent. The range is set below at COMPAT_MIN_PANEL_TAG.
-#
-# THIS CONSTANT IS THE VERSION OF THE GUARDS, NOT OF THE PANEL, and it is
-# deliberately manual. Every message that uses it asserts something about
-# THIS FILE: "rebuild with the v21.6 loader", "in the compat file
-# (v21.6)". Syncing it to whatever panel arrives would make the
-# "predates" warning unfireable and turn "one of the two is stale" into a
-# comparison of a value with itself. A guard whose reference updates
-# itself is not a guard.
+# CONSTANTS. Same values as the loader. The panel carries them as an attribute,
+# and compat_panel_check() compares the two rather than trusting either copy,
+# because two constants that can disagree are worse than one that can be wrong.
 COMPAT_BUILD_TAG             <- "v21.6"
-# v21.5 and v21.6 both REQUIRE a rebuild: the variable map changed in
-# each, so an older panel is a different dataset rather than an older
-# edition of the same one. Accepting an older tag silently would be the
-# false reassurance this file exists to prevent.
-#
-# v21.5 is NOT in the set. v21.6 adds jttrwrk and seven derived columns,
-# and the guards below reference four of them by name, so a v21.5 panel
-# and these guards disagree about what the frame contains. That is the
-# same test v21 failed and for the same reason.
-#
-# v21.7 and v21.8 ARE in the set, and for the opposite reason. Neither
-# touches the variable map, a derived column, or the final select: both
-# are reporting-only builds that leave analysis_sample byte-identical to
-# v21.6 except for build_tag and a larger training_gate_facts attribute.
-# A panel written by any of the three carries the same columns with the
-# same values, so refusing v21.7 or v21.8 would be a false negative.
-#
-# The extra facts v21.8 attaches, and which this file now reads:
-#   rate_obs_nonemployed    jttpewt among the non-employed WHO WERE
-#                           ASKED. The measured answer to whether the
-#                           structural zero is a true zero.
-#   implied_understatement  never-asked non-employed times that rate.
-#   structural_zero_note    the sentence, already quantified.
-# v21.9 REQUIRED A REBUILD and is a different dataset from the three
-# before it: total_training_hours_z is new, fy_business_income_nonzero is
-# new, and earnings_total_has_business is renamed. 313 columns become 315.
-# It is accepted here BECAUSE the rename is registered in COMPAT_DEPRECATED
-# below, so a script still reading the old name is stopped by name rather
-# than by tag.
-# v21.14e: mirrored from the loader so the asserts below do not depend on
-# the loader being sourced. Keep in step; a mismatch here silently moves
-# where the guards think the boundary is.
 TRAINING_GATE_POSITION_BREAK_WAVE <- 20L
 OCC_ORIGIN_BREAK_WAVE             <- 20L
 
 # =====================================================================
-# v21.34. THE WHITELIST BECOMES A RANGE, WITH AN EXPLICIT HOLE LIST.
-# =====================================================================
-# COMPAT_PANEL_TAGS had to be hand-extended on every loader bump, the
-# loader header said so on every build, and it was still not done. The
-# evidence is in the list it replaced:
-#
-#   v21.16a was missed, which is what prompted the v21.18 suffix rule;
-#   v21.17, v21.18, v21.20 and v21.22 were absent from the MIDDLE of the
-#     list although all four existed and two are referenced by name in
-#     the comments of this very file;
-#   the list ended at v21.27 while the loader reached v21.33, so every
-#     run emitted the changelog warning and the warning stopped carrying
-#     information.
-#
-# A floor plus a reviewed ceiling needs no edit for an ordinary build.
-#
-# THE EXCLUSION VECTOR KEEPS THE ONE THING A WHITELIST COULD DO THAT A
-# RANGE CANNOT: name a build in the middle that breaks the guards. It is
-# empty. A name added to it must carry the reason, the way the floor
-# below does, because an unexplained exclusion is indistinguishable from
-# a typo.
+# Accepted panel tags: a range from COMPAT_MIN_PANEL_TAG, with an explicit list
+# of holes.
 COMPAT_MIN_PANEL_TAG <- "v21.6"    # below this the guards reference absent columns
 COMPAT_REVIEWED_TO   <- "v21.43b"   # highest build the guards were READ against
 COMPAT_EXCLUDED_TAGS <- character(0)
-# v21.34. MOVED, and on the check rather than on the tag. The rule above
-# is that this constant moves only when someone has actually read the
-# loader changelog against these guards, so the reason belongs here or
-# the rule is decorative.
-#
-# v21.34 removes a coding assumption from noncash_module_asked and adds
-# that column to the loader's constant-column watch list. v21.35 changes
-# a comment and one post-combination diagnostic threshold and nothing
-# else. v21.36 reworks that diagnostic's population and adds a
-# roster check beside it. None of the three adds or removes a column, and grep for noncash,
-# compensation and the _z suffix across this file returns only
-# total_training_hours_z, which is a v21.9 name and unrelated. Nothing
-# here reads any affected column, so the guards are unaffected by
-# construction rather than by inspection of their behaviour.
-#
-# WHAT THIS DOES NOT CERTIFY. v21.28 through v21.33 were never read
-# against these guards; the ceiling stood at v21.33 because that was the
-# loader's tag when the range replaced the whitelist, not because anyone
-# checked those six builds. Moving it to v21.34 carries that gap
-# forward. The warning it silences was the one thing pointing at it, so
-# it is written down here instead.
 
-# WHY THE FLOOR IS v21.6, kept because it justifies the bound.
-# v21 wrote different entry_cohort labels, so a v21 panel and these
-# guards disagree about the CONTENTS of a column, not merely its
-# presence. v21.5 lacks jttrwrk and the seven derived columns that four
-# of the guards below reference by name. Both are different datasets
-# rather than older editions of the same one, and accepting either
-# silently would be the false reassurance this file exists to prevent.
-#
-# Two builds inside the range are worth remembering rather than
-# re-deriving. v21.9 renamed earnings_total_has_business; it is accepted
-# because the rename is registered in COMPAT_DEPRECATED below, so a
-# script still using the old name is stopped BY NAME rather than by tag,
-# which is the better failure. And v21.8 attaches the training-gate
-# facts this file reads: rate_obs_nonemployed, implied_understatement,
-# structural_zero_note.
+# The floor is v21.6, because earlier builds wrote different entry_cohort
+# labels.
 
 # Ordering, because these are NOT comparable as strings: "v21.33" sorts
 # BEFORE "v21.6" alphabetically, so any sort or >= on the raw tag is
@@ -240,46 +81,8 @@ OLF_LEVEL_VARS <- c("years_not_in_lf", "years_unemployed",
                     "actual_experience", "years_since_education",
                     "nonemployment_years", "history_components")
 
-# v21.6. THE HOLE THIS CLOSES. The list above has named actual_experience
-# since v21 and has never named experience_years, which the loader builds
-# as
-#
-#   experience_years = pmin(coalesce(actual_experience,
-#                                    potential_experience), age - 13)
-#
-# so it IS actual_experience wherever ehtjb resolves, under a name the
-# guard did not know. The one on the list is the one nothing uses:
-# 03_training_designs.R resolves its experience regressor with
-# pick(c("experience_years", "actual_experience", "exp")) and takes the
-# first, so the published DML has always run on the unguarded name.
-#
-# The four hybrid stocks are built downstream in 02_fte_experience.R as
-# base_exp_cal + an in-panel accumulation, where base_exp_cal is
-# experience_years at the person's FIRST wave. They therefore carry the
-# whole of the entry-cohort vintage in a single person-constant term.
-# Person fixed effects absorb it; T8's DML has none.
-#
-# NOT on this list, deliberately: exp_cal_obs, exp_fte_obs, exp_one_obs
-# and exp_fte_int are pure in-panel accumulations with no base stock in
-# them at all, so they are clean in levels and this is the property that
-# makes them worth having.
-# v21.14j. NAMES DERIVED FROM A RESTRICTED COLUMN INHERIT ITS RESTRICTION.
-#
-# The master's Eq. 4 baseline stopped on experience_years, which is a
-# CONTROL there. The object of interest is educ_exp_c, and educ_exp_c is
-# educ_c * exp_c where exp_c is experience_years minus its mean. So the
-# term the specification is about carries the entry-cohort recall vintage
-# just as directly as the control the guard caught, and centring does not
-# remove a person-constant component: it removes the sample mean.
-#
-# The guard knew the base names and not the constructions built from them,
-# so it fired on the lesser of the two. Same shape as COALESCED_PARENTS in
-# the loader, where occ2_origin escaped an entrant-only verdict its own
-# component had earned.
-#
-# Add a row when a script builds a new term on a restricted column. This
-# is only as complete as the list, which is why the guard reports the
-# derivation it matched rather than only the name.
+# DERIVED_FROM_LEVEL: columns built from the interruption or experience levels,
+# so the level guard covers them too.
 DERIVED_FROM_LEVEL <- list(
   educ_exp_c = "experience_years",   # educ_c * (experience_years - mean)
   exp_c      = "experience_years",   # experience_years - mean
@@ -308,13 +111,8 @@ OLF_FLOW_VARS  <- c("d_olf_years", "d_unemp_years", "d_paid_years",
                     "d_exposure_years", "history_flow_sum", "olf_year")
 OLF_RATIO_VARS <- c("olf_share", "unemp_share", "employment_share")
 
-# Columns that are empty on every row BY CONSTRUCTION, so that
-# require_cols() can say which kind of empty it found. Both are empty
-# because the item cannot support the series the name promises:
-# firm_size is a filtered question before wave 22, and enrolled_in_course
-# is put to new entrants only. Asking for either is still an error, but
-# it is not the missing-mnemonic error and should not send anyone looking
-# for a mnemonic.
+# Columns that are empty on every row BY CONSTRUCTION, so that require_cols()
+# can say which kind of empty it found.
 COMPAT_EMPTY_BY_DESIGN <- c(
   firm_size_comparable = paste("coverage breaks at wave 22 and no recode",
                                "repairs it; use firm_size within one",
@@ -329,25 +127,9 @@ COMPAT_EMPTY_BY_DESIGN <- c(
 
 # ---------------------------------------------------------------------
 # THE TRAINING GATE (v21.6)
-# ---------------------------------------------------------------------
-# The loader builds these four as ifelse(coalesce(x_raw, 0) == 1, 1, 0),
-# so they are never NA and three states arrive as the same zero: asked
-# and did not train, asked and trained elsewhere, and never asked at all.
-# The third is not a behavioural zero and it is not missing at random,
-# because the module is put to the employed: at the birth wave the
-# employed-only composition changes and a structural zero reads as a fall
-# in training.
-#
-# The v21.6 loader adds training_module_asked and the _obs twins, which
-# are the same values wherever the module was put and NA where it was
-# not. The _any columns are kept unchanged so the published training
-# event study reproduces, which is exactly why they still need a guard.
-#
-# This also matters for what a script can check on its own. Because the
-# _any columns are never NA, 03's module-coverage test,
-# 100 * mean(!is.na(jttpewt_any)), is 100.0 in every wave by
-# construction, and every !is.na(jttpewt_any) filter in T2 and T3 is
-# inert. Nothing downstream can see the problem from the column alone.
+# The loader builds these four as ifelse(coalesce(x_raw, 0) == 1, 1, 0), so
+# they are never NA and three states arrive as the same zero: asked and did not
+# train, asked and trained elsewhere, and never asked at all.
 TRAINING_GATE_VARS <- c("jttpewt_any", "jttpeot_any",
                         "training_own_time", "training_paid_time")
 TRAINING_GATED_ALT <- c(jttpewt_any        = "jttpewt_obs",
@@ -360,22 +142,8 @@ training_gate_cols <- function(data = NULL) {
   sort(unique(c(TRAINING_GATE_VARS, measured)))
 }
 
-# WAGE NAMES. The loader puts the prefix on the level and the suffix on
-# the log: real_hourly_wage against ln_hourly_wage_real. Nothing signals
-# which convention applies to which, so a script reaching for the level
-# guesses hourly_wage_real by symmetry with the log, finds nothing, and
-# falls through to exp(ln_hourly_wage_real) without saying so. 04 did
-# exactly that and its own comment at line 899 records the discovery.
-#
-# Registered here so the next script does not repeat it. Read like
-# TRAINING_GATED_ALT: the name on the left is what a caller is likely to
-# ask for, the name on the right is what the loader actually carries.
-#
-# The exponentiation is not wrong, only silent: the log is built from a
-# strictly positive level with no compression, so exp(log(x)) recovers it
-# exactly. What it costs is that the fallback and the real column are
-# indistinguishable in a log, and a frame missing the level for a reason
-# reads the same as one that simply named it differently.
+# WAGE NAMES. The loader puts the prefix on the level and the suffix on the
+# log: real_hourly_wage against ln_hourly_wage_real.
 WAGE_COL_ALT <- c(hourly_wage_real = "real_hourly_wage",
                   hourly_wage      = "real_hourly_wage",
                   ln_hourly_wage   = "ln_hourly_wage_real",
@@ -419,11 +187,11 @@ COMPAT_DEPRECATED <- c(
   event_birth         = "event_pregnancy (leprg) or event_child (lebth): decide per site",
   had_birth_this_wave = "had_pregnancy_this_wave or had_child_this_wave: decide per site",
   super_balance       = "hh_super_balance (household aggregate, no individual comparison)",
-  # v21.5: removed rather than repaired. It rested on ujljryr, which is
+  # removed rather than repaired. It rested on ujljryr, which is
   # absent from the release, and the quantity is already in
   # years_unemployed from the ehtuj History DV.
   years_unemp_since_school = "years_unemployed (from the ehtuj History DV)",
-  # v21.9. The old name was ambiguous between a fact about the MEASURE and
+  # The old name was ambiguous between a fact about the MEASURE and
   # a fact about the PERSON, and those differ by a factor of twelve on
   # this panel. Decide which was meant; they are not interchangeable.
   earnings_total_has_business = paste(
@@ -433,31 +201,10 @@ COMPAT_DEPRECATED <- c(
     "substantive test, about 8.3%)")
 )
 
-# v21.6 FIX. This was an unconditional assignment, so the workflow the
-# header documents, "set COMPAT_SELFTEST <- TRUE before sourcing", was
-# overwritten the moment the file was sourced and the self-test could
-# only ever be run by editing this line. The suite has therefore not
-# been run by anyone following the instructions. Guarded now, so setting
-# it in the calling session works as documented.
+# Set COMPAT_SELFTEST <- TRUE before sourcing to run the self-test.
 if (!exists("COMPAT_SELFTEST")) COMPAT_SELFTEST <- FALSE
 
-# v21.14h. GUARD ACKNOWLEDGEMENTS WERE INVISIBLE IN THE ARCHIVED LOG.
-#
-# Every assert here announces a KEPT declaration with message(), which
-# writes to stderr. Downstream scripts sink() the OUTPUT stream only, so
-# 03's 87KB v21.14g log contains the ten-restriction manifest and not one
-# "compat:" line, though T1 passes allow_structural_zero = TRUE and T2-T6
-# pass allow_pooled_regime = TRUE.
-#
-# That defeats the point of those flags. They exist so a declared decision
-# is ON THE RECORD, and a declaration missing from the archived log is not
-# a record; the next reader sees a design using an imputed zero and no
-# statement that anyone chose to.
-#
-# Fixed here rather than in each caller's sink(), because there are five
-# callers with five logging arrangements and one place that emits. When a
-# sink is active the message ALSO goes to output, so it lands in the file;
-# when none is, message() alone keeps the console clean.
+# Guard messages go to the log as well as the console.
 .compat_say <- function(...) {
   msg <- paste0(...)
   message(msg)
@@ -465,32 +212,7 @@ if (!exists("COMPAT_SELFTEST")) COMPAT_SELFTEST <- FALSE
   invisible(msg)
 }
 
-# v21.14i. AND THE STOPS WERE INVISIBLE TOO, which is worse than the
-# acknowledgements being invisible.
-#
-# stop() writes to stderr like message(), so when a caller sinks output
-# only, a guard that halts the run leaves a log that simply ENDS. The
-# master's v21.14h run is the evidence: it stops mid-block at the Eq. 4
-# baseline and the last thing in the file is the comment above the call.
-# The reader sees a script that died for no stated reason.
-#
-# A guard that stops without saying why is worse than no guard, because
-# the obvious response is to delete the call rather than read it. So the
-# reason goes to output FIRST, then the condition is raised.
-# call. is declared as a FORMAL, not left to ... , because eighteen call
-# sites still pass call. = FALSE from when these were plain stop() calls.
-# Absorbed here it is harmless; left in ... , paste0() would append
-# "FALSE" to the end of every guard message.
-# THE BANNER MUST NOT OUTLIVE THE STOP. cat() is not suppressed by
-# try(silent = TRUE), which suppresses only the error message, so a guard
-# called inside try() printed "*** COMPAT GUARD STOPPED THE RUN ***" and the
-# run carried on. 04_place_time_fees.R did exactly that on every run until
-# v27, and a banner that lies about halting costs more than no banner,
-# because the reader stops believing the next one.
-#
-# An enclosing try() is detected from the call stack. Inside one the banner
-# says the guard OBJECTED, which is true, and leaves the halting claim to the
-# case where the error really propagates.
+# So do the stops.
 .compat_stop <- function(..., call. = FALSE) {
   msg <- paste0(...)
   # An enclosing try() or tryCatch() is visible on the call stack.
@@ -513,12 +235,8 @@ if (!exists("COMPAT_SELFTEST")) COMPAT_SELFTEST <- FALSE
 
 # =====================================================================
 # 1. PANEL CHECK
-# =====================================================================
-# Confirms the panel was written by the build these guards were written
-# for, and that the constants agree. A missing attribute means an older
-# panel: that is a warning rather than a stop, because the guards still
-# work off wave numbers, but the restriction columns will be absent and
-# the flow helpers will have to rebuild them.
+# Confirms the panel was written by the build these guards were written for,
+# and that the constants agree.
 compat_panel_check <- function(data, quiet = FALSE) {
   stopifnot(is.data.frame(data))
   tag <- attr(data, "build_tag")
@@ -578,12 +296,10 @@ compat_panel_check <- function(data, quiet = FALSE) {
 
 # =====================================================================
 # 2. COLUMN GUARD, INCLUDING THE EMPTY-COLUMN CASE
-# =====================================================================
-# any_of() tolerates an absent name and hands back a silent all-NA
-# column, and coalesce(NA == 1, FALSE) is FALSE, which is how a variable
-# absent from the release came to read as an incidence of exactly zero
-# across 134,131 person-waves. An all-NA column is a MISSING VARIABLE,
-# not a zero, and a constant column is usually the same thing.
+# any_of() tolerates an absent name and hands back a silent all-NA column, and
+# coalesce(NA == 1, FALSE) is FALSE, which is how a variable absent from the
+# release came to read as an incidence of exactly zero across 134,131
+# person-waves.
 require_cols <- function(data, cols, context = NULL,
                          allow_empty = FALSE, allow_constant = TRUE) {
   absent <- setdiff(cols, names(data))
@@ -630,24 +346,7 @@ require_cols <- function(data, cols, context = NULL,
 
 # =====================================================================
 # 3. FIRM SIZE: ONE REGIME AT A TIME
-# =====================================================================
-# The two code frames reconcile and the categories agree. Coverage does
-# not: roughly 60% of the employed classified through wave 21 against
-# 99% from wave 22, and a small-firm share near 5% against 26% once the
-# frames are aligned. The old item is a filtered question over-sampling
-# large employers, so the break is not something a recode can repair and
-# firm_size_comparable is NA by construction.
-#
-# Call this with the frame that is about to be estimated on, AFTER every
-# filter has been applied. Descriptive tabulation by wave is fine and is
-# not what this stops: it stops a frame that carries classified firm size
-# on both sides, because a control, split or interaction built on that
-# reads the instrument change as an effect.
-# vars is optional and narrows the guard to a SPECIFICATION. Without it
-# the guard fires on the presence of a classified firm_size column, which
-# is right when the frame is the specification but wrong when firm_size
-# is merely along for the ride in a frame no spec reads it from. Supply
-# vars and it only fires when firm size is actually in the equation.
+# The two code frames reconcile and the categories agree.
 assert_firm_size_regime <- function(data, context = NULL,
                                     var = "firm_size", vars = NULL) {
   if (!is.null(vars)) {
@@ -687,25 +386,6 @@ firm_size_side <- function(data, side = c("post", "pre")) {
 
 # =====================================================================
 # 4. THE PREGNANCY-VERSUS-BIRTH DECISION, ONE SITE AT A TIME
-# =====================================================================
-# v17 removed event_birth and had_birth_this_wave because they conflated
-# two different SCQ items: leprg is pregnancy, which for a first-time
-# parent fires in two consecutive waves, and lebth is the birth or
-# adoption of a new child. Which one a call site wanted is a substantive
-# question about the design at that site, not a rename, and it differs
-# between an anticipation window and a post-birth window.
-#
-# So there is no default here. Register each site below, then call
-# event_col(). Until a site is registered the call stops and names the
-# two options. The known call sites in this project, from the v20 scan:
-#
-#   03training_designs.R        26 references
-#   pre_analysis_diagnostics.R  4 references
-#   04variable_stability.R       2 references
-#
-# Format: "<file>:<label>" = "pregnancy" or "birth". The label is
-# whatever identifies the site to you; keep it stable, because it is the
-# record of the decision.
 EVENT_SITE_DECISIONS <- c(
   # "03training_designs.R:anticipation_window"   = "pregnancy",
   # "03training_designs.R:post_birth_window"     = "birth",
@@ -763,14 +443,8 @@ event_alias <- function(data, old_name, site, want = NULL) {
 
 # =====================================================================
 # 5. WAVE 24 EDUCATION: A BREAK, NOT A TREND
-# =====================================================================
-# Wave 24 combines a sample refresher with an instrument change on edcqen
-# and edfts, and observed coverage of those two items goes from 3.6% to
-# 12.3%. The wave-24 cross-section is usable on its own terms; a series
-# running through it is not.
-# The _yes indicators are covered too. They are built from the same items
-# across every wave, including 24, so a guard that watched only the raw
-# columns would wave through the very columns the loader now recommends.
+# Wave 24 combines a sample refresher with an instrument change on edcqen and
+# edfts, and observed coverage of those two items goes from 3.6% to 12.3%.
 STUDY_RAW_VARS <- c("enrolled_in_course", "full_time_student",
                     "enrolled_in_course_yes", "full_time_student_yes")
 
@@ -818,30 +492,7 @@ assert_study_comparable <- function(data, context = NULL,
 drop_study_break <- function(data)
   dplyr::filter(data, !wave %in% EDUC_COMPOSITION_BREAK_WAVES)
 
-# edcqen is put to respondents on the new-person questionnaire. The v21.3
-# loader run measured it at 0.0% of 113,926 continuing person-waves
-# against 52.2% of 9,355 entrant ones, so enrolled_in_course is an
-# entrant variable in every wave rather than a sample enrolment rate with
-# one bad wave. Entrants are younger, so a rate computed on it is not the
-# panel's rate and a control built on it is missing for 96% of rows.
-#
-# This stops rather than warns, because the column looks exactly like a
-# usable indicator and nothing in the data announces the routing. Pass
-# entrant_frame = TRUE when the frame really is entrants and the
-# statement is meant to be about them.
-# v21.4 adds the qualification batteries. ednrs*, edtch* and edqo* are
-# all NPQ, so the four field flags are missing for everyone who was not
-# an entrant, and their counts read as panel counts: 76 nursing, 46
-# teaching, 57 technical, 422 trade on a 134,131-row panel. Unlike the
-# enrolment item these cannot be repaired by adding the continuing-person
-# battery, because edqro* carries ASCED levels and no nursing, teaching
-# or trade category. years_npq_total is on the list for the same reason,
-# though the loader already guards the one place it is differenced.
-#
-# This vector is the FALLBACK. A v21.4 panel carries the measured
-# verdict in its entrant_only_cols attribute, and entrant_only_cols()
-# prefers that, so a release where the routing changes does not need
-# this file edited.
+# edcqen is put to respondents on the new-person questionnaire.
 ENTRANT_ONLY_VARS <- c("enrolled_in_course", "enrolled_in_course_yes",
                        "enrolled_in_course_comparable",
                        "has_nursing_any", "has_nursing_strict",
@@ -898,20 +549,8 @@ assert_educ_trend <- function(data, context = NULL) {
 
 # =====================================================================
 # 6. INTERRUPTION: THE FLOW, NOT THE LEVEL
-# =====================================================================
 # Pass a formula or a character vector of the variables entering the
-# specification. Levels are stopped; the shares are allowed with a note,
-# because dividing by career length is the other transformation that
-# survives the cohort problem.
-# v21.6 adds two arguments. data lets the guard read the panel's own
-# experience_level_cols attribute rather than only this file's copy.
-# allow_cohort_controlled is a SECOND escape hatch, and it exists because
-# the first one was becoming a lie: allow_within_person announces that
-# person fixed effects absorb the base stock, and a script with no person
-# fixed effects that passes it is declaring something untrue in order to
-# get past a guard. T8's DML is pooled across people, so the honest
-# declaration there is that entry_cohort is controlled for, not that a
-# fixed effect it does not have absorbs the problem.
+# specification.
 assert_no_olf_level <- function(vars, context = NULL,
                                 allow_within_person = FALSE,
                                 allow_cohort_controlled = FALSE,
@@ -920,7 +559,7 @@ assert_no_olf_level <- function(vars, context = NULL,
   vars <- as.character(vars)
   pool <- olf_level_cols(data)
   hit  <- intersect(vars, pool)
-  # v21.14j: names built ON a restricted column count as the column.
+  # names built ON a restricted column count as the column.
   .der <- intersect(as.character(vars), names(DERIVED_FROM_LEVEL))
   if (length(.der)) {
     .via <- unique(unlist(DERIVED_FROM_LEVEL[.der]))
@@ -1022,23 +661,8 @@ olf_flow_frame <- function(data) {
 
 # =====================================================================
 # 6b. THE TRAINING GATE (v21.6)
-# =====================================================================
-# Stops when one of the coalesced training indicators enters a
-# specification, and names its gated twin. Two escape hatches, because
-# there are two legitimate reasons to want the _any column.
-#
-#   allow_structural_zero  the design WANTS every person-wave scored,
-#                          with "never asked" counted as "did not train".
-#                          T1's unconditional estimand is exactly this,
-#                          and it is a defensible object as long as it is
-#                          named. It is not the same object as the
-#                          employed-only rate and the two must not be
-#                          quoted against each other without saying so.
-#   employed_frame         the frame is already restricted to the
-#                          employed, so the routing has been handled by
-#                          the sample rather than by the column. This
-#                          still messages, because employment is not the
-#                          only reason the module goes unasked.
+# Stops when one of the coalesced training indicators enters a specification,
+# and names its gated twin.
 assert_training_gate <- function(vars, context = NULL,
                                  allow_structural_zero = FALSE,
                                  employed_frame = FALSE, data = NULL) {
@@ -1048,7 +672,7 @@ assert_training_gate <- function(vars, context = NULL,
   alt <- unname(TRAINING_GATED_ALT[hit])
   alt <- alt[!is.na(alt)]
   if (allow_structural_zero) {
-    # v21.8: the loader measured this rather than assuming it, so the
+    # the loader measured this rather than assuming it, so the
     # message carries the measured sentence where one is available
     # instead of a generic reassurance. On a v21.6 panel the fact is
     # absent and the old wording stands.
@@ -1103,34 +727,12 @@ assert_training_gate <- function(vars, context = NULL,
 training_gate_facts <- function(data) attr(data, "training_gate_facts")
 
 # =====================================================================
-# 7. NO INDIVIDUAL SUPERANNUATION COMPARISON
-# =====================================================================
-# hwsupei is a household aggregate: partners hold an identical value on
-# essentially every couple-wave where both are observed. It supports
-# household description and no individual terminal-value comparison,
-# whatever the row it sits on suggests.
-# v21.14e. THE TWO REGIMES THE LOADER DECLARES AND NOTHING ENFORCED.
-#
-# The v21.14e manifest carries ten restrictions. Eight had an assert in
-# this file; training_gate_position and occ_origin_coverage did not, so
-# the panel knew about them, the manifest printed them, and no guard
-# stopped a design walking straight through either. A declared-and-
-# unenforced restriction is worse than an undeclared one, because it
-# reads as covered.
-#
-# --- ONE. The gate item moves PQ E1 -> E6 at wave 20 -------------------
-#
-# NOT a coverage break, so not modelled on assert_firm_size_regime. The
-# population reaching jttrwrk does not change: training_module_asked runs
-# 86.5% at wave 12 to 88.9% at wave 24 with no step. What changes is the
-# CONTEXT, and wave 20 is also 2020, so the questionnaire move and the
-# pandemic cannot be separated by any specification on this panel.
-#
-# That is why this WARNS with an acknowledgement rather than stopping.
-# There is no correct side to restrict to and no correction to apply. The
-# design has to decide, and the point of the guard is that the decision is
-# made rather than inherited. Pass allow_pooled_regime = TRUE to record
-# that it was made.
+# 7. NO INDIVIDUAL SUPERANNUATION COMPARISON: hwsupei is a household aggregate,
+# so it supports household description only.
+# The gate item moves from PQ E1 to E6 at wave 20, which is also 2020, so the
+# move and the pandemic cannot be separated. This guard warns rather than
+# stops; pass allow_pooled_regime = TRUE to record that pooling across the move
+# was chosen.
 assert_training_gate_position <- function(vars, context = NULL,
                                           data = NULL,
                                           allow_pooled_regime = FALSE) {
@@ -1165,13 +767,9 @@ assert_training_gate_position <- function(vars, context = NULL,
 }
 
 # --- TWO. The origin-occupation coverage break, same wave --------------
-#
-# This one IS a coverage break and does stop, on the firm_size pattern.
-# pjoo62 and pjoo6s end at wave 19, so the job-change route into
-# occ2_origin disappears and coverage falls from about 6.8% of
-# person-waves to 3.1%. The column is the same column; before the break
-# it observes movers INCLUDING job changers and after it observes only
-# the unemployed and not-in-work. Pooling compares two mover definitions.
+# This one IS a coverage break and does stop, on the firm_size pattern. pjoo62
+# and pjoo6s end at wave 19, so the job-change route into occ2_origin
+# disappears and coverage falls from about 6.8% of person-waves to 3.1%.
 OCC_ORIGIN_VARS <- c("occ2_origin", "occstat_origin", "occstat_change",
                      "occ_origin_source", "occ2_origin_jobchange",
                      "occstat_origin_jobchange")
@@ -1221,23 +819,7 @@ assert_no_individual_super <- function(vars, context = NULL) {
 
 # =====================================================================
 # 8. WEALTH: WAVES 14, 18 AND 22
-# =====================================================================
-# ---------------------------------------------------------------------
 # 8b. MODULE VARIABLES ARE NOT SERIES
-# ---------------------------------------------------------------------
-# Wealth was given a guard because its module shape was known. The v21.3
-# loader's wave-hole sweep found the same shape elsewhere: ftcpg, ftipg,
-# ftcpgm and ftcpgy exist only at waves 15, 19 and 23, so
-# currently_pregnant, self_or_partner_pregnant, expected_birth_month and
-# expected_birth_year are three-wave columns sitting in a thirteen-wave
-# panel. That is the item family DECISIONS.txt records T7 as having
-# failed on, and it failed by reading a coverage table without fixing the
-# role first.
-#
-# The risk is not a value in the wrong wave. It is a mean taken over
-# whichever module waves happen to fall inside the window and then read
-# as a panel average. Registered here so the next module found by the
-# sweep is one line rather than another function.
 MODULE_WAVE_VARS <- list(
   wealth = list(
     waves = WEALTH_MODULE_WAVES,
@@ -1333,10 +915,8 @@ assert_wealth_waves <- function(data, context = NULL, vars = WEALTH_VARS) {
 
 # =====================================================================
 # 9. ONE CALL FOR THE WHOLE SET
-# =====================================================================
 # Convenience wrapper for the common case: an estimation frame plus the
-# variables entering the specification. Each guard is also callable on
-# its own, which is what a script wanting one of them should do.
+# variables entering the specification.
 compat_assert_spec <- function(data, vars = character(0), context = NULL,
                                allow_within_person_olf = FALSE,
                                allow_cohort_controlled_olf = FALSE,
@@ -1397,18 +977,7 @@ compat_manifest <- function() {
 
 # =====================================================================
 # 10. WHICH GUARDS DOES A SCRIPT ACTUALLY CALL? (v21.6)
-# =====================================================================
-# Every function here is passive. It fires when a script calls it and is
-# inert otherwise, so a name added to OLF_LEVEL_VARS does nothing at all
-# for a script that never calls assert_no_olf_level. The v21 scan found
-# 03_training_designs.R requiring compat_panel_check, require_cols and
-# assert_no_olf_level in GUARD_MUST_DEFINE and calling only the first,
-# and using a plain setdiff() where require_cols() belongs, which is the
-# check that cannot tell an absent column from an all-NA one.
-#
-# Text search, so it counts a mention rather than an execution. That is
-# the right sensitivity: a guard mentioned nowhere has certainly never
-# run, and that is the finding worth having cheaply.
+# Every function here is passive.
 COMPAT_GUARDS <- c("compat_panel_check", "require_cols",
                    "assert_firm_size_regime", "assert_study_comparable",
                    "assert_not_entrant_only", "assert_educ_trend",
@@ -1589,7 +1158,7 @@ if (isTRUE(COMPAT_SELFTEST)) {
      withCallingHandlers(compat_panel_check(.p, quiet = TRUE),
                          warning = function(w) stop("warned")) }, "stop")
   
-  # v21.34. THE ORDERING TEST, which is the one that would have caught a
+  # THE ORDERING TEST, which is the one that would have caught a
   # string comparison. "v21.33" < "v21.6" alphabetically, so a mechanism
   # that compared raw strings would reject the newest panel while
   # accepting an older one, and would look correct until minor version 10.
@@ -1636,5 +1205,5 @@ if (isTRUE(COMPAT_SELFTEST)) {
 # td_check_seals fails if a shared helper was redefined above: the
 # last definition sourced wins and no call site says which is live.
 td_check_seals("00compat.R")
-# v21.7. td_log_close() removed with the td_log_open() above. Closing a
+# td_log_close() removed with the td_log_open() above. Closing a
 # log this file did not open is what unwound the caller's sinks.

@@ -1,76 +1,6 @@
 # =====================================================================
-# employer_profile_checks.R   revision 4
-#
-# Produces the numbers the referee response needs and cannot supply from
-# the existing artefacts. Nothing here is a rewrite; each block answers
-# one numbered concern and writes one small csv, so the response can be
-# drafted against output rather than against intent.
-#
-#   A. concern 7   standard errors for the cross-partial profile
-#   B. concern 5   the headline on validated births beside all transitions
-#   C. concern 8   cohort composition of the two Sun-Abraham arms
-#   D. concern 8   the static and the cohort-robust estimate side by side
-#   E. concern 3   what job or employer identifier this panel actually has
-#   F. concern 3   the stable-employer test block E showed was possible
-#   G. terminology the fee decomposition read against its own base
-#
-# ORDER MATTERS AND A IS FIRST. It is the only block whose result can
-# turn a caveat back into a conclusion: Section 7.3 currently reports a
-# profile with no uncertainty attached, so it cannot say more than "no
-# evidence of a difference". With standard errors it either can or it
-# demonstrably cannot, and both are worth knowing before the terminology
-# decision, because a section that survives is a section worth renaming
-# carefully.
-#
-# RUN IT AFTER 03a_design_audit.R, in the same session, so `panel` and
-# the registry are present, OR IN A FRESH PROCESS, as RUN_ALL.R runs it:
-# revision 4 then loads `panel` from the registry (see the note above the
-# panel check). Every block is guarded: a missing column skips its block
-# and says which column and which concern goes unanswered rather than
-# failing the run.
-#
-# ---------------------------------------------------------------------
-# WHAT REVISION 2 CHANGES, and why each change exists
-#
-# 1. WRITE_REPORT DEFAULTS TO TRUE. Revision 1 honoured it and never set
-#    it, so the run printed everything and wrote nothing. Block G's
-#    bootstrap ran for two minutes and its interval survived only in the
-#    console, which is how the response came to quote an interval of
-#    [1.00, 1.30] for a statistic the run put at [0.990, 1.296]. A number
-#    that exists only in a transcript is a number that gets transcribed.
-#
-# 2. BLOCK G WRITES THE STATE TABLE AS WELL AS THE BOOTSTRAP. The
-#    provenance row names two artefacts and revision 1 wrote one.
-#
-# 3. BLOCK G COMPUTES ITS VERDICTS INSTEAD OF PREDICTING THEM. Revision 1
-#    closed with a paragraph on what a trial on simulated cells produced,
-#    which was then read as if it described this run. It did not: the
-#    trial's index excluded one and this one's does not. The paragraph is
-#    replaced by three verdicts the block derives from its own replicate
-#    distribution, so the reading is in the output rather than in the
-#    reader.
-#
-# 4. INTERVALS ARE WRITTEN AT FOUR DECIMALS WITH EXPLICIT FLAGS. The
-#    concentration verdict turns on whether a bound is 0.99 or 1.00.
-#    Rounding to two decimals before a human reads it decides the
-#    question by typography.
-#
-# 5. BOOT_R DEFAULTS TO 1000. At 400 replicates the 2.5 per cent endpoint
-#    is the tenth order statistic, and the tenth order statistic is
-#    exactly where the concentration verdict is decided.
-#
-# 6. BLOCK A ALSO EMITS ITS TWO COEFFICIENTS PER SEX. The six evaluated
-#    horizons are one linear function of experience, not six estimates,
-#    and paper_tables.R needs the coefficients and their covariance to
-#    print the delta-method column that app_b2_profile.tex still lacks.
-#
-# 7. BLOCK B PRINTS ITS OWN VALIDATED SHARE. Revision 1 reported three
-#    regressions and left the share to be backed out of person counts.
-#    The block's comment about the referee's 22.3 per cent was also wrong
-#    and is corrected below.
-#
-# 8. BLOCK D COMPUTES THE AGREEMENT INSTEAD OF ASSERTING IT. Revision 1
-#    printed two hard-coded numbers and a recommendation.
+# employer_profile_checks.R runs checks A to G on the employer side, including
+# the pre-birth shares by fee state (check G).
 # =====================================================================
 
 # Namespace protection (avoid MASS/stats masking dplyr verbs)
@@ -83,25 +13,7 @@ arrange <- dplyr::arrange;     count     <- dplyr::count;  lag <- dplyr::lag
 suppressPackageStartupMessages({ library(dplyr) })
 
 # =====================================================================
-# LOG  (revision 3)
-#
-# WHY THIS FILE NEEDED ONE AT ALL. Every block here prints a table and
-# then a paragraph saying how to read it, and the reading is the point:
-# "the interval INCLUDES one" is a verdict, not a number, and it existed
-# only on a console. That is how Section 6.1 came to publish [1.00, 1.30]
-# for a statistic this file has twice put at [0.99, 1.28]. A transcript is
-# the cheapest half of the fix and WRITE_REPORT is the other half.
-#
-# IT OWNS THE SINK ONLY IF NOTHING ELSE DOES. This file expects to run in
-# 03a's session, and a module that errored before its finisher leaves a
-# sink open; opening another on top writes this run into that module's
-# transcript and names it for a script that was not running. The pattern
-# is 04_place_time_fees.R's: record the incoming depth, open only at zero,
-# unwind only to what was recorded.
-#
-# rr_log_close() IS EXPOSED because a block that stops mid-run leaves the
-# console captured, and hunting for `sink()` while output goes nowhere is
-# a bad five minutes.
+# LOG
 # =====================================================================
 .rr_sink_out_before <- sink.number()
 .rr_sink_msg_before <- sink.number(type = "message")
@@ -180,19 +92,7 @@ if (!exists("WRITE_REPORT")) WRITE_REPORT <- TRUE
   if (length(h)) h[1] else NA_character_
 }
 
-# REVISION 4. A FRESH PROCESS HAS NO `panel`, AND RUN_ALL.R STARTS ONE.
-#
-# RUN_ALL.R runs every stage in its own Rscript child, so "after 03a, in
-# the same session" can never hold there. On 5 October the referee stage
-# died on the check below and wrote nothing. A session after 03a is
-# unchanged: what is already in scope is used as before. A fresh process
-# now loads what 03a would have left, from where 03a gets it:
-#   00_contract.R  td_frame() and the registry, and DIR_DESIGNS, so the
-#                  csvs land in output/designs, not the working directory;
-#   00compat.R     event_col(), without which block B skips;
-#   td_frame()     the registry's frame as `panel`, the one analysis
-#                  sample every script reads (129,544 rows on 5 October).
-# The event frame for B and F already falls back to td_require("ev").
+# A fresh process has no panel, so read it through the contract.
 if (!(exists("panel") && is.data.frame(panel))) {
   if (!exists("td_frame", mode = "function") && file.exists("00_contract.R")) {
     cat("`panel` is not in the session: sourcing 00_contract.R for td_frame()\n")
@@ -223,21 +123,6 @@ cat("Output directory: ", .outdir(), "   WRITE_REPORT = ",
 
 # =====================================================================
 # THE EVENT FRAME, so B and F can be fitted on the paper's own sample.
-#
-# Both blocks build their own transition indicator on `panel` and gate it
-# on employment. That is a wider sample than the one the headline is
-# estimated on: 103,397 person-waves across 17,570 persons on the
-# 21 September run, against the event sample's 66,719 and 10,650, of
-# which the employed-only arm keeps 54,202. Both blocks say in their
-# console text that the level does not travel and only the ratio does.
-# The manuscript quotes the level anyway, at lines 483 and 859, and calls
-# -0.124 and -0.116 alike "the employed frame".
-#
-# Rather than argue with the prose, fit the same arms on `ev` as well.
-# The wide-frame rows stay exactly what they were; the event-sample rows
-# give a reference that belongs beside the headline. Every output row now
-# names its frame and its treated-person count, so a level can be quoted
-# with the sample it came from.
 # =====================================================================
 .evframe <- local({
   e <- NULL
@@ -289,39 +174,6 @@ if (is.null(.evframe)) {
 
 # =====================================================================
 # A. STANDARD ERRORS FOR THE CROSS-PARTIAL PROFILE          concern 7
-#
-# Appendix A.1 fits, separately by sex on the wage sample,
-#
-#   ln w = g1 (educ_c * exp_c) + g2 (educ_c * exp_c^2) + G'X + a_i + l_t
-#
-# and reports the cross-partial at experience e as g1 + 2 g2 (e - ebar_s).
-# That has a closed form, so its variance has one too, and the table's
-# missing column is a delta method away rather than a new design:
-#
-#   Var = V11 + 4 (e-ebar)^2 V22 + 4 (e-ebar) V12
-#
-# THE DIFFERENCE SUMS THE TWO VARIANCES, which is valid here for the
-# reason Section 5.5 gives about the sex-specific arms generally: they
-# are fitted on disjoint persons. That is the one place this block
-# assumes rather than computes, and it is the paper's own convention.
-#
-# SIX ROWS ARE TWO COEFFICIENTS. The profile is linear in e by
-# construction, so the six evaluated horizons are g1 and g2 read at six
-# points and not six estimates. Printing six independent-looking rows
-# over-counts the evidence by three, which is why revision 2 writes the
-# coefficients and their covariance as well as the evaluated table.
-# paper_tables.R needs them either way: app_b2_profile.tex currently
-# carries three numeric columns and no uncertainty at all, which is the
-# gap this block exists to close and did not, because nothing was
-# written.
-#
-# WHAT A NULL RESULT HERE WOULD MEAN. If the profile's difference is
-# indistinguishable from zero at every horizon, Section 7.3 keeps the
-# wording it now has and the referee is right that it cannot carry a
-# principal conclusion. If the early horizons are signed, the section can
-# say women's complementarity EXCEEDS men's early rather than only that
-# there is no evidence against it. Either way the section stops resting
-# on a table with no uncertainty in it.
 # =====================================================================
 .hdr("A. The cross-partial, with standard errors      [concern 7]")
 
@@ -421,35 +273,6 @@ if (!all(.need_a %in% names(.panel))) {
 
 # =====================================================================
 # B. THE HEADLINE ON VALIDATED BIRTHS                       concern 5
-#
-# THE REFEREE'S 22.3 PER CENT IS RIGHT, and revision 1's comment here was
-# wrong to call the manuscript figure superseded. The two numbers are one
-# quantity on two denominators. pre_analysis_diagnostics_v7.R ITEM 12
-# computes the match rate over the 2,388 transitions where the life-event
-# item is OBSERVED and gets 88.0 per cent same-wave, so 12 unmatched. The
-# manuscript computes it over all 2,704 transitions, counting an
-# unobserved item as unmatched, and gets 77.7, so 22.3 unmatched. Both
-# gaps are 10.3 points, which is one denominator change and not two
-# computations. The unconditional figure is the conservative one and the
-# right one for a claim about all transitions: a transition whose item is
-# missing is not a verified birth.
-#
-# The sensitivity analysis is worth running on either reading. Twelve per
-# cent is not nothing and twenty-two is less, and household-composition
-# changes are exactly the kind of event that moves employment and
-# training too.
-#
-# IT IS A MEASUREMENT CHECK AND NOT THE PREFERRED ESTIMAND, which is the
-# paper's own position and remains right: restricting to matched
-# transitions conditions treatment on a second, separately measured item,
-# so the restricted sample is defined by agreement between two variables
-# rather than by the event. Reporting it beside the full sample costs
-# nothing and declining to report it looks like avoidance.
-#
-# THE SHARE IS NOW PRINTED. Revision 1 reported three regressions and
-# left the validated share to be reconstructed from person counts, which
-# is how a reader ends up solving three simultaneous equations to recover
-# a percentage the block already knew.
 # =====================================================================
 .hdr("B. Validated births beside all transitions        [concern 5]")
 
@@ -594,13 +417,9 @@ if (is.na(.ycol) || !all(.need_b %in% names(.panel))) {
 
 # =====================================================================
 # C. COHORT COMPOSITION OF THE TWO ARMS                     concern 8
-#
-# The arms are fitted separately by sex and differenced, so if the two
-# hold different distributions of birth waves, part of the sex difference
-# is an aggregation difference rather than a treatment difference. The
-# referee is right that the paper never checks this. It is a table, not an
-# estimator: the birth-wave shares by sex, and the effect-weight each
-# cohort receives.
+# The arms are fitted separately by sex and differenced, so if the two hold
+# different distributions of birth waves, part of the sex difference is an
+# aggregation difference rather than a treatment difference.
 # =====================================================================
 .hdr("C. Cohort composition, women against men            [concern 8]")
 
@@ -632,20 +451,6 @@ if (!all(c("person_id", "wave", "female", "ever_parent") %in% names(.panel))) {
 
 # =====================================================================
 # D. STATIC AGAINST COHORT-ROBUST                           concern 8
-#
-# Section 7.2 already reports that the two agree at the birth wave to four
-# decimals. The referee's point is not that they disagree but that the
-# static one carries the headline, and agreement at one horizon is not a
-# reason to lead with the estimator that is vulnerable rather than the one
-# that is not.
-#
-# REVISION 2 COMPUTES THE AGREEMENT. Revision 1 printed two hard-coded
-# numbers and a recommendation, which is a table asserting its own result.
-# The two estimates already exist as artefacts, so the block reads them:
-# the static coefficient from the unsealed blinded estimates, and the
-# cohort-robust one as the women-minus-men difference at k = 0 from the
-# event-study object. If either file is absent the block says so and falls
-# back to the typed statement, marked as typed.
 # =====================================================================
 .hdr("D. Which estimator carries the headline             [concern 8]")
 
@@ -698,20 +503,6 @@ rm(.f_blind, .f_es, .static, .sa)
 
 # =====================================================================
 # E. IS THERE ANY EMPLOYER OR JOB IDENTIFIER                concern 3
-#
-# The sorting paragraph should say what cannot be done and why, and at the
-# moment it says nothing. If a job-spell marker exists, a stable-employer
-# subsample is the one exercise that speaks to sorting directly. If none
-# does, the paper should say that HILDA carries no employer identifier
-# rather than leaving a reader to wonder whether it was tried.
-#
-# WATCH THE ZERO-COVERAGE ROWS. firm_size_comparable came back with no
-# non-missing values at all, which is not a small-coverage problem but an
-# empty column: it was built to bridge the wave 21 to 22 firm-size break,
-# where the missing share falls from 31.5 to 0.9 per cent and the
-# small-firm share rises from 3.1 to 20.9, and it was never populated.
-# That is why this panel has no firm-size measure comparable across the
-# break, and it belongs in the sorting paragraph as a stated limit.
 # =====================================================================
 .hdr("E. Employer and job identifiers in this panel        [concern 3]")
 
@@ -750,36 +541,7 @@ rm(.pat, .cand)
 
 # =====================================================================
 # F. THE STABLE-EMPLOYER TEST                               concern 3
-# v-jobchange, 22 October 2026. event_job_change is coded 1 = no, 2 = yes, as the
-# loader stores it. The flag below summed the raw value, so every answered
-# wave after the birth counted as a job change and the arm kept only waves
-# with the item missing. Only a 2 counts now; a missing answer still counts
-# as no change.
-#
-# BLOCK E SAID THIS WAS POSSIBLE, so it is run rather than described.
-# The probe found event_job_change on 114,695 person-waves and
-# tenure_employer on 107,046, which is wide coverage on both. Neither
-# identifies a firm, so no employer fixed effect is available and the
-# sorting concern cannot be answered in the form the referee frames it.
-# What they do support is the weaker test that answers the same worry: if
-# the decline is mothers moving to employers who train less, it should be
-# smaller among mothers who did not move.
-#
-# TWO RULES, because they fail differently. The job-change flag is an
-# event and can be cumulated from the wave before the birth, which is what
-# "did not move" means; tenure rising by roughly one per wave says the
-# same thing from the other side and catches a move the flag misses. They
-# are reported together and a disagreement between them is informative
-# about the flag rather than about mothers.
-#
-# THIS IS A POST-HOC ARM. It was designed after the referee report and
-# after the estimates were seen, so it carries no pre-analysis status and
-# must be marked post-hoc at its own site, as Section 5.4 requires of the
-# pre-birth full-time arm.
-#
-# QUOTE THE RATIO, NOT THE LEVEL. The reference row is this block's frame
-# and not the paper's headline arm, so a percentage of reference travels
-# and a coefficient does not.
+# event_job_change is coded 1 = no, 2 = yes, as the loader stores it.
 # =====================================================================
 .hdr("F. Restricting to women who did not change employer   [concern 3]")
 
@@ -845,12 +607,6 @@ if (!exists(".ycol") || is.na(.ycol)) .skip(3, "no jttpewt outcome resolved") el
   .r$frame <- "panel, employed-gated"
 
   # ---- the same arms on the event frame -------------------------------
-  # Section 8.4 quotes this block's reference as "-0.124 on the employed
-  # frame" and then compares the tenure arm to it. Both rows come from
-  # this frame, so the comparison is internally sound, but the level is
-  # not the headline's and the percentage of reference is the only figure
-  # that travels between them. These rows give the paper a level it can
-  # quote beside the headline instead.
   .rev <- NULL
   .jc_ev <- !is.na(.jc) && .ev_ok(.jc)
   .tn_ev <- !is.na(.tn) && .ev_ok(.tn)
@@ -904,42 +660,6 @@ rm(.jc, .tn)
 
 # =====================================================================
 # G. THE FEE DECOMPOSITION, AGAINST ITS OWN BASE
-#
-# NOT A REFEREE CONCERN. This one comes out of the terminology decision:
-# under a two-rung scheme the interpretive claim, that what moves is an
-# investment the employer bears, is earned in exactly two places, and this
-# is one of them. A block that carried a share of the argument can carry a
-# larger share once "employer-financed" stops being a label, so it has to
-# be able to.
-#
-# WHAT IT IS MISSING IS A DENOMINATOR. Section 6.1 reports each state's
-# share of the birth-wave FALL and no state's share of the pre-birth BASE.
-# "Concentrated" is a claim about one against the other: a state holding
-# 72.6 per cent of the fall and 72.6 per cent of the base is declining
-# exactly proportionately and is not concentrated at all.
-#
-# AND THE SECOND CONCLUSION MAY BE BACKWARDS. Section 6.1 says there is
-# no shift toward cost-sharing, because the fee-bearing cells fall
-# alongside the no-fee cells rather than rising. Under an unconditional
-# construction every state is bounded above by training incidence, which
-# falls by eleven points, so all of them falling together is close to
-# mechanical and rules out only the pure form of cost-shifting in which
-# total training is held constant. A PARTIAL shift shows up as the
-# fee-bearing state falling by less than its share of the base.
-#
-# The concentration index below is the share of the fall over the share
-# of the base. Above one is concentration, one is proportionate decline,
-# below one is a state the withdrawal spared.
-#
-# ---------------------------------------------------------------------
-# THE FRAME, said once. Rows are employed person-waves with both training
-# items observed, and the SELF-EMPLOYED ARE RETAINED, which matches
-# 03_common.R and the headline arm and differs from
-# paid_own_divergence.R, whose make_arm() drops them. That is a
-# contract difference and not an error, but it is the reason the base
-# here will not equal the base there, and it should be stated wherever
-# these shares are quoted. The pre-birth window is k in [-3, -1] on
-# women, which is 03_common.R's PRE_LO to PRE_HI.
 # =====================================================================
 .hdr("G. Fee states: share of the fall against share of the base")
 
@@ -987,20 +707,6 @@ if (any(is.na(c(.fee, .rel, .own)))) {
 
   # -------------------------------------------------------------------
   # THE PRIMARY STATISTIC IS A SHARE SHIFT, NOT THE RATIO INDEX.
-  #
-  # Both carry the same information. Each state's share of workplace
-  # training before the birth against its share after it, differenced, is
-  # zero when the state declines in proportion, negative where the
-  # withdrawal concentrated, positive where it was spared. The index says
-  # the same thing as a ratio.
-  #
-  # The difference is what survives a bootstrap. The index divides a
-  # state's share of the FALL by its share of the base, and the share of
-  # the fall divides by the sum of four estimates. In a resample where
-  # that sum wanders toward zero the index explodes. The share shift
-  # divides by a sum of LEVELS, which is bounded away from zero by
-  # construction, so it is stable in exactly the replicates where the
-  # index is not. Both are reported; the shift is the one to quote.
   # -------------------------------------------------------------------
   .wk <- c("released_nofee", "released_fee", "both_nofee", "both_fee")
 
@@ -1070,38 +776,10 @@ if (any(is.na(c(.fee, .rel, .own)))) {
   .out(.states, "empcheck_G_fee_states.csv")
 
   # -------------------------------------------------------------------
-  # CLUSTER BOOTSTRAP ON PERSONS. The four estimates come off the same
-  # rows and the four base rates off the same people, so nothing here is
-  # independent of anything else and a delta method would need a
-  # covariance this block does not have. Resampling persons and
-  # recomputing all eight quantities carries every correlation for free.
-  # A resampled person is given a fresh id, or the fixed effect would
-  # pool their two copies and the within variation would be wrong.
-  #
-  # 1000 REPLICATES, NOT 400. The concentration verdict is decided by
-  # whether one interval endpoint sits above or below one, and at 400 the
-  # 2.5 per cent endpoint is the tenth order statistic. Spending four
-  # minutes rather than two on the quantity the section turns on is the
-  # cheapest precision in the file.
-  # -------------------------------------------------------------------
-  # v2. A SEEDED DRAW, BECAUSE THE PROSE QUOTES THE ENDPOINTS.
-  #
-  # Nothing here set a seed, so every run drew a new interval. The no-fee
-  # released state's share loss came out at [-14.81, +0.51] on 21 September
-  # and at [-14.42, +1.09] on 23 September, with the point estimate unmoved
-  # at -6.48 because only the interval is simulated. Online Appendix
-  # \ref{sec:oa_states} had quoted the first pair. The prose check caught
-  # one of the four stale endpoints; the other three passed because their
-  # digits exist in unrelated artefacts, which is not the same as being
-  # right.
-  #
-  # THE SEED IS AN OUTPUT, NOT A SETTING. It is written into the interval
-  # file beside boot_R, so the draw the manuscript quotes can be
-  # reproduced rather than approximately re-drawn. Change BOOT_SEED only
-  # with the prose in front of you.
-  #
-  # The RNG state is restored afterwards, so seeding here cannot reach any
-  # other block.
+  # CLUSTER BOOTSTRAP ON PERSONS. The four estimates come off the same rows and
+  # the four base rates off the same people, so nothing here is independent of
+  # anything else and a delta method would need a covariance this block does
+  # not have.
   .B <- as.integer(get0("BOOT_R", ifnotfound = 1000L))
   if (.B <= 0) cat("\n  BOOT_R is 0, so no interval is computed.\n") else {
     .seed_g <- as.integer(get0("BOOT_SEED", ifnotfound = 20260923L))
@@ -1175,11 +853,7 @@ if (any(is.na(c(.fee, .rel, .own)))) {
     print(.probs, row.names = FALSE)
 
     # -----------------------------------------------------------------
-    # THE VERDICTS, COMPUTED. Revision 1 closed with a paragraph
-    # describing what a trial on simulated cells had produced, and that
-    # paragraph was then read as if it described this run. It did not:
-    # the trial's index excluded one and the real one does not. A block
-    # that can derive its own reading should not leave it to prose.
+    # The verdicts, computed.
     # -----------------------------------------------------------------
     .g1 <- function(s) .ci[.ci$statistic == s, , drop = FALSE][1, ]
     .v_conc  <- .g1("conc_released_nofee")
@@ -1246,43 +920,13 @@ if (any(is.na(c(.fee, .rel, .own)))) {
        .g1, .v_conc, .v_share, .v_fee, .verdict)
   }
   # ===================================================================
-  # v-G-roster, 18 October. THE SAME DECOMPOSITION ON THE EVENT-STUDY
-  # ROSTER, which is the arm Online Appendix B.6 quotes.
-  #
-  # WHY. The arm above runs on the analysis sample and takes `post` from
-  # ever_parent turning on inside the panel. A person who is already a
-  # parent at entry never turns on, so all of their waves carry post = 0,
-  # and they sit among the controls that identify the sex-by-wave
-  # effects. The paper's design keeps parents out of the control group
-  # (Sections 3.2 and 4.1). On the roster the four released-time states
-  # sum to the headline employed-only estimate, and the own-time states
-  # sum to the own-time arm, so the split decomposes the published
-  # numbers rather than a neighbouring sample. The wider arm stays as the
-  # check B.6 mentions in one sentence.
-  #
-  # WHAT IS THE SAME. States, fixed effects (person, sex by wave), the
-  # pre-birth window, the statistics, the seed and the replicate count.
-  #
-  # WHAT IS ADDED. Clustered standard errors for every state, the
-  # own-time and other-place states, the direct estimates on jttpewt_any
-  # and jttpeot_any, the frame counts, and the number of parents the wider
-  # arm uses as controls. B.6 quoted all of these and the arm above
-  # computed none of them.
-  #
-  # REGISTERED with paper_numbers.R when WRITE_REPORT is TRUE: prefix Gr
-  # for the roster states, Grboot and Grprob for the bootstrap, Gw for the
-  # wider arm and Gframe for the frame counts. Run paper_tables.R
-  # afterwards so paper_numbers.tex picks them up.
+  # THE SAME DECOMPOSITION ON THE EVENT-STUDY ROSTER, which is the arm Online
+  # Appendix B.6 quotes.
   # ===================================================================
   .hdr("G2. The same fee states on the event-study roster")
   .gr_need <- c("person_id", "wave", "female", "employed", "post",
                 .rel, .own, .fee)
-  # v-G-roster-2, 18 October. G2 FINDS ITS OWN FRAME. The run of 18 October
-  # 20:49 found an `ev` of 7,018 rows in the session, left by another
-  # script, and skipped. The registry's `ev` is the roster 03 and 04 use,
-  # so it is tried first, then the session's event frame, then
-  # handoff/ev.rds. The first that carries every column G2 needs is used
-  # and named; the reason each earlier one was passed over is kept.
+  # G2 FINDS ITS OWN FRAME.
   .gr_why <- character(0)
   .gr_src <- local({
     cands <- list()
@@ -1505,14 +1149,7 @@ if (any(is.na(c(.fee, .rel, .own)))) {
       .out(.probs_r, "empcheck_G_fee_states_roster_probs.csv")
     }
 
-    # ---- v-G-roster-4, 18 October: the own-time arm, split on these rows ----
-    # B.6 and Sections 6.1 and 9 split the own-time arm into own time alone
-    # and own time with released time, and set the joint states' share of
-    # the decline against their share of the pre-birth base. Those numbers
-    # came from 04, whose base is every pre-birth wave; the fee states above
-    # use k = -3 to -1. Computed here, both use the same rows and the same
-    # base window. The standard errors of the two groups add the states'
-    # variances as if independent, as the text says.
+    # ---- the own-time arm, split on these rows ----
     .gse <- stats::setNames(.gr_fit$se, .gr_fit$state)
     .gb  <- stats::setNames(.gr_fit$base_rate, .gr_fit$state)
     .grp <- list(pure_own       = c("owntime_nofee", "owntime_fee"),

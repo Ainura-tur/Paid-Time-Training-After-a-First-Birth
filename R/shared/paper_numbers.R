@@ -1,44 +1,8 @@
 # =============================================================================
-# paper_numbers.R
-#
-# Every number the paper quotes is registered where it is computed, written
-# to one macro file, and used in the text by name. Checking a number then
-# means looking up its key, not searching files for its value.
-#
-# In an analysis script, once its results exist:
-#   source("paper_numbers.R")
-#   pn_begin("03a_design_audit.R", build_tag = attr(fr, "build_tag"))
-#   pn_register("selfemp_mothers_pre", 100 * mean(x), digits = 1,
-#               note = "employed mothers, is_self_employed, k < 0")
-#   pn_register_table(res, id = c("sample", "pair"), values = c(est = 3, se = 3),
-#                     prefix = "R2")
-#   pn_flush()                  # writes output/numbers/03a_design_audit.csv
-#
-# In paper_tables.R, just BEFORE its sync to the paper folder (the line that
-# calls sync_paper("tables") or pt_sync_paper()), so the file is copied:
-#   source("paper_numbers.R")
-#   pn_write_tex(TEXDIR)        # writes paper_numbers.tex and paper_numbers_provenance.csv
-#
-# In the manuscript preamble:  \input{tables/paper_numbers}
-# In the text:                 rises from \pn{selfemp_mothers_pre} percent before ...
-# Before circulating:          pn_lint("els-cas-templates/Motherhood_training_v5.tex")
-# If a key does not print:     pn_check("els-cas-templates/Motherhood_training_v5.tex")
-# Moving typed numbers to keys: pn_apply(tex, map) with an explicit map; pn_candidates() to look keys up
-#
-# A number the text states in a form no table holds (a share as a percentage,
-# a ratio of two estimates, a dollar amount to the hundred, a count in words)
-# is declared once in paper_numbers_derived.R, in the project root, as a
-# formula over registered keys:
-#   pn_derive("R7single.transport.kge0.E1.share_explained.pct",
-#             ~ 100 * R7single.transport.kge0.E1.share_explained, digits = 0)
-# pn_write_tex() computes it from the registry each time it writes the macro
-# file, so it cannot drift from the numbers it comes from.
-#
-# Three things fail loudly instead of printing a placeholder: a key the macro
-# file does not define stops the compile; a key registered by two scripts, or
-# registered on an older build than the newest one, stops pn_write_tex(); and
-# pn_lint() stops when more results are typed in the text than max_typed
-# allows. Set max_typed to today's count and lower it as sections move over.
+# paper_numbers.R: the registry of the numbers the text quotes. Each stage
+# registers its numbers where it computes them, as keyed csv files;
+# paper_tables.R writes them to paper_numbers.tex, which the manuscript reads
+# through \pn{key}.
 # =============================================================================
 
 suppressPackageStartupMessages(library(dplyr))
@@ -189,11 +153,7 @@ pn_register_table <- function(df, id, values, prefix, scale = 1, sign = FALSE, n
 # Register a whole results table as its own part of the registry, written at
 # once to <PN_DIR>/<script>__<part>.csv. Identifying columns are the text
 # columns plus whole-number columns named like event time (k, horizon, ...);
-# the other numeric columns are values. A part is replaced whenever its table
-# is written again, so a run that writes some tables refreshes only those.
-#   pn_register_csv(tab, prefix = "R14", part = "R14_hours_fixed_fathers",
-#                   script = "05_mechanisms.R", build_tag = bt,
-#                   digits = c(est = 3, se = 3))
+# the other numeric columns are values.
 pn_register_csv <- function(df, prefix, part, script, build_tag = NA_character_,
                             id = NULL, digits = NULL, default_digits = 3L) {
   df <- as.data.frame(df)
@@ -285,12 +245,12 @@ pn_flush <- function() {
 # names registered keys, or derived keys declared above it; words may be a
 # phrase that check_words() must accept for the value, or a function of the
 # value that returns the text, such as pn_int_words.
-#   pn_derive("R14.ft_waves_share_of_fall.words",
-#             ~ R14.a_all_parents_kge2.E1.post_f.est /
-#               R1R4.all.kge2.E1.paid_time_workplace_the_paper_s_measure.est,
-#             words = "seven-tenths")
-# A derived key whose inputs are not registered is skipped with a message; a
-# text that uses it then fails to compile, as for any unregistered key.
+# pn_derive("R14.ft_waves_share_of_fall.words", ~
+# R14.a_all_parents_kge2.E1.post_f.est /
+# R1R4.all.kge2.E1.paid_time_workplace_the_paper_s_measure.est, words =
+# "seven-tenths") A derived key whose inputs are not registered is skipped with
+# a message; a text that uses it then fails to compile, as for any unregistered
+# key.
 pn_derive <- function(key, formula, digits = 3L, scale = 1, sign = FALSE, money = FALSE,
                       words = NULL, note = "") {
   if (!identical(key, pn_key(key)))
@@ -658,22 +618,7 @@ pn_check <- function(tex_file, texdir = file.path("output", "tables")) {
 
 # Moving a typed number to a key is done from an explicit map, never from
 # values alone: with thousands of registered cells, two keys often print the
-# same text, so a match by value is a guess. The map names, for each number,
-# a sentence anchor (a short phrase from its line), the number as typed, and
-# the key it comes from. pn_apply() replaces a number only when that key
-# prints exactly what is typed, and lists every case where it does not, so a
-# wrong key or a rounding edge is caught rather than written in.
-#   pn_apply("els-cas-templates/Motherhood_training_v5.tex", "pn_map_05_R2.csv")
-#   pn_apply(tex, c("pn_map_05_batch2.csv", "pn_map_05_batch2_changes.csv"))
-# Columns of the map: anchor, literal, key, and optionally occurrence (which
-# appearance of the number on that line, 1 by default) and accept. A literal
-# without digits is a number in words, such as seven-tenths.
-# A key that prints something else is kept typed, except:
-#   accept_near = TRUE   replaces it when the two differ by one unit in the
-#                        last typed digit and share a sign (0.094 against
-#                        0.093), a rounding difference;
-#   accept = yes         in the map replaces it whatever it prints, for a
-#                        typed number you have checked is out of date.
+# same text, so a match by value is a guess.
 pn_apply <- function(tex_file, map, out_tex = sub("\\.tex$", "_pn.tex", tex_file), accept_near = FALSE,
                      report = "pn_apply_report.csv") {
   if (is.character(map))                       # one map file or several, read as text

@@ -1,97 +1,9 @@
 # =============================================================================
-# 06_inference.R   The contrasts and standard errors the revision adds
-#
-# WHAT IT COMPUTES. The revised manuscript defines twelve macros that no
-# script writes yet. Two are arithmetic on the headline, and paper_tables.R
-# computes them from cs_post_period_att.csv (\SATrainingPostPP and
-# \SATrainingPostPct). This script computes the other ten, plus the sample
-# size of the headline for the new row of Table 2:
-#
-#   block      macro                 quantity
-#   REPRO_SA   \SATrainingPostN      person-waves behind the Sun-Abraham headline
-#   STATIC     \DiDSECouple          static DiD, employed or on leave, couple-clustered
-#   STATIC     \DddSECouple          triple difference, sex-specific source-by-wave
-#                                    effects, couple-clustered
-#   SADDD      \SADddATT             Sun-Abraham average over k >= 0 of employer-
-#                                    financed less own-time training, women less men
-#   SADDD      \SADddSE              its SE, the two arms' variances summed
-#   SADDD      \SADddPreP            p-value, joint test that its gaps at k = -8..-2
-#                                    are zero
-#   STAYLEAVE  \StayLeavePropDiff    stay less leave, proportional change from year 2,
-#                                    both groups in one model against all fathers
-#   STAYLEAVE  \StayLeavePropDiffSE  its SE, delta method, pre-birth bases as known
-#   BOOT       \SASECouple           couple-bootstrap SD of the headline gap
-#   BOOT       \SAArmCorr            couple-bootstrap correlation of the two arms
-#   BOOT       \WageWindowSECouple   couple-bootstrap SD of the wage gap, years 5-10
-#                                    less years 0-4
-#
-# COUPLE CLUSTERS. A cluster joins each person with every partner the cross-
-# wave partner identifier links to them in any wave, and with the partners of
-# those partners: the connected components of the partner graph. A person
-# never partnered is a cluster alone. couple_clustering.R keys on the
-# first partner only, so the two definitions differ for anyone with more than
-# one partner, and the log counts them. couple_clusters.csv holds
-# the clusters, so couple_clustering can read the same ones.
-#
-# TWO FRAMES, EACH THE ONE ITS PUBLISHED ESTIMATE USED. The Sun-Abraham blocks
-# rebuild CS_event_study.R's roster from td_frame() with CS's cohort rule. The
-# static designs and the attachment groups use 03a's event frame,
-# handoff/ev.rds, as 05_mechanisms.R does; without it they fall back to
-# the CS roster and say so.
-#
-# REPRODUCE FIRST. Each value rests on a published estimate, and the script
-# reproduces that estimate before it reports anything built on it:
-#   the Sun-Abraham gap        cs_post_period_att.csv, gap row for jttpewt_emp
-#   the wage window            wage_path_tests.csv, plain path, late less early
-#   T1_attached and T3_ddd     BLIND_training_estimates.rds and the ledger's n
-#   own-time Sun-Abraham       training_post_att.csv, employed_only gap
-#   the two attachment groups  R11_exit_by_group.csv and R11_exit_expectations.csv
-# A value whose base does not reproduce is written with status "not
-# reproduced", and paper_tables.R then leaves its macro as \tofill.
-#
-# THE ESTIMATOR IS UNBINNED, AS SECTION 5.1 SAYS. CS_event_study.R asks fixest
-# for endpoint bins at |k| >= 8 and falls back to the unbinned fit when fixest
-# refuses them, which fixest 0.14 always does. This script fits the unbinned
-# estimator directly. If the reproduction fails here and nothing else changed,
-# CS may have run its binned branch on another fixest version.
-#
-# OUTPUTS, in output/diagnostics:
-#   inference_summary.csv   one row per quantity: quantity, macro, value,
-#                                    status, block, basis, written, checked (UTC),
-#                                    build_tag, inputs, files. paper_tables.R reads it.
-#   inference_boot.csv      the bootstrap replicates
-#   couple_clusters.csv     person_id, couple, persons in the cluster
-#   paid_own_path.csv      the Sun-Abraham financing contrast by event
-#                                    time, for a figure
-# A run of some blocks replaces their rows and keeps the others. Each kept row
-# is checked again: "inputs" records the published values its block was
-# checked against, and a kept row whose published values have since changed is
-# marked "stale (inputs changed)"; one from another build of the panel is
-# marked "stale (older build)". A kept row that passes gets a new "checked"
-# time. "files" names the published files its block read; paper_tables.R
-# withholds the row if one of them has gone or changed since "checked".
-# "build_tag" is the frame's, except for the static designs and the attachment
-# groups, which carry the build of handoff/ev.rds, the frame they were fitted
-# on, so an ev.rds older than the panel cannot pass as current.
-#
-# SETTINGS are environment variables, as in 05_mechanisms.R:
-#   REV_BOOT_B   couple-bootstrap replicates (default 199; 0 skips the bootstrap).
-#                Below 199 the bootstrap rows are marked "test run" and stay
-#                off the page.
-#   REV_BLOCKS   all (default), or a list of STATIC, SADDD, STAYLEAVE, BOOT.
-#                REPRO_SA and REPRO_WAGE always run, because other blocks check
-#                against them.
-#
-# RUN from the project root after 03a, 03b, CS_event_study.R,
-# training_event_study.R, 05_mechanisms.R (R11) and MASTER:
-#   source("06_inference.R")
-# then paper_tables.R. Each bootstrap replicate fits six Sun-Abraham models,
-# so 199 replicates fit 1,194; the log reports the time to go after the first
-# ten. On one core and a roster of about 63,000 person-waves, a replicate took
-# about five seconds in testing.
-#
-# POST-HOC. Everything here was added in revision. It writes nothing the ledger
-# or the sealed estimates own.
+# 06_inference.R computes contrasts and standard errors that the revision adds,
+# in blocks that REV_BLOCKS selects. Among them: SADDD, the financing contrast
+# as an event study; STAYLEAVE, stay less leave in one model; and BOOT, the
+# couple block bootstrap, with REV_BOOT_B replicates. It writes
+# inference_summary.csv, which paper_tables.R reads.
 # =============================================================================
 
 suppressPackageStartupMessages({
@@ -120,7 +32,7 @@ if (!(exists("PROJ_ROOT") && exists("td_frame", mode = "function"))) {
   rm(.c)
 }
 stopifnot(exists("PROJ_ROOT"), exists("td_frame", mode = "function"))
-# v-cw. COMMON COHORT WEIGHTS. sa_common_weights.R, beside this script, forms
+# COMMON COHORT WEIGHTS. sa_common_weights.R, beside this script, forms
 # each women-minus-men contrast inside the cohort-by-event-time cells and
 # averages it on one set of weights. sa_try() returns one fit's cells, or
 # NULL with a note when it cannot read them.
@@ -233,12 +145,8 @@ cat("  blocks: ", paste(REV_BLOCKS, collapse = ", "), " | bootstrap replicates: 
   NA_real_
 }
 
-# The published values each block checks against, as one string, with the
-# files it read as an attribute. Taken when a block starts and again when it
-# ends, and stored with its rows, so a later partial run can tell whether the
-# values have moved and paper_tables.R can date the files themselves. The
-# blocks that use the couple clusters carry their checksum too, so a change in
-# how the clusters are built also counts as a change of input.
+# The published values each block checks against, as one string, with the files
+# it read as an attribute.
 .rv_sig <- function(block) {
   used <- character(0)
   rd <- function(name, csv = TRUE) {
@@ -488,7 +396,7 @@ clean_num <- function(x) { x <- unclass(x); attributes(x) <- NULL
   if (!any(iE) || !any(iL)) return(NA_real_)
   structure(mean(g[iL]) - mean(g[iE]), horizons = paste(sort(k[iE | iL]), collapse = ","))
 }
-# v-cw. Late less early on a gap path, for the bootstrap: equal weights over
+# Late less early on a gap path, for the bootstrap: equal weights over
 # the horizons present, as .rv_window() uses.
 .rv_le_gap <- function(gp) {
   if (is.null(gp)) return(NA_real_)
@@ -763,7 +671,7 @@ R$repro_sa <- FALSE; R$repro_wage <- FALSE
   for (sx in c("women", "men"))
     fe_[[sx]] <- .rv_sa(ev[ev$female == (sx == "women"), , drop = FALSE], "jttpewt_emp")
   aw <- .rv_att(fe_$women); am <- .rv_att(fe_$men)
-  # v-cw. The gap on common weights; the separate-weight gap is kept beside
+  # The gap on common weights; the separate-weight gap is kept beside
   # it and checked against the gap_separate row below.
   cg_ <- sa_gap_fits(fe_$women, fe_$men)
   R$sa <- list(att_w = aw[1], se_w = aw[2], att_m = am[1], se_m = am[2],
@@ -825,7 +733,7 @@ R$repro_sa <- FALSE; R$repro_wage <- FALSE
   fw_ <- list()
   for (sx in c("women", "men"))
     fw_[[sx]] <- .rv_sa(ev[ev$female == (sx == "women"), , drop = FALSE], "ln_hourly_wage_real")
-  # v-cw. The wage gap path on common weights, with its covariance.
+  # The wage gap path on common weights, with its covariance.
   cg_ <- sa_gap_fits(fw_$women, fw_$men)
   gp  <- list(k = cg_$k, g = cg_$g, V = cg_$V)
   win <- .rv_window(gp); lds <- .rv_leads(gp)
@@ -924,18 +832,9 @@ if (!rv_run("STATIC")) cat("\nSTATIC: not selected in REV_BLOCKS\n") else
 
 # =============================================================================
 # SADDD. THE FINANCING CONTRAST AS AN EVENT STUDY
-# =============================================================================
 # Equation (3) by sex on employer-financed less own-time training within each
-# employed person-wave, averaged over k >= 0 with equation (4)'s weights,
-# women less men. It needs both items, so it uses the employed person-waves
-# on which both are observed. Its two inputs are checked on their own rows:
-# the headline above, and the own-time average against training_event_study.R.
-# When all three use the same rows, the estimator's linearity makes the
-# contrast exactly the headline less the own-time average, and the log shows
-# that sum. When own time is missing on some person-waves the headline keeps,
-# the rows differ: the contrast is still the estimand Section 7.1 describes,
-# but it no longer equals that difference exactly, and the log says by how
-# much, so the text can say which rows it uses.
+# employed person-wave, averaged over k >= 0 with equation (4)'s weights, women
+# less men.
 if (!rv_run("SADDD")) cat("\nSADDD: not selected in REV_BLOCKS\n") else
 .rv_block("SADDD", "the financing contrast as an event study", {
   m <- list()
@@ -943,7 +842,7 @@ if (!rv_run("SADDD")) cat("\nSADDD: not selected in REV_BLOCKS\n") else
     d <- ev[ev$female == (sx == "women"), , drop = FALSE]
     for (y in c("fin_d", "fin_e", "fin_o", "jttpeot_emp")) m[[paste(sx, y)]] <- .rv_sa(d, y)
   }
-  # v-cw. Each gap on common weights. a keeps each arm on its own weights,
+  # Each gap on common weights. a keeps each arm on its own weights,
   # for the linearity check.
   a  <- lapply(m, .rv_att)
   cc <- lapply(m, sa_cells)
@@ -1033,16 +932,9 @@ if (!rv_run("SADDD")) cat("\nSADDD: not selected in REV_BLOCKS\n") else
 
 # =============================================================================
 # STAYLEAVE. STATED ATTACHMENT: STAY LESS LEAVE IN ONE MODEL
-# =============================================================================
 # 05's R11 (b) groups: mothers split at the median of their average stated
 # chance of leaving the job over k = -3..-1, at or below it "expect to stay",
-# above it "expect to leave". From year 2: the birth wave and the next are
-# dropped for every parent, as 05's k>=2 window does. Employer-financed
-# training on employed person-waves. Each group's change is divided by its
-# own pre-birth rate, and the two proportional changes are differenced from
-# one model in which both groups of mothers, all fathers and the never-
-# treated share the wave effects. The bases are treated as known, as in
-# Table I.8.
+# above it "expect to leave".
 if (!rv_run("STAYLEAVE")) cat("\nSTAYLEAVE: not selected in REV_BLOCKS\n") else
 .rv_block("STAYLEAVE", "stay less leave, proportional change from year 2, one model", {
   cat("  frame: ", E3_SRC, "\n", sep = "")
@@ -1136,14 +1028,10 @@ if (!rv_run("STAYLEAVE")) cat("\nSTAYLEAVE: not selected in REV_BLOCKS\n") else
 
 # =============================================================================
 # BOOT. THE COUPLE BLOCK BOOTSTRAP
-# =============================================================================
 # Each replicate draws couple clusters with replacement, gives each drawn
 # person a new id per draw so a cluster drawn twice counts as two sets of
-# people, and refits both sex-specific Sun-Abraham arms: the headline, the
-# wage path and the financing contrast. The standard deviation across
-# replicates carries the covariance between the arms that summing their
-# variances leaves out. It also carries the variation in the cohort weights,
-# which the analytic standard errors hold fixed.
+# people, and refits both sex-specific Sun-Abraham arms: the headline, the wage
+# path and the financing contrast.
 if (!rv_run("BOOT")) cat("\nBOOT: not selected in REV_BLOCKS\n") else
 if (REV_BOOT_B < 1L) {
   cat("\nBOOT: REV_BOOT_B is 0, so the bootstrap is skipped and its rows are kept\n",
@@ -1162,7 +1050,7 @@ if (REV_BOOT_B < 1L) {
   out <- matrix(NA_real_, REV_BOOT_B, length(cols), dimnames = list(NULL, cols))
   hz_bad <- 0L
   t0 <- Sys.time()
-  # v-cw. Both arms refitted on the replicate, then differenced on that
+  # Both arms refitted on the replicate, then differenced on that
   # replicate's common weights, so the bootstrap carries the weights'
   # variation too.
   cgap <- function(w, m, y) {

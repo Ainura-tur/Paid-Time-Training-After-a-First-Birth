@@ -1,128 +1,12 @@
 # =============================================================================
-# DATA AVAILABILITY
-# Raw data: HILDA Survey (Waves 12-24), accessed via the Australian Data Archive
-# (ADA). Researchers must apply via: https://dataverse.ada.edu.au/dataverse/hilda
-# Data inputs (all built by 01_build_panel.R in a single pass):
-#   hilda_panel_data_W12_W24_slim.rds  (read below)
-#   hilda_panel_data_extended.rds      (read by the sourced modules)
-#   hilda_panel_data_training.rds      (training event study fallback)
-# The RDS files themselves cannot be shared.
-# =============================================================================
-
-# =============================================================================
-# MASTER_train.R  -  v23. REBUILT AROUND THE TRAINING CLAIM
-#
-# THE CLAIM, in one sentence, from TRAINING_PAPER_OUTLINE.md section 1:
-#
-#   Employers withdraw training investment from mothers, and mothers
-#   substitute their own time.
-#
-# That is not a child-penalty estimate. The desk rejection said that
-# literature is crowded and it was right, so this script no longer produces
-# an entry in it.
-#
-# WHY THE SCRIPT HAD TO BE INVERTED, not edited. Until v22 the training
-# evidence was sourced at line 5,374 of 6,047: it ran last, after five parts
-# of specialisation machinery, and read as an appendix to a wage paper. The
-# paper it now supports has training as the spine and the wage penalty as
-# two paragraphs of setting. A script whose execution order contradicts its
-# paper's argument will eventually be read as the argument, and the ordering
-# here is the argument: setting, then investment, then mechanism, then what
-# the evidence rules out.
-#
-# THE PARTS, matching TRAINING_PAPER_OUTLINE.md section 4:
-#
-#   PART 0  Infrastructure. Logging, deflators, namespace protection, the
-#           results registry, the single panel read, the sample map.
-#   PART 1  SETTING (paper section 5). The child-penalty event study and
-#           the interruption table. NOT results of this paper: they
-#           establish that the sample behaves like the samples in the
-#           literature, which the reader needs before believing anything
-#           about training.
-#   PART 2  THE INVESTMENT MARGIN (paper section 6). T1 to T6 and the
-#           funding contrast. This is the paper.
-#   PART 3  SUBSTITUTION (paper section 7). T9.
-#   PART 4  WHAT THIS IS NOT (paper section 8). The A5 beta2 profile
-#           demoted to an alternative ruled out, T7 anticipation, T3b
-#           training purpose.
-#   PART 5  The ledger check and the run record.
-#
-# -----------------------------------------------------------------------------
-# REMOVED AT v23, and where each one went. This follows the v22 precedent
-# for Parts G and H: retired to disk with the reason recorded, not deleted,
-# because a removal whose reason is not written down gets reinstated.
-#
-#   All of it is in MASTER_SPECIALISATION_RETIRED.R, 4,598 lines.
-#
-#   A2 (part), A3, A4    The pre/post comparison, the wage-growth event
-#                        study and the breadwinner lock-in. A4 is the
-#                        static Becker channel at the person level. A3 is
-#                        superseded by the Sun-Abraham event study in
-#                        PART 1, which is the one the paper cites.
-#
-#   PART B (both)        Couple-level analysis, then housework mediation
-#                        and the time-budget test. This IS the static
-#                        Becker channel: S_ct, theta_1, the
-#                        first-difference specification, P1. It answers a
-#                        question this paper does not ask.
-#
-#   PART C               Panel IV on the parental-education instrument.
-#                        Diagnostic only even in the wage paper.
-#
-#   PART D               Couple-level DML and the causal forest, including
-#                        the within-couple DML for assortative matching and
-#                        the dynamic Becker test. The within-couple work
-#                        this paper needs is T6_couple_x_wave, on the
-#                        training outcome, and it does it better.
-#
-#   PART E, PART F       The beta2 robustness battery, Heckman selection,
-#                        Oster bounds, age-at-first-birth heterogeneity,
-#                        wave-by-wave beta2. All of it prices beta2, which
-#                        is now two paragraphs in PART 4.
-#
-#   SECTION V.E          The within-couple beta2 pre-birth gap, the
-#                        Chiappori check. It consumed the Part D couple
-#                        objects, so it could not survive Part D leaving,
-#                        and T6 covers the matching critique on the
-#                        outcome this paper reports.
-#
-#   SAVE DML RESULTS     Serialised Part D. Nothing to serialise.
-#
-#   PARTS G and H        Already removed at v22. The FTB-B Reform 1 IV: the
-#                        bundled first stage was 1.93 against a
-#                        falsification F of 44.79, so the placebo ran the
-#                        WRONG WAY. Recorded here because the outline still
-#                        lists it as a cut and a reader of this file should
-#                        not have to check whether it was ever reinstated.
-#
-# WHAT IS KEPT AND DEMOTED, rather than cut. A1 and the transition ids
-# survive only because A5 and A6 need them; they produce no reported
-# number. A5's beta2 profile and A6's interruption table are retained at
-# their original code but moved to PART 4 and PART 1 respectively, which is
-# where the paper uses them.
-#
-# THE WAGE PENALTY IS IN THIS SCRIPT ONCE, as setting, and is NOT
-# decomposed. The outline's section 7 decides this explicitly: state that
-# mothers' wages diverge and that the paper asks what happens to the
-# investment behind that divergence, and do not claim the training result
-# explains the wage result. The mediation that would establish it has not
-# been run and running it reintroduces the Gelbach machinery this rebuild
-# removes.
+# MASTER_training_y.R runs the main analysis: the event studies, the wage path
+# and the cross-partial profile, through CS_event_study.R,
+# training_event_study.R, paid_own_divergence.R and MASTER_paper_numbers.R. It
+# reads the panel through the contract's td_frame().
 # =============================================================================
 
 # =============================================================================
 # PART 0: INFRASTRUCTURE
-# =============================================================================
-
-# =============================================================================
-# DATA AVAILABILITY
-# Raw data: HILDA Survey (Waves 12–24), accessed via the Australian Data Archive
-# (ADA). Researchers must apply via: https://dataverse.ada.edu.au/dataverse/hilda
-# Data inputs (all built by HILDA_LOADER_UNIFIED.R in a single pass):
-#   hilda_panel_data_W12_W24_slim.rds  (Parts A-F; read below)
-#   hilda_panel_data_extended.rds      (Part G/H; read by the sourced scripts)
-#   hilda_panel_data_training.rds      (training event study fallback)
-# (also in this repository). The RDS file itself cannot be shared.
 # =============================================================================
 
 
@@ -151,44 +35,12 @@ sink(.log_con, type = "message")
 cat("Logging console output to:", log_file, "\n")
 
 # ── source_logged(): source a module so EVERY top-level expression and its
-#    auto-printed value reaches the (split) sink, not only its cat() lines.
-#    Plain source() does not echo, so sourced modules (Part G, the IV
-#    robustness battery, Part H, the event studies) previously wrote only
-#    their explicit cat() output to the log and silently dropped any
-#    auto-printed tables/summaries. echo + print.eval fixes that; spaced=FALSE
-#    keeps the echo compact. Errors are reported but do not abort the run.
+# auto-printed value reaches the (split) sink, not only its cat() lines.
 source_logged <- function(path, label = basename(path)) {
   cat(sprintf("\n>>> sourcing %s (echoed to log) <<<\n", label))
-  # v23. THE SINK STACK IS RESTORED AFTER EVERY MODULE, unconditionally.
-  #
-  # 03training_designs.R used to open with `while (sink.number() > 0)
-  # sink()`, which unwound THIS master's sinks to zero, put its own on, and
-  # removed those on exit. Control came back with no sinks at all, so every
-  # line from PART 3 onward went nowhere the master's log could see. The
-  # master's log file ended at PART 2, at the exact point the module was
-  # sourced, and nothing errored - which is why it read as the run having
-  # stopped rather than as a logging fault.
-  #
-  # That module is fixed. This guard is here because the fix lives in a file
-  # this one does not control, and because 01discovery_extended.R and
-  # 02fte_experience.R still carry the same pattern. A wrapper that restores
-  # what it owns is the only place the property can be guaranteed.
+  # THE SINK STACK IS RESTORED AFTER EVERY MODULE, unconditionally.
   .sk_out <- sink.number(); .sk_msg <- sink.number(type = "message")
-  # v24.7. SNAPSHOT THE SEALED HELPERS, and restore them after.
-  #
-  # CS_event_study.R defines its own gap(w, m) at top level, and it is NOT a
-  # duplicate of the contract's gap(a, b, keys): the module's version bins
-  # the tails at +/-K and inverse-variance pools within bin, which the
-  # contract's does not. Neither can be deleted without changing a result,
-  # so neither is wrong - what is wrong is that the module's definition
-  # SURVIVES its own source() and shadows the contract's for every later
-  # caller. td_check_seals() then stops the run at the very end, after
-  # every estimate has been computed.
-  #
-  # The fix is the same one already applied to `panel` twenty lines below:
-  # a module is entitled to use a name while it runs; it is not entitled to
-  # change what the caller means by that name afterwards. Restoring keeps
-  # both definitions working, each in its own scope.
+  # SNAPSHOT THE SEALED HELPERS, and restore them after.
   .seal_snap <- NULL
   if (exists(".TD_SEALED")) {
     # all.names, because ls() omits names beginning with a dot and .out_path
@@ -243,42 +95,9 @@ if (!dir.exists(outdir)) dir.create(outdir, recursive = TRUE)
 suppressPackageStartupMessages({
 
 # ---------------------------------------------------------------------------
-# WHERE THIS SCRIPT WRITES, said once. Every saveRDS and write.csv below used
-# a bare filename, so the destination was getwd(): the same call put the file
-# in WG when run from the project root and in WG/TG once the scripts moved
-# into a subdirectory. That is how two copies of the panel and two of
-# train_ledger.csv came to exist a directory apart, neither obviously current,
-# and why paper_tables.R needs a four-path search to find one .rds file.
-#
-# project_dir is where these landed when the working directory WAS the root,
-# so naming it changes nothing about the layout and makes the layout explicit.
-# v26. THE DEFINITION MOVED TO 00_contract.R AND IS SEALED THERE.
-#
-# Correcting it here changed nothing. paid_own_divergence.R and
-# CS_event_study.R each define their own .out_path at top level, both source()d
-# above every write this file makes, and a module's top-level definition
-# survives its source() and shadows the caller's. So the corrected helper was
-# live for exactly the stretch of the run that writes nothing.
-#
-# One definition, in the file that seals names. Nothing is defined here; the
-# contract is sourced below and brings it, and td_check_seals() reports any
-# module that replaces it.
+# Where this script writes: through .out_path().
 
-# v25. READS GO THROUGH THE SAME HELPER AS WRITES.
-#
-# The master wrote cs_event_study_results.rds through .out_path() and read it
-# back with a bare filename, which resolves to getwd(). On 31 August those
-# were WG and TG, so the file was reported ABSENT in the same run that wrote
-# it and the wage path fell back to a transcribed copy. verify's check 7 then
-# compared that transcription against six literals in its own source, so both
-# sides were transcriptions of the same six numbers and the check could not
-# fail. A helper that writes to one place and reads from another makes that
-# class of bug possible; one helper for both makes it impossible.
-#
-# .in_path() is not .out_path() renamed. A read has a fallback a write does
-# not: a file left beside the script by an older build is still the file the
-# user meant, so the working directory is tried second rather than not at
-# all. What it will not do is prefer it silently.
+# READS GO THROUGH THE SAME HELPER AS WRITES.
 .in_path <- function(f) {
   .p <- .out_path(f)
   if (file.exists(.p)) return(.p)
@@ -373,24 +192,8 @@ save_fig <- function(p, name, w = 13/2.54, h = 8/2.54) {
 }
 
 # ---- contract -------------------------------------------------------
-# Namespace protection and the shared helpers (mde, gap, POWER, ALPHA)
-# moved to 00_contract.R. Four identical alias blocks were harmless; a
-# fifth definition that DIFFERED would not have been, and mde() proved
-# it by killing a run 1,300 lines from either copy.
-# v24.2. THE GUARD TESTS EVERYTHING IT NEEDS, not one function.
-#
-# It used to be `if (!exists("td_frame", mode = "function"))`, and that
-# killed a run. A session where td_frame was present but mde() was not -
-# a restored .RData from before mde moved into the contract is the easy
-# way to get there - skipped the source() and then died 300 lines later
-# on `could not find function "mde"`, after Block A had already computed
-# and printed its whole event-time path.
-#
-# One name cannot stand for a file. The guard now names every object this
-# script takes from the contract, sources when ANY is missing, and stops
-# if any is still missing afterwards - which catches a contract that has
-# been edited to no longer provide one of them, as opposed to one that
-# simply was not loaded.
+# Namespace protection and the shared helpers (mde, gap, POWER, ALPHA) moved to
+# 00_contract.R.
 .TD_NEEDS <- c("td_frame", "td_log_open", "td_log_close", "td_check_seals",
                "td_put", "td_get", "td_has", "mde", "gap")
 .td_missing <- .TD_NEEDS[!vapply(.TD_NEEDS, exists, logical(1),
@@ -413,33 +216,6 @@ if (length(.td_still) || !exists("POWER") || !exists("ALPHA"))
 rm(.td_missing, .td_still)
 
 # --- ONE LOG PER RUN, NOT TWO ---------------------------------------------
-#
-# WHAT WAS HAPPENING. This script opens its own sink at line 150, long before
-# the contract is sourced at 404. td_log_open() then found a sink it had no
-# record of and read it as a leak: "found 1 open sink(s) above the caller's
-# baseline of 0 ... a previous run died without closing its log." It unwound
-# to the baseline, which CLOSED this script's own log eight seconds after it
-# opened, and then opened a second file. Every run since produced a stub of
-# a few hundred bytes and a real log beside it.
-#
-# WHY THE BASELINE IS 0 RATHER THAN 1. .TD_SINK_BASE is recorded the first
-# time the contract loads in a session. Under clean_session_run.R that is step 1,
-# when no sink is open, so the baseline is 0. This script then opens a sink
-# and re-sources the contract, which leaves the baseline alone. So the sink
-# is above the baseline and unaccounted for, which is exactly the shape of a
-# genuine leak. The rescue was right about what it saw.
-#
-# THE FIX IS TO ACCOUNT FOR IT. Registering the sink before calling
-# td_log_open() means `depth` exists, so the rescue does not fire and the
-# nested branch runs instead: td_log_open reports that it inherits this log
-# and opens no file. td_log_close() at the foot then takes its `inherited`
-# branch, clearing the registry without touching a connection this script
-# closes itself three lines earlier.
-#
-# `con` IS DELIBERATELY NOT REGISTERED. The contract's exit finalizer calls
-# td_log_close("stopped") when it finds one, and this script closes
-# .log_con itself. Handing the same connection to two owners is how the
-# "stopped" banner came to appear on runs that completed.
 if (exists(".TD_LOG")) {
   assign("depth",     1L,                    envir = .TD_LOG)
   assign("script",    "MASTER_training.R",   envir = .TD_LOG)
@@ -454,26 +230,7 @@ td_log_open("MASTER_training.R")
 td_require("ev", context = "section 9.3 hours arms")
 
 # =====================================================================
-# WHERE 03training_designs.R PUT ITS ARTEFACTS
-# =====================================================================
-# v24.7. RESOLVED ONCE, HERE, because guessing it in two places failed
-# twice in one run. The v24.5 skip audit and PART 6's ledger read both did
-#
-#     if (exists("OUTDIR")) OUTDIR else file.path(project_dir, "training_designs")
-#
-# and NEITHER variable is defined in this master. Both fell through to "."
-# - the working directory, Desktop/WG - where training_designs/ does not
-# exist. The audit reported all four artefacts ABSENT and PART 6 printed
-# "NOTHING BELOW IS CHECKED", while the files sat intact under
-# HILDA_project/training_designs the whole time.
-#
-# IT CANNOT BE DERIVED FROM THE PANEL PATH. The panel is read from
-# Desktop/WG and the artefacts are written under HILDA_project, so the two
-# trees are unrelated and no amount of file.path() on one finds the other.
-# Hence a search list, and a loud failure when it comes up empty rather
-# than a silent fallback that reports absence as fact.
-#
-# Set TD_OUTDIR before sourcing to override.
+# Where the design stages (03a to 03c) put their artefacts: TD_OUTDIR.
 if (!exists("TD_OUTDIR")) {
   .od_try <- c(
     if (exists("OUTDIR")) OUTDIR,
@@ -522,24 +279,7 @@ gv  <- function(expr, fmt = "%.4f") {         # safe read of a persistent object
   if (is.numeric(v)) sprintf(fmt, v[1]) else as.character(v[1])
 }
 
-# ── SAMPLE: Full panel ──────────────────────────────────────────────────────
-# Paper §3 (Data): "91,279 person-wave observations across 16,276 individuals"
-# Appendix Table: Full panel → counts re-verify against current extract; after
-#   age_exp_diff filter (ages 30–49, experience plausibility check).
-# ── LOAD DATA (single read) ───────────────────────────────────────────────────
-# v21.18a. RESOLVE THE PANEL PATH RATHER THAN ASSUME THE WORKING DIRECTORY.
-#
-# This was a bare readRDS on a relative path, and it failed with "cannot
-# open the connection" because the loader writes to the data directory and
-# this script runs from the analysis one. The traceback names gzfile,
-# which reads like a corrupt file rather than a missing one, and the
-# recovery is to notice the working directory rather than the panel.
-#
-# Third time the layout has bitten. The deprecation scan missed this file
-# for the same reason, and RUN_FIGURES_hh.R needed the same resolver for
-# its diagnostics. So it is done here the same way: look in the obvious
-# places, say WHICH one was used, and if none has it, list where it looked
-# rather than report a connection error.
+# ── SAMPLE: Full panel ──
 .panel_file <- "hilda_panel_data_W12_W24_slim.rds"
 .panel_try <- c(.panel_file,
                 file.path("..", .panel_file),
@@ -549,7 +289,7 @@ gv  <- function(expr, fmt = "%.4f") {         # safe read of a persistent object
 if (exists("PANEL_DIR") && nzchar(PANEL_DIR))
   .panel_try <- c(file.path(PANEL_DIR, .panel_file), .panel_try)
 .panel_hit <- .panel_try[file.exists(.panel_try)]
-# v24. THE FILE SEARCH IS NOW ADVISORY, not a precondition. td_frame()
+# THE FILE SEARCH IS NOW ADVISORY, not a precondition. td_frame()
 # resolves from the registry first, so a run where handoff/frame.rds exists
 # but the source RDS has moved is perfectly valid - and this block used to
 # stop() it. Skip the stop when the registry can answer.
@@ -565,15 +305,7 @@ if (!length(.panel_hit) && exists("td_has", mode = "function") && td_has("frame"
   cat("    loader writes to. This is a path problem, not a data problem.\n")
   stop("panel file not found; see the paths above.", call. = FALSE)
 }
-# v24. td_frame(), replacing this master's own readRDS and, below, its own
-# copy of the sample rule.
-#
-# The master ran LAST under RUN_ORDER, so a restriction it applied after its
-# own read could not reach the two scripts before it. They resolved from the
-# file at 134,131 rows; the master worked on 129,544; and nothing compared
-# them because each script agreed with itself. The rule now lives in
-# 00_contract.R, is applied on the first resolve, and is persisted to
-# handoff/frame.rds so every later process gets the same frame.
+# The panel comes from td_frame(), which applies the sample rule.
 if (!is.na(.panel_hit[1]))
   cat(sprintf("Panel file found at: %s\n", normalizePath(.panel_hit[1])))
 panel <- td_frame(
@@ -581,21 +313,7 @@ panel <- td_frame(
   context = "MASTER_training")
 
 # ---------------------------------------------------------------------------
-# v21.14h. SOURCE THE COMPAT LAYER AND CHECK WHAT WAS JUST READ.
-#
-# This script read an .rds and told you nothing about its provenance. That
-# is how the figure scripts ended up plotting a workspace predating the v17
-# rename for weeks without anyone noticing: nothing on the path from disk to
-# estimate said which build wrote the file.
-#
-# compat_panel_check() states the build tag, stops if the panel carries a
-# column name removed upstream, and stops if the tag is outside
-# COMPAT_PANEL_TAGS. It costs one line and it is the only thing standing
-# between a stale panel and a table of results that looks fine.
-#
-# Sourced defensively: if the compat file is not beside this one, the run
-# continues without the guards rather than failing, and says so, because a
-# missing guard should not stop an analysis that was working yesterday.
+# SOURCE THE COMPAT LAYER AND CHECK WHAT WAS JUST READ.
 .compat_path <- c("00_compat_v21.R", "00compat.R",
                   file.path("..", "00_compat_v21.R"))
 .compat_path <- .compat_path[file.exists(.compat_path)]
@@ -611,10 +329,7 @@ if (length(.compat_path)) {
 # ---------------------------------------------------------------------------
 # PAPER NUMBERS. MASTER_paper_numbers.R registers the numbers this script
 # produces or reads, block by block, so the manuscript can quote them as
-# \pn{key} instead of typed copies. It records the build tag now, before
-# anything below can drop the panel's attributes. .mpn() calls one of its
-# functions if the file was found, and reports a failure without stopping
-# the run; nothing it does changes an estimate.
+# \pn{key} instead of typed copies.
 .mpn <- function(f, ...) {
   if (!exists(f, mode = "function")) return(invisible(NULL))
   tryCatch(do.call(f, list(...)),
@@ -685,27 +400,6 @@ panel %>%
 
 # ============================================================
 #  recompute group_3way_women from new group_ever
-# ============================================================
-# THE RECOMPUTATION ABOVE IS RIGHT AND THIS SPLIT INHERITED A HOLE FROM IT.
-# group_ever is now person-invariant, which is the fix: a woman who has a child
-# anywhere in the window is mothers_ever at every wave, including her pre-birth
-# ones. Good. But a pre-birth wave has num_children_under15 == 0, so the rule
-# below sent it to post_mothers, and post-mothers are the oldest and most
-# experienced women in the panel while she is among the youngest.
-#
-# The size of it is not small. On the 4 September panel 6,245 person-waves
-# across 1,423 women sit before a first birth, against a post_mothers level of
-# 13,733, so roughly three in ten of that column were women who had not yet had
-# a child. It is also the column the paper leans on hardest: Section 4.5's
-# whole argument is that a current-children measure misclassifies post-mothers
-# as childless, and it is made by pointing at this category.
-#
-# So the split has four levels. ever_parent is the discriminator, because it is
-# a status AT a wave and is 0 before a first birth and 1 after: within
-# mothers_ever it separates pre from post exactly. Collapse pre_mothers into
-# never_mothers and you get the old wave-varying column; collapse it into
-# active_mothers and you get a lifetime binary; leave it out and it lands in
-# whichever neighbour the case_when reaches first, which is what happened.
 panel <- panel %>%
   mutate(
     group_3way_women = case_when(
@@ -745,42 +439,7 @@ panel <- panel %>%
 
 # =============================================================================
 # THE SAMPLE CONTRACT
-# =============================================================================
-# THE FILTER ABOVE IS THE ONLY PLACE THIS RESTRICTION EXISTS. The loader
-# applies no age or experience screen, so hilda_panel_data_W12_W24_slim.rds
-# and hilda_panel_data_training.rds both carry the full 134,131 rows and
-# 20,205 persons. This master alone cuts to 129,544 and 19,661.
-#
-# WHICH MEANS EVERY MODULE THAT READS A FILE INSTEAD OF `panel` IS ON A
-# DIFFERENT SAMPLE, and the numbers still land in one ledger table.
-#
-# options(tfd_frame=) fixed that for one script, but it fixed it by asking
-# the analyst to read a log line every run and confirm the option took. That
-# is a vigilance tax and vigilance taxes are paid until the one run where
-# they are not. The contract below removes the need to look:
-#
-#   - the master DECLARES its sample fingerprint here, once
-#   - every module ASSERTS against it after resolving its frame
-#   - a mismatch STOPS the run instead of printing a note
-#
-# A module that legitimately wants the unfiltered panel - the training event
-# study reads the slim training panel by design - passes expect = "any" and
-# says so in its own log. The point is not that one frame is correct. It is
-# that the choice is DECLARED at the point of use rather than inferred from
-# a row count three thousand lines away.
-#
-# WHY NOT JUST MOVE THE FILTER INTO THE LOADER, which would delete the
-# problem rather than police it: because it is an analysis restriction and
-# not a data-quality screen. age - experience_years outside 10 to 35 is an
-# implausible pairing for THIS design's purposes; another design on the same
-# panel may reasonably keep those rows. Pushing it upstream would silently
-# impose one paper's sample on every consumer of the loader, which is the
-# same class of error in the other direction. If it is ever agreed that all
-# designs want it, move it and delete this block.
-# v24. The fingerprint now RESTATES what td_frame() resolved rather than
-# defining it. The filter string is read from the contract so the two cannot
-# drift: a fingerprint that names a rule the resolver does not apply is worse
-# than no fingerprint, because downstream asserts would pass against it.
+# THE FILTER ABOVE IS THE ONLY PLACE THIS RESTRICTION EXISTS.
 SAMPLE_FINGERPRINT <- list(
   rows    = nrow(panel),
   persons = dplyr::n_distinct(panel$person_id),
@@ -994,21 +653,7 @@ cat(strrep("=", 80), "\n\n")
 ################################################################################
 
 # =============================================================================
-# PART 1: WHAT HAPPENS AT FIRST BIRTH  (paper section 5)
-# =============================================================================
-# EMPLOYMENT, HOURS AND THE INTERRUPTION TABLE. What happens to mothers'
-# employment, which is the background the training result sits against.
-#
-# THE WAGE PENALTY IS NO LONGER HERE. The updated outline promotes it to a
-# result in PART 4, because the timing comparison needs the wage path and the
-# training path on the same axis and the exhibit is section 8's, not section
-# 5's. What stays in section 5 is the labour-supply background: hours, full-
-# time status and the interruption around the transition.
-#
-# A1 and the transition ids below produce no reported number. They survive
-# only because A6's interruption table and PART 4's beta2 profile need them,
-# and they are here rather than in PART 4 so the objects exist before either
-# consumer runs.
+# PART 1: WHAT HAPPENS AT FIRST BIRTH: employment, hours and interruptions.
 
 
 # ---- Panel size, echoed once ------------------------------------------------
@@ -1091,12 +736,7 @@ if (!is.na(.tcol)) {
 rec("panel_rows",    nrow(panel))
 rec("panel_persons", dplyr::n_distinct(panel$person_id))
 
-# ---- The transition ids, carried out of the retired A2 ----------------------
-# These two lines are ALL that A6 needs from A2. The rest of A2 - the
-# pre/post wage comparison and the period-coded frames it builds - is
-# retired, so taking a line range would have carried 190 lines of the
-# specialisation paper to obtain two vectors, and an earlier attempt at
-# exactly that cut mid-expression and would not parse.
+# ---- The transition ids that A6 needs ----
 men_trans_ids <- men_transitions %>% filter(transitioner) %>% pull(person_id)
 women_trans_ids <- women_transitions %>% filter(transitioner) %>% pull(person_id)
 
@@ -1148,33 +788,6 @@ panel %>%
   ) %>%
   print()
 
-# v30. THE PART A CHECKPOINT IS REMOVED.
-#
-# WHAT IT WAS PROTECTING. "PART A" is a banner that no longer exists: it was
-# retired at the note above the panel-size echo, and what precedes this line
-# is a descriptive summary table. A 170 MB write was insuring a group_by and
-# a print.
-#
-# WHY IT WAS WORSE THAN NOTHING. save.image() writes the WHOLE global
-# environment, `panel` included. A session restored from it brings back a
-# frame of unknown width and provenance and walks straight past td_frame()'s
-# guard, which is the guard that refused a narrow frame on 13 September and
-# named the missing columns. On 10 September a ten-column `panel` left in a
-# session produced three stale figures, twelve \tofill macros, a two-row
-# descriptives table and an empty app_b2_profile, and every one of those read
-# as a content fault. A .RData that restores that state on demand is the same
-# hazard with a save button.
-#
-# THREE SMALLER COSTS. 170 MB rewritten into a synced folder on every run,
-# when a OneDrive lock has already killed a stage mid-pass; a file outside
-# every DIR_*, so Check 11 cannot see it and clean_session_run.R's vintage scan does
-# not cover .RData; and no record of which scripts produced it.
-#
-# WHAT REPLACES IT. Nothing, because nothing read it. Where a later script
-# needs an object, td_put() persists that object by name with provenance and
-# td_require() asserts it, which is the mechanism the contract was built
-# around. Delete master_state_after_partA.RData from the project root; it is
-# not an input to anything.
 cat("  PART A summary complete. No session checkpoint is written: see the\n")
 cat("  note above. Objects a later script needs are handed over by\n")
 cat("  td_put(), one at a time and with provenance.\n")
@@ -1182,80 +795,18 @@ cat("  td_put(), one at a time and with provenance.\n")
 # #############################################################################
 
 # =============================================================================
-# PART 2: THE INVESTMENT MARGIN  (paper section 6)
-# =============================================================================
-# THIS IS THE PAPER. Everything above is setting and everything below is
-# mechanism or elimination.
-#
-# WHY IT IS ANSWERABLE HERE AND RARELY ELSEWHERE. Most panels record whether
-# training happened. HILDA records WHO PAID FOR IT: training in the
-# respondent's own time is separated from training at the employer's place
-# of work during working hours. That split is what distinguishes "mothers
-# invest less" from "employers invest less in mothers", and without it the
-# two are observationally identical.
-#
-# 03training_designs.R carries T1 to T7 and T9. The order inside it is T1-T7,
-# then T9, then T8, because T9 can overturn a sentence the earlier designs
-# would otherwise support. That ordering is deliberate and is not changed
-# here.
-#
-# The modules read `panel` from memory and fall back to the RDS. They depend
-# on NOTHING from the retired parts, which is what made this rebuild a
-# reordering rather than a rewrite.
+# PART 2: THE INVESTMENT MARGIN
 
 
-# ---- T8, and why it is gated -----------------------------------------------
-# THE v21.39 RUN NEVER FINISHED. The log ends mid-T8a on "Growing trees..
-# Progress: 85%". Nothing had failed: T8 is twelve cross-fitted random-forest
-# fits and 03training_designs.R's own header calls it the only slow section.
-# But the master is sequential, so PART 2 did not return, and FOUR THINGS
-# THAT HAD NOTHING TO DO WITH T8 never ran: the training event study, the
-# funding contrast and dosage, the wage event study, and both new blocks in
-# PARTS 4 and 5.
-#
-# That is the wrong shape for this paper. The outline makes the timing figure
-# step 3 and says to build it EARLY, because seeing both paths on one axis is
-# how you find out whether the ordering is clean before writing section 8 to
-# it. Burying it behind twelve forests inverts that.
-#
-# T8 FEEDS ONE THING ONLY: section 8.3's claim that the gender difference in
-# the return to experience is not distinguishable from zero across ten arms
-# and five treatment constructions. Nothing else in the paper depends on it,
-# so it is the right thing to gate.
-#
-# SET MASTER_RUN_T8 <- TRUE FOR THE RUN THAT GETS REPORTED. FALSE is for
-# iteration: everything except 8.3 completes in a couple of minutes.
+# ---- T8 is off here unless MASTER_RUN_T8 is TRUE ----
 if (!exists("MASTER_RUN_T8")) MASTER_RUN_T8 <- FALSE
 
-# THE OVERRIDE IS LIVE as of the v23 edit to 03training_designs.R, which
-# changed a bare `RUN_T8 <- TRUE` to
-#
-#     if (!exists("RUN_T8")) RUN_T8 <- TRUE
-#
-# leaving the default untouched: a plain source() of that file still gets
-# TRUE. The check below is KEPT anyway. It costs nothing, and if the module
-# is ever replaced by a copy without the patch the symptom is a forty-minute
-# run that looks like a hang, which is the least diagnosable failure this
-# pipeline can produce.
 RUN_T8 <- MASTER_RUN_T8
 .t8_requested <- MASTER_RUN_T8
 
-# ---- unblinding, as an event rather than a default -------------------------
-# 03training_designs.R is a DESIGN AUDIT and blinds by default: point
-# estimates go to BLIND_training_estimates.rds and the log carries SE, MDE
-# and a verdict. That is what makes its PREFERRED / secondary / diagnostic
-# statuses worth anything, because they were fixed without anyone seeing a
-# coefficient.
-#
-# The master needs the numbers, so it unblinds. That is legitimate and it is
-# ALSO the moment the module stops being an audit and starts being an
-# estimator, which is exactly the transition worth recording. Hence a stated
-# flag and a printed line rather than a quiet default.
-#
-# DO NOT SET THIS TRUE AND THEN EDIT A DESIGN. Adding or changing an arm
-# after seeing its coefficient is what the blind exists to prevent, and the
-# module cannot tell the difference. T4c is the one arm added after
-# unblinding and it is marked post-hoc at its own site for that reason.
+# ---- unblinding ----
+# The design audit (03a to 03c) blinds point estimates by default. The master
+# unblinds them, and its log records that it did.
 if (!exists("MASTER_UNBLIND")) MASTER_UNBLIND <- TRUE
 BLIND <- !MASTER_UNBLIND
 if (MASTER_UNBLIND) {
@@ -1265,40 +816,8 @@ if (MASTER_UNBLIND) {
 }
 
 # =====================================================================
-# PART 2 IS SKIPPED BY DEFAULT AT v24.5
-# =====================================================================
-# WHY, and it is not a shortcut. 03training_designs.R completed a full pass
-# on this panel on 18 August, 86,373 seconds, all twenty T8 combinations, no
-# errors. Its artefacts are current and are what the paper now cites:
-#
-#   training_decisions.txt         24 decisions, seven of them T8
-#   training_ledger.csv            33 tags with SE, MDE and status
-#   BLIND_training_estimates.rds   the sealed point estimates
-#   T2_profile_by_event_time.csv   the training path PART 4 reads
-#   handoff/ev.rds                 the event frame section 9.3 needs
-#
-# RE-SOURCING IT WOULD DESTROY THREE OF THOSE. MASTER_RUN_T8 defaults to
-# FALSE, so a re-run rewrites the decisions file with SEVENTEEN entries
-# instead of twenty-four, drops the T8 rows from the ledger, and rewrites the
-# estimates rds without them - while the T8_*.csv files survive untouched and
-# silently stop matching the ledger beside them. Section 8.3 of the paper
-# rests on the divergence-gate findings in exactly those seven decisions.
-#
-# NOTHING DOWNSTREAM BREAKS. Every consumer reads from disk or the registry
-# rather than from memory:
-#
-#   td_require("ev") at the head of this file resolves handoff/ev.rds, which
-#     03 persisted on its way out (td_put persists by default)
-#   PART 4 reads T2_profile_by_event_time.csv
-#   PART 6 reads training_ledger.csv and BLIND_training_estimates.rds
-#
-# The one exception is handled below: section 9.3's cross-check reads the
-# in-memory .blind list, which will not exist. It falls back to reporting
-# that T4c is unavailable, and T4c is in the ledger PART 6 prints anyway.
-#
-# SET MASTER_RUN_PART2 <- TRUE TO RE-RUN THE DESIGNS. Do that only when the
-# panel has changed, and set MASTER_RUN_T8 <- TRUE at the same time, or the
-# T8 material is lost for a saving of twenty-four hours you did not need.
+# PART 2 is skipped by default (MASTER_RUN_PART2): the design stages 03a to 03c
+# have already run it.
 if (!exists("MASTER_RUN_PART2")) MASTER_RUN_PART2 <- FALSE
 
 if (!MASTER_RUN_PART2) {
@@ -1359,21 +878,6 @@ if (!MASTER_RUN_PART2) {
   .blind_requested <- BLIND
   
   # HAND OVER THE FRAME, and keep a copy anyway.
-  #
-  # The module's own `panel <- readRDS(PANEL)` used to overwrite this
-  # master's filtered panel unconditionally, so T1-T9 ran on 134,131 rows
-  # while the master believed 129,544, AND every block after PART 2
-  # inherited the replacement. options(td_frame = "panel") stops that at
-  # the source: td_frame() in 00_contract.R reads the named object rather
-  # than the file.
-  #
-  # The save and restore is belt and braces and it stays. A module is
-  # entitled to use `panel` as a working name; it is not entitled to
-  # change what the master means by it. Restoring afterwards makes that
-  # true regardless of what any future revision does with the variable.
-  # The option is set ONCE around the whole sequence rather than per
-  # module, because a module that resets it would otherwise be masked by
-  # the next module setting it again.
   options(td_frame = "panel")
   .panel_before <- panel
   .sink_before  <- sink.number()
@@ -1506,10 +1010,7 @@ rm(.t8_requested)
 
 # ---- Training event study (Sun-Abraham, training outcomes) ------------------
 # THE ONE MODULE THAT LEGITIMATELY READS ANOTHER FRAME. It uses the slim
-# training panel by design, which is unfiltered. That is allowed; what is
-# not allowed is it being invisible. If the module gains a contract call it
-# should pass expect = "any", which prints the two sample sizes and says
-# plainly that its estimates do not belong in a table with the rest.
+# training panel by design, which is unfiltered.
 if (file.exists("training_event_study.R")) {
   options(training_estimation_only = TRUE)
   source_logged("training_event_study.R", "training event study")
@@ -1520,38 +1021,7 @@ if (file.exists("training_event_study.R")) {
   cat("  NOTE: training_event_study.R not found; skipped.\n")
 }
 
-# ---- The funding contrast and the dosage margin -----------------------------
-# Section 6.3 and 6.5. Adds the employer-funded vs own-time contrast, the
-# promotion vs maintenance aim contrast (which PART 4 reports as a null),
-# and total_courses_z as the dosage margin. Loader v21.48 gates that count:
-# NA if never asked, 0 if asked and did not train, NA if a trainee gave no
-# count. On an older loader the module falls back to total_courses.
-#
-# Block D, the randomization-inference placebo, is 300 model fits and is
-# skipped under the master via tfd_fast. Run the script standalone for it
-# before submission: it is cheap insurance on the headline contrast.
-# THE FRAME MUST BE HANDED OVER, and this is the one place in the pipeline
-# where forgetting it changes published numbers silently.
-#
-# That script's default is file-first, deliberately: a stale in-memory
-# `panel` once shadowed a rebuilt one and dropped a pair with no symptom.
-# The default is right for standalone use and wrong here. It reaches for
-# hilda_panel_data_training.rds, which is a COLUMN subset of
-# analysis_sample carrying NO row filter - 134,131 rows, 20,205 persons -
-# while this master applied age_exp_diff on load and is running everything
-# else on 129,544 rows and 19,661 persons.
-#
-# 4,587 person-waves and 544 people apart. Without the option below, the
-# funding contrast and T1 to T9 are on different samples and the ledger
-# prints -0.117 beside -0.063 as though they were not.
-#
-# options(tfd_frame = "panel") is the v23 contract, matching the existing
-# tfd_fast convention. The script STOPS if the named frame is absent rather
-# than falling through to a file, because a caller that names a frame and
-# does not supply it has a bug, not a fallback.
-# tfd_frame is gone: td_frame() in 00_contract.R resolves the frame for
-# every script, so the caller no longer has to name it. tfd_fast stays,
-# because run LENGTH is a caller decision (Block D is 300 model fits).
+# ---- The funding contrast and the dosage margin (paid_own_divergence.R) ----
 if (file.exists("paid_own_divergence.R")) {
   options(tfd_fast = TRUE)
   source_logged("paid_own_divergence.R", "funding contrast + dosage")
@@ -1561,14 +1031,7 @@ if (file.exists("paid_own_divergence.R")) {
   cat("  NOTE: paid_own_divergence.R not found; skipped.\n")
 }
 
-# v25. THE DOSAGE DECOMPOSITION IS AN ARTEFACT, AND THIS NAMES IT WHEN IT IS
-# NOT. Section 6.5 quotes part 2 of the two-part model and its Lee bounds as
-# proportional effects. The module computed them in logs and converted only
-# inside cat(), so the two bounds the paper prints existed on no file and the
-# prose check reported them as numbers computed but never written. The v25
-# module writes dosage_decomposition.csv with both units. A missing file here
-# means the run used an older copy of the module, which is worth a line in the
-# log rather than a surprise three checks later.
+# The dosage decomposition must exist as a file; say so when it does not.
 .dose_f <- .in_path("dosage_decomposition.csv")
 if (file.exists(.dose_f)) {
   cat(sprintf("  dosage_decomposition.csv  %s\n",
@@ -1584,17 +1047,7 @@ rm(.dose_f)
 
 
 # =============================================================================
-# PART 3: SUBSTITUTION  (paper section 7)
-# =============================================================================
-# T9 is estimated inside 03training_designs.R above; this part exists to
-# name it, because in the outline it is a section of its own and in the code
-# it is one design among nine.
-#
-# IT IS THE MECHANISM AND THE BEST-IDENTIFIED QUANTITY among the mechanism
-# tests. A mother who simply stopped investing would show both margins
-# falling. Employer-funded down, own-time study UP (+0.038, SE 0.011), and
-# the contrast between them the sharpest of the three, is what happens when
-# the employer's willingness changes and the worker's does not.
+# PART 3: SUBSTITUTION. T9 is estimated in 03a_design_audit.R.
 cat("\n  PART 3: substitution (T9) is estimated within 03a_design_audit.R.\n")
 cat("  See the T9 block in the log above. Ledger value +0.038 (SE 0.011),\n")
 cat("  status preferred.\n")
@@ -1602,30 +1055,7 @@ cat("  status preferred.\n")
 
 
 # =============================================================================
-# PART 4: THE WAGE PENALTY, AND WHEN IT ARRIVES  (paper section 8)
-# =============================================================================
-# THE WAGE PENALTY IS A RESULT NOW, not scene-setting. The updated outline
-# moved it: the timing comparison needs both paths on the same axis, so the
-# event study cannot sit in section 5 as background and then be the exhibit
-# in section 8.
-#
-# THE CLAIM THIS PART CARRIES. Employers withdraw training at the birth,
-# mothers substitute their own time, and wages diverge about five years
-# later. The paper does not offer a better estimate of the penalty. It
-# shows what moves first, and the ordering is what makes it more than a
-# restatement of a crowded literature.
-#
-# WHY THE ORDERING REPLACES THE DECOMPOSITION. A mediation analysis asks
-# how much of the wage gap runs through training, and needs the mediator
-# correctly specified to answer. The timing asks which moves first, which
-# is prior and better identified. Accumulation predicts investment then
-# wages. A story in which mothers are simply worse-matched or
-# lower-productivity from the birth onward predicts NO LAG AT ALL, so the
-# lag is the discriminating fact and a magnitude is not needed to use it.
-#
-#   8.1  The wage path            <- CS_event_study.R below
-#   8.2  Investment moves first   <- the timing block, the central exhibit
-#   8.3  Not a gendered price     <- A5, promoted from two paragraphs
+# PART 4: THE WAGE PENALTY, AND WHEN IT ARRIVES
 
 # ---- 8.1 The wage path (Sun-Abraham child-penalty event study) ---------------
 # Reuses the `panel` already in memory. Writes cs_event_study_results.rds,
@@ -1642,71 +1072,14 @@ if (file.exists("CS_event_study.R")) {
 }
 
 # =============================================================================
-# 8.2 INVESTMENT MOVES FIRST: THE TIMING BLOCK
-# =============================================================================
-# THE PAPER'S CENTRAL EXHIBIT. Wage path and employer-funded training path on
-# one set of axes, event time on the other. Everything in section 8 is
-# written to it.
-#
-# NOTHING IS RE-ESTIMATED HERE and that is deliberate. Both paths already
-# exist: T2 in 03training_designs.R writes the training gap by event time to
-# T2_profile_by_event_time.csv, and CS_event_study.R writes the wage path to
-# cs_event_study_results.rds. This block ALIGNS them on a common k grid and
-# tests the ordering. A block that re-estimated either path would be a
-# second chance to get a different number, which is the opposite of what a
-# pre-committed design wants.
-#
-# THE OUTLINE SAYS TO DO THIS EARLY even though it is step 3, because seeing
-# both paths on one axis tells you quickly whether the ordering is as clean
-# as the two coefficient tables suggest. It is not quite, and the block is
-# written to say so rather than to smooth it. See the SIGNIFICANCE PATTERN
-# warning below.
+# 8.2 THE TIMING BLOCK: the wage path and the employer-funded training path on
+# one event-time axis.
 
 # ---- the training path ------------------------------------------------------
 # T2's `gap` column is rate_1 - rate_0, mothers minus fathers, in the
-# employer-funded outcome (jttpewt_any), employed only. It is a raw
-# difference by event time and not a regression coefficient, which is the
-# right object for a timing picture: it carries no reference-period
-# normalisation to argue about.
-# ---- the training path: SUN-ABRAHAM, to match the wage path -----------------
-# THE ORDERING IS THE CONTRIBUTION, so the two series it rests on have to be
-# estimated the same way. This read T2_profile_by_event_time.csv, which is
-# 03's REFERENCE-PERIOD DIAGNOSTIC: a descriptive profile, not an estimator,
-# defined only on k = -5..+8, running +0.0908, +0.0945, +0.1048 BEFORE the
-# birth and +0.0047 AT it. The wage series beside it is Sun-Abraham with
-# never-treated controls over 23 horizons. Setting one against the other and
-# reading a lag off the pair compares two different objects, and the
-# subtitle "training falls at the birth" was being carried by a series that
-# is positive before the birth and near zero at it.
-#
-# training_event_study.R already estimates this correctly and nothing read
-# it: sunab(cohort, wave) | id + wave on the SAME roster as
-# CS_event_study.R, 10,650 persons of whom 7,946 never-treated, the same
-# 23-horizon grid, same women-minus-men differencing with SE in quadrature.
-#
-# On employed_only jttpewt_any it gives:
-#   k = 0   -0.1163 (t = -5.33)   training crosses here
-#   k = +6  wages cross           (-0.0694, t = -2.25)
-#   pre-birth horizons significant: ZERO on either series
-# and the k = 0 estimate reproduces T1_jttpewt_any_employed (-0.116262) to
-# four decimals. A staggered-robust estimator on never-treated controls
-# recovering the two-way fixed-effects headline is the Goodman-Bacon
-# objection answered with a number rather than an argument, and it is worth
-# reporting rather than leaving implicit.
+# employer-funded outcome (jttpewt_any), employed only.
 .tim_train <- NULL
-# v-route. output/results FIRST, because that is where the file is now.
-# training_event_study.R used to write a bare relative path, so the object
-# landed in whatever the working directory was, and this reader looked in
-# TD_OUTDIR then beside the script and found it. Routing the children
-# through the contract moved it to output/results and left this list
-# pointing at the two places it is not.
-#
-# THE FAILURE IS SILENT AND THAT IS THE COST. .te stays NULL, the timing
-# block and the 8.2b decomposition both open with exists(".te"), and both
-# skip without a word: on 9 September training_event_study_results.rds was
-# written at 11:33 and timing_paths.csv kept its 11:01 build two minutes
-# later, in the same pass. Three files a run behind while everything
-# around them updated.
+# Look in output/results first.
 .te_path <- unique(c(
   file.path(if (exists("DIR_RESULTS")) DIR_RESULTS else
               if (exists("PROJ_ROOT")) file.path(PROJ_ROOT, "output", "results")
@@ -1723,13 +1096,7 @@ for (.p in .te_path) {
       # first data frame is what put the women-only wage series into this
       # figure for a day.
       .arm <- if (exists("TIMING_ARM")) TIMING_ARM else "employed_only"
-      # training_paid_time, NOT jttpewt_any. Figure~\ref{fig:ordering} and
-      # the "training path" subsection of the manuscript quote this arm:
-      # -0.0067 at k = -6, +0.0162 at -4, +0.0073 at -2, -0.1226 (SE
-      # 0.0231) at the birth wave and -0.1527 at +1. All five match to the
-      # quoted precision; jttpewt_any matches none of them. Defaulting to
-      # the wrong outcome would have produced a timing block that disagreed
-      # with the paper's own figure while looking entirely reasonable.
+      # training_paid_time, NOT jttpewt_any.
       .out <- if (exists("TIMING_OUTCOME")) TIMING_OUTCOME else "training_paid_time"
       .w <- paste(.arm, "women", .out); .m <- paste(.arm, "men", .out)
       if (all(c(.w, .m) %in% names(.te))) {
@@ -1739,13 +1106,9 @@ for (.p in .te_path) {
         .tim_train <- data.frame(k   = as.integer(.j$event_time),
                                  gap = .j$att_w - .j$att_m,
                                  se  = sqrt(.j$se_w^2 + .j$se_m^2))
-        # v-cw. THE GAP ON COMMON COHORT WEIGHTS. The difference above puts
-        # each arm on its own cell weights, so it mixes the gender gap with
-        # differences in cohort composition between the arms. Since the
-        # revision training_event_study.R writes "<arm> gap <outcome>", the
-        # difference formed inside each cohort-by-event cell and averaged on
-        # pooled counts (sa_common_weights.R). That is the series drawn, and
-        # the per-sex difference above is the fallback for an older file.
+        # THE GAP ON COMMON COHORT WEIGHTS. The difference above puts each arm
+        # on its own cell weights, so it mixes the gender gap with differences
+        # in cohort composition between the arms.
         .gk <- paste(.arm, "gap", .out)
         .cw_used <- is.data.frame(.te[[.gk]])
         if (.cw_used) {
@@ -1780,52 +1143,26 @@ if (is.null(.tim_train)) {
 }
 
 # ---- the wage path ----------------------------------------------------------
-# TABULATED FALLBACK, and it is a fallback rather than a source. These are
-# the outline's section 2 values. They are used only when
-# cs_event_study_results.rds is absent, and the block SAYS SO in the log,
-# because a timing figure drawn from hardcoded numbers that silently
-# disagree with the rds is the worst outcome available here.
+# TABULATED FALLBACK, and it is a fallback rather than a source.
 .wage_tab <- data.frame(
   k   = c(0, 2, 4, 6, 8, 10),
   est = c(-0.026, -0.022, -0.026, -0.069, -0.061, -0.119),
   se  = c( 0.019,  0.020,  0.024,  0.031,  0.039,  0.053))
 
 .tim_wage <- NULL; .wage_src <- "tabulated (outline section 2)"
-# v-age. The age-absorbed companion. It stays NULL without the RDS, so the
+# The age-absorbed companion. It stays NULL without the RDS, so the
 # tabulated fallback never acquires a second line it has no source for.
 .tim_wage_age <- NULL
 if (file.exists(.in_path("cs_event_study_results.rds"))) {
   .cs <- tryCatch(readRDS(.in_path("cs_event_study_results.rds")),
                   error = function(e) NULL)
   # The rds shape has changed across builds, so probe rather than assume.
-  # Any data.frame carrying an event-time column and an estimate column will
-  # do; anything else falls through to the table with a note.
-  # v24.12. NAME THE ELEMENT. Filter() returns the list in ORDER, and
-  # cs_event_study_results.rds stores "women ln_hourly_wage_real" before
-  # "gap ln_hourly_wage_real", so the first data frame taken was the WOMEN'S
-  # OWN PATH against never-treated women, not the mothers-minus-fathers gap.
-  #
-  # THAT IS WHY TWO WAGE PATHS DISAGREED. A women-only path carries a
-  # pre-trend, because women who go on to have children differ from women who
-  # do not: the run read eight of ten pre-birth horizons significant where the
-  # gap reads zero of eleven. Differencing against men removes what is common
-  # to both, which is the design. The paper's series was right; the reader was
-  # picking a different object.
-  #
-  # CS_event_study.R says so inside the object it writes: "Downstream
-  # consumers should read the 'gap ' elements and must not difference the
-  # per-sex series themselves." The old selector did neither.
   .cand <- if (is.data.frame(.cs)) list(.cs) else if (is.list(.cs)) {
     .nm  <- names(.cs)
     .gp  <- if (!is.null(.nm)) which(grepl("^gap ", .nm)) else integer(0)
     if (length(.gp)) {
       .wg <- .gp[grepl("wage", .nm[.gp])]
-      # v-age. THE PLAIN ARM FIRST, BY NAME. CS_event_study.R now stores
-      # "gap ln_hourly_wage_real_agefe" beside "gap ln_hourly_wage_real",
-      # and both match "wage". The loop below keeps the first frame it can
-      # read, so the plain arm won only because it is written first. Sorting
-      # on the exact name makes that a decision. order() is stable, so any
-      # other wage element keeps its place behind it.
+      # THE PLAIN ARM FIRST, BY NAME.
       .wg <- .wg[order(.nm[.wg] != "gap ln_hourly_wage_real")]
       Filter(is.data.frame, .cs[if (length(.wg)) .wg else .gp])
     } else {
@@ -1838,22 +1175,7 @@ if (file.exists(.in_path("cs_event_study_results.rds"))) {
   } else list()
   for (.d in .cand) {
     .kc <- intersect(c("k", "rel_time", "event_time", "time", "period"), names(.d))
-    # v24.14. "gap" ADDED TO THE ESTIMATE-COLUMN CANDIDATES, and without it
-    # v24.12 was only half a fix. CS_event_study.R names the columns
-    # differently in the two kinds of element:
-    #
-    #     per-sex frames   event_time, att, se
-    #     gap frames       event_time, gap, se
-    #
-    # So selecting the "gap " element by name got the right data frame and
-    # then failed the column test, because "gap" was not in this list. The
-    # loop assigned nothing, and the block fell through to the tabulated
-    # .wage_tab - which the 24 August log records as "tabulated (outline
-    # section 2)". The figure was drawn from literals while the RDS sat
-    # unread beside it.
-    #
-    # "gap" goes LAST so a frame carrying both att and gap still resolves to
-    # att, which is the per-sex convention.
+    # Candidate names for the estimate column.
     .ec <- intersect(c("est", "estimate", "att", "coef", "coefficient", "gap"),
                      names(.d))
     .sc <- intersect(c("se", "std.error", "stderr", "se_att"), names(.d))
@@ -1863,14 +1185,7 @@ if (file.exists(.in_path("cs_event_study_results.rds"))) {
       .wage_src <- sprintf("cs_event_study_results.rds (%s / %s)", .kc[1], .ec[1])
     }
   }
-  # v-age. THE AGE-ABSORBED WAGE PATH, READ BY NAME AND KEPT APART.
-  #
-  # Figure 2 draws it as a second line in the wage panel. Nothing in the
-  # timing test reads it: the crossings, the lag and the ledger below all
-  # stay on the plain path. It travels to RUN_FIGURES_PAPER.R as two extra
-  # columns of timing_paths.csv, wage_age_est and wage_age_se. Neither name
-  # matches a Check 7b candidate in the verifier, exactly or by its regex
-  # fallback, so that check reads what it read before.
+  # THE AGE-ABSORBED WAGE PATH, READ BY NAME AND KEPT APART.
   .ag <- if (is.list(.cs) && !is.data.frame(.cs))
     .cs[["gap ln_hourly_wage_real_agefe"]] else NULL
   if (is.data.frame(.ag) && all(c("event_time", "gap", "se") %in% names(.ag))) {
@@ -1905,7 +1220,7 @@ if (!is.null(.tim_train)) {
   .timing <- merge(.tw, .tim_wage, by = "k", all = TRUE)
   names(.timing)[names(.timing) == "est"] <- "wage_est"
   names(.timing)[names(.timing) == "se"]  <- "wage_se"
-  # v-age. all.x, because the age arm is a companion to the plain path and
+  # all.x, because the age arm is a companion to the plain path and
   # must not add horizons that the timing test would read as missing wages.
   if (!is.null(.tim_wage_age))
     .timing <- merge(.timing, .tim_wage_age, by = "k", all.x = TRUE)
@@ -1971,20 +1286,6 @@ if (!is.null(.tim_train)) {
   }
   
   # ---- THE PRE-TREND, TESTED BEFORE ANYTHING POST IS READ -----------------
-  # v23. ADDED AFTER THE FIRST RUN, which produced a wage path with seven of
-  # eight pre-birth horizons significant: -0.1325 at k = -11 (t 2.91),
-  # -0.1112 at -10 (2.79), -0.0951 at -8 (3.56), -0.0662 at -7 (3.02), and
-  # so on down to -0.0263 at -4 (2.07).
-  #
-  # A PRE-TREND THAT LARGE MAKES THE POST PATH UNREADABLE, and the ordering
-  # argument is the first casualty. "Investment moves first" needs the wage
-  # gap to be flat before the birth and to open after it. A gap already at
-  # -0.13 eleven waves EARLIER is not a lag; it is a level difference
-  # between women who go on to have children and women who do not, and the
-  # event study is picking up selection rather than timing.
-  #
-  # This is reported BEFORE the lag, because a lag computed on a trending
-  # series is a number without a claim attached.
   .pre <- .timing[!is.na(.timing$wage_t) & .timing$k < -1, ]
   if (nrow(.pre)) {
     .n_sig <- sum(.pre$wage_t >= 1.96)
@@ -2011,21 +1312,7 @@ if (!is.null(.tim_train)) {
   }
   rm(.pre)
   
-  # ---- THE HONESTY CHECK THAT THE OUTLINE'S TABLE HIDES --------------------
-  # The wage path's significance is NOT monotone. On the tabulated values,
-  # |t| runs 1.37, 1.10, 1.08, 2.23, 1.56, 2.25 across k = 0,2,4,6,8,10: it
-  # crosses at +6, falls back BELOW the threshold at +8, and crosses again
-  # at +10. "Indistinguishable from zero for four years then significant
-  # thereafter" is not what the numbers say, and a referee reading the SE
-  # column will see it immediately.
-  #
-  # The ordering claim survives this - a gap that is flat early and large
-  # late is still an ordering - but it has to be stated as a rising path
-  # with a noisy middle, not as a clean break. The alternative is to
-  # aggregate the post-window, which buys power at the cost of the timing
-  # resolution the whole argument depends on.
-  # .first_sig and .w were the wage-only names this block used before the
-  # training path acquired standard errors. Same test, current names.
+  # ---- Is the wage path's significance monotone? ----
   if (!is.na(.w_sig)) {
     .after <- .timing[!is.na(.timing$wage_t) & .timing$k > .w_sig, ]
     .gaps  <- .after$k[.after$wage_t < 1.96]
@@ -2059,17 +1346,7 @@ if (!is.null(.tim_train)) {
   # it step 3 and the reason is diagnostic: seeing both paths together is how
   # you find out whether the ordering is clean before writing to it.
   if (requireNamespace("ggplot2", quietly = TRUE)) {
-    # BOTH PATHS NOW CARRY A BAND. The training series came from T2, a
-    # descriptive profile with no standard errors, so its lo/hi were NA and
-    # only the wage path had a ribbon: the training line read as though it
-    # were estimated precisely when it simply had nothing drawn. Both are
-    # Sun-Abraham now, so both get an interval and the reader can see that
-    # the training path is the tighter of the two, which is the point.
-    #
-    # "financed", not "funded": the manuscript standardised on
-    # employer-financed, the term it defines twice, and a figure legend
-    # disagreeing with every heading and table caption in the paper is the
-    # kind of thing a referee notices before the argument.
+    # Both paths carry a band.
     .pl <- rbind(
       data.frame(k = .timing$k, value = .timing$train_gap,
                  lo = .timing$train_gap - 1.96 * .timing$train_se,
@@ -2083,14 +1360,9 @@ if (!is.null(.tim_train)) {
     .g <- ggplot2::ggplot(.pl, ggplot2::aes(k, value, colour = path)) +
       ggplot2::geom_hline(yintercept = 0, linewidth = 0.3) +
       ggplot2::geom_vline(xintercept = 0, linetype = 2, linewidth = 0.3) +
-      # The subset stays, though both paths now have intervals: a horizon
-      # with a missing SE would still take the layer down, and the filter
-      # costs nothing.
-      #
-      # show.legend = FALSE on the ribbon. The fill scale used to emit its
-      # own key, so the legend read "ln hourly wage gap" twice, once for
-      # the line and once for the band. The colour legend already names
-      # both series.
+      # The subset stays, though both paths now have intervals: a horizon with
+      # a missing SE would still take the layer down, and the filter costs
+      # nothing. show.legend = FALSE on the ribbon.
       ggplot2::geom_ribbon(
         data = .pl[!is.na(.pl$lo) & !is.na(.pl$hi), , drop = FALSE],
         ggplot2::aes(ymin = lo, ymax = hi, fill = path),
@@ -2129,37 +1401,11 @@ if (!is.null(.tim_train)) {
   }
   # ==========================================================================
   # 8.2b  MOTHERS FALLING, OR FATHERS RISING
-  #
   # T1 identifies mothers MINUS fathers, so both arms are treated and the
-  # estimand is a gender difference among parents. It cannot say which side
-  # moves, and "the gap widens" is compatible with mothers falling, fathers
-  # rising, or both. A referee will ask, and until now the paper could not
-  # answer.
-  #
-  # It does not need re-estimating. training_event_study.R already fits the
-  # two sexes SEPARATELY against never-treated controls of the same sex -
-  # mothers against never-mothers, fathers against childless men - and the
-  # timing block above was reading only their difference. The levels are the
-  # decomposition, and they were sitting in the same object.
-  #
-  # On employed_only jttpewt_any the answer is unambiguous: at k = 0 mothers
-  # are -0.1017 (t = -6.02) and fathers +0.0146 (t = 1.06); eleven of twelve
-  # post-birth horizons are significant for mothers and two of twelve for
-  # fathers, one of those negative. Roughly seven eighths of the gap is the
-  # mothers' side.
-  #
-  # IT DOES NOT HOLD FOR EVERY OUTCOME, which is why this is a table and not
-  # a sentence. On total_training_days both sexes fall (-1.667 and -1.229),
-  # so the dosage gap is a difference between two declines rather than a
-  # decline against a flat line. Reporting the incidence result and letting
-  # the reader assume it generalises would be the wrong summary.
-  #
-  # v21.48: the two days figures above are post-birth averages on employed
-  # person-waves from the ungated column. On total_training_days_z, the 1
-  # October run gives -1.67 and -1.21, so the reading stands.
+  # estimand is a gender difference among parents.
   # ==========================================================================
   .decomp <- NULL
-  # v-cw. The gap columns come from the common-weight series when
+  # The gap columns come from the common-weight series when
   # training_event_study.R wrote one; mothers and fathers stay as estimated,
   # each against its own never-treated controls. RUN_FIGURES_PAPER.R and
   # Check 7b read gap and gap_se from training_decomposition.csv, so this is
@@ -2219,16 +1465,7 @@ if (!is.null(.tim_train)) {
     write.csv(.decomp, .out_path("training_decomposition.csv"), row.names = FALSE)
     
     # ==========================================================================
-    # v25. THE WORKPLACE / ALL-PLACES DISTANCE, WITH ITS WINDOW NAMED.
-    # Section 6.2, the figure note and the Online Appendix all quote "about
-    # 13 percent" for the distance between the workplace pair and the pair
-    # that also counts training elsewhere, and they quote it three ways: the
-    # workplace item running smaller, pooling raising the decline, and a
-    # property of the k = 0 table. Those are three different numbers on this
-    # series: 5 percent at the birth wave, 14 percent averaged to k = +8 and
-    # 29 percent over every post-birth horizon on the last build. The table
-    # below writes each window out, and keeps the two percentage columns
-    # apart, because x percent larger is not x percent smaller.
+    # THE WORKPLACE / ALL-PLACES DISTANCE, WITH ITS WINDOW NAMED.
     # ==========================================================================
     .pl_pairs <- list(c(work = "jttpewt_any", all = "training_paid_time"),
                       c(work = "jttpeot_any", all = "training_own_time"))
@@ -2361,57 +1598,11 @@ if (exists(".timing")) rm(.timing)
 
 # =============================================================================
 # 8.3 NOT A GENDERED PRICE  (A5, promoted)
-# =============================================================================
-# PROMOTED, not demoted. The earlier plan had beta2 as two paragraphs ruling
-# out an alternative. With the wage penalty back in the paper it does more
-# work than that: it is what makes the penalty a QUANTITY story rather than a
-# PRICE story, which is the premise the whole investment argument rests on.
-# A section, with the sign-changing profile table in it.
-#
-# TWO FACTS CLOSE OFF THE PRICE INTERPRETATION. Across ten arms and five
-# treatment constructions the gender difference in the return to experience
-# is not distinguishable from zero, with MDEs stated. And at matched
-# experience, mothers OUT-EARN never-mothers through most of the career:
-# +0.21 log points at twelve years, still +0.09 at twenty-five, turning
-# negative only in the top bin.
-#
-# The Oster bounds, the Heckman correction and the wave-by-wave series that
-# used to surround this are still retired. A section is not a battery, and
-# the quantity being defended here is a NULL with a stated MDE, which bounds
-# do not help with.
-# A5. INTERACTION: FATHERHOOD × β₂ IN POOLED MODEL
 
 cat("\n\n--- A5. Pooled interaction: does fatherhood moderate β₂? ---\n")
 
 # All men, pooled: educ_exp_c × ever_parent
-# ---------------------------------------------------------------------------
-# v21.33. THE TWO SEXES' beta2 ARE NOT COMPARABLE, AND CENTRING IS NOT
-# WHY. I wrote the first version of this block believing the sex-specific
-# centring of exp_c was the problem, and it is not.
-#
-# In a LINEAR-interaction model the cross-partial is a constant:
-#   y = a + b*educ_c + c*exp_c + d*(educ_c * exp_c),  d2y/dEdX = d
-# Shifting exp_c by any k changes educ_c*exp_c by k*educ_c, which the
-# educ_c main effect absorbs, so d is invariant to the centre. Tested on
-# a simulated surface with a genuinely varying cross-partial: re-centring
-# moved the gap by 0.0%.
-#
-# WHERE THE CENTRE DOES MATTER is the quadratic in A5(ii):
-#   ... + b1*(educ_c*exp_c) + b2*(educ_c*exp_c^2)
-# whose cross-partial is b1 + 2*b2*(exp - centre), so b1 IS the value at
-# the centre. That block is correct as written.
-#
-# SO THE REAL PROBLEM IS WEIGHTING. The linear beta2 is one constant
-# forced on a surface where the cross-partial falls 3.3-fold across the
-# experience range. Each sex's estimate is a different weighted average
-# of that varying quantity, because the two have different experience
-# DISTRIBUTIONS. No re-centring reaches that; only evaluating the
-# quadratic at a COMMON experience level for both sexes does, which is
-# what A5(ii) is extended to do below.
-#
-# The distribution difference is reported here because it is the size of
-# the problem, and the common-centred columns are kept because they cost
-# nothing and make the invariance checkable rather than asserted.
+# THE TWO SEXES' beta2 ARE NOT COMPARABLE, AND CENTRING IS NOT WHY.
 .exp_centre_pooled <- mean(wage$experience_years, na.rm = TRUE)
 .exp_centre_m <- mean(wage$experience_years[wage$female == 0], na.rm = TRUE)
 .exp_centre_w <- mean(wage$experience_years[wage$female == 1], na.rm = TRUE)
@@ -2434,63 +1625,13 @@ men_all <- wage %>%
     educ_c = educ_years - mean(educ_years, na.rm = TRUE),
     exp_c = experience_years - mean(experience_years, na.rm = TRUE),
     educ_exp_c = educ_c * exp_c,
-    # v21.33: the common-centred twin, on the POOLED mean, so the two
+    # the common-centred twin, on the POOLED mean, so the two
     # sexes' interaction terms are evaluated at one experience level.
     exp_cc = experience_years - .exp_centre_pooled,
     educ_exp_cc = educ_c * exp_cc
   )
 
 # OLS with interaction
-# FIX: Removed state FE and weights to match baseline specification (Eq. 4).
-# State × wave FE tested separately in robustness §5.13; weights in §5.2.
-# v21.14h. THE ONE RESTRICTED COLUMN THIS SCRIPT USES, and the exact case
-# the guard was written for.
-#
-# experience_years enters as a LEVEL here with wave fixed effects and no
-# person effect. It is actual_experience wherever ehtjb resolves, so it
-# carries the entry-cohort recall vintage as a person-constant term: the
-# loader measures that gradient at one to two years at the same age, and
-# 04 shows in_panel_at_w12 sitting above entry_w20_plus in every age band.
-#
-# The FE twin below (| person_id + wave) absorbs it and is fine. This one
-# does not, so the vintage sits in the residual and is correlated with
-# entry cohort, which is correlated with age, which is in the model.
-#
-# RESOLVED by controlling for entry_cohort, and here is why that and not
-# one of the other two.
-#
-# This arm EXISTS to be the pooled counterpart to the FE arm twenty lines
-# below. Adding person fixed effects would make the pair identical and
-# destroy the comparison it is drawn for. Swapping to exp_cal_obs changes
-# what the coefficient means, in-panel accumulation rather than a stock,
-# and would need the FE twin changed to match or the pair stops being a
-# pair.
-#
-# entry_cohort keeps the specification pooled and controls exactly the
-# thing the guard objects to: the recall vintage is a property of the
-# intake, 4.93 years out of the labour force for the original and 2011
-# intakes against 1.72 for the 2019-plus intake. With wave fixed effects
-# it is identified off within-wave variation in intake, which is what the
-# refresher and the top-ups supply.
-#
-# The FE twin does NOT get it: entry_cohort is person-constant, so person
-# fixed effects absorb it and adding it there would be collinear and
-# dropped. The two arms therefore both control the vintage, one by
-# covariate and one by fixed effect, which is the sense in which they
-# remain comparable.
-#
-# THIS WILL MOVE THE COEFFICIENT. That is the point, and the size of the
-# move is itself the finding: it is the first direct measurement of what
-# the recall vintage was doing to beta2.
-#
-# ONE THING TO EXPECT IN THE OUTPUT. entry_cohort is not identified at
-# wave 12, because every person observed there is in_panel_at_w12 by
-# definition, so that wave contributes nothing to the cohort coefficients.
-# Waves 13 to 19 carry two levels and 20 to 24 carry three. feols will
-# report a rank deficiency or drop a level; that is the design, not a
-# failure, and it means the cohort control is identified off waves 13
-# onward. If the coefficient moves a lot, check whether it moves for that
-# reason by re-running on waves 13-24 and comparing.
 if (exists("assert_no_olf_level"))
   assert_no_olf_level(~ educ_years + educ_exp_c + experience_years,
                       context = "Eq. 4 baseline OLS, men",
@@ -2530,7 +1671,7 @@ m_fe_int <- tryCatch(feols(
   notes = FALSE
 ), error = function(e) NULL)
 
-# v21.33: the same specification on the COMMON centre. Only the
+# the same specification on the COMMON centre. Only the
 # interaction's evaluation point differs, so a change between the two is
 # the curvature and nothing else.
 m_fe_cc <- tryCatch(feols(
@@ -2540,13 +1681,7 @@ m_fe_cc <- tryCatch(feols(
 ), error = function(e) NULL)
 
 # ---------------------------------------------------------------------------
-# v21.33 REPORT. The beta2 gender gap on both centrings.
-#
-# The two differ ONLY in where the interaction is evaluated, so the
-# difference between the two gaps is curvature and nothing else. If they
-# agree, the sex-specific centring was harmless here and the headline
-# stands. If they differ materially, the published gap is partly a
-# statement about where each sex sits on the experience distribution.
+# The beta2 gender gap on both centrings.
 .b <- function(m, nm) tryCatch(unname(stats::coef(m)[[nm]]),
                                error = function(e) NA_real_)
 .gap_own <- .b(w_fe_int, "educ_exp_c")  - .b(m_fe_int, "educ_exp_c")
@@ -2576,33 +1711,9 @@ if (is.finite(.gap_own) || is.finite(.gap_cc)) {
 }
 
 # ---------------------------------------------------------------------------
-# v21.18. beta2 IS FORCED CONSTANT AND THE DATA SAY IT IS NOT.
-#
-# educ_exp_c is educ_c * exp_c, one product term, so the cross-partial
-# d2(ln w)/d(educ)d(exp) is a single number by construction. The binned
-# profiles in diag_wage_experience_by_educ.pdf show it is not: the
-# education gap opens at roughly +0.027 log points per year of experience
-# over the first decade, +0.016 to year 15, +0.003 to year 25, and turns
-# slightly NEGATIVE after. All six education-by-sex cells are concave.
-#
-# So the reported beta2 is an average of a varying cross-partial, and the
-# weights are the EXPERIENCE DISTRIBUTION. That distribution differs by
-# sex, and section 2.9b of PAPER_ATTENTION.md puts 9 to 18 per cent of the
-# women-minus-men experience gap at k = 0 down to reporting alone. A
-# gender difference in a linear beta2 is therefore part price and part
-# where each sex sits on a curve, and one term cannot separate them.
-#
-# THIS DOES NOT REPLACE THE LINEAR SPECIFICATION. The linear beta2 stays
-# as the headline, because it is what the literature reports and what the
-# ledger tracks. This runs beside it and answers one question: is the
-# single number an adequate summary of the surface, or is it an average
-# over a sign change?
-#
-# Reported as the cross-partial AT REPRESENTATIVE EXPERIENCE LEVELS, which
-# is the only way a varying quantity can be read as numbers. Quadratic
-# rather than splines so the term is interpretable and the marginal effect
-# has a closed form: with educ_c*(exp_c + exp_c^2) the cross-partial at
-# experience e is b1 + 2*b2*(e - exp_mean).
+# beta2 IS FORCED CONSTANT AND THE DATA SAY IT IS NOT. educ_exp_c is educ_c *
+# exp_c, one product term, so the cross-partial d2(ln w)/d(educ)d(exp) is a
+# single number by construction.
 if (exists("assert_no_olf_level"))
   assert_no_olf_level(~ educ_exp_c + experience_years,
                       context = "Eq. 4 flexible beta2, men",
@@ -2634,16 +1745,6 @@ if (!is.null(.men_flex) &&
   .lo <- 100 * (.b1 + 2 * .b2 * (5  - .em))
   .hi <- 100 * (.b1 + 2 * .b2 * (30 - .em))
   cat(sprintf("\n  Range across 5 to 30 years: %+.4f to %+.4f.\n", .lo, .hi))
-  # v21.18b CORRECTION. The first version compared the range against the
-  # value at 5 YEARS, which is the largest value on a declining curve, so
-  # a cross-partial falling to a third of its starting value printed as
-  # "stable". On the v21.18 run it read +0.0950 at 5 years and +0.0287 at
-  # 30, a 3.3-fold fall, and the block called that adequate.
-  #
-  # Third time in this project a verdict has been read off the wrong
-  # denominator: the ratio band in 04's sex-split, the whole-window median
-  # in Part 3's DiD, and this. A ratio between the extremes is the number,
-  # and it needs no reference point at all.
   .ratio <- if (sign(.lo) == sign(.hi) && min(abs(c(.lo, .hi))) > 0)
     max(abs(c(.lo, .hi))) / min(abs(c(.lo, .hi))) else Inf
   cat(sprintf("  Ratio of largest to smallest across the range: %.1fx.\n",
@@ -2701,29 +1802,7 @@ women_all <- wage %>%
   )
 
 # ---------------------------------------------------------------------------
-# v21.34. MOVED, and the move IS the fix.
-#
-# This block sat 62 lines ABOVE the line that builds women_all, so
-# .women_flex was fitted against an object that did not yet exist.
-# tryCatch returned NULL and A5(iii) reported "one of the two flexible
-# fits is unavailable" — a message that reads as a data limitation and is
-# in fact an ordering bug. The specification was never wrong.
-#
-# The tryCatch now REPORTS the condition rather than swallowing it. A
-# silent NULL is what let a missing object look like a finding, and it
-# cost a full master run to discover.
-# ---------------------------------------------------------------------------
-
-# ---------------------------------------------------------------------------
-# v21.33b. THE SAME FLEXIBLE FIT FOR WOMEN, AND THE GAP AT A COMMON
-# EXPERIENCE LEVEL. This is section 4.2's instruction implemented.
-#
-# The linear beta2 is one constant standing in for a cross-partial that
-# falls 3.3-fold, and each sex's constant is a different weighted average
-# of it because the two experience distributions differ. The quadratic
-# gives the cross-partial as a function, so both sexes can be evaluated at
-# ONE experience level and the difference is a price difference rather
-# than a difference in where each sex sits.
+# THE SAME FLEXIBLE FIT FOR WOMEN, AND THE GAP AT A COMMON EXPERIENCE LEVEL.
 .women_flex <- tryCatch({
   d <- women_all %>% mutate(exp_c2 = exp_c^2, educ_exp_c2 = educ_c * exp_c2)
   feols(ln_hourly_wage_real ~ educ_exp_c + educ_exp_c2 +
@@ -2735,34 +1814,7 @@ women_all <- wage %>%
   NULL
 })
 
-# v28. THE PROFILE NOW CARRIES ITS UNCERTAINTY, and the reason it did not
-# is that nothing here ever asked the fit for one.
-#
-# g(e) = b1 + 2*b2*(e - centre) is a linear function of two estimated
-# coefficients, so its variance has a closed form and the fit already
-# holds every term:
-#
-#   let d = 2*(e - centre)
-#   Var(g) = Var(b1) + d^2 Var(b2) + 2 d Cov(b1, b2)
-#
-# WITHOUT IT THE TABLE CANNOT BE READ. app_b2_profile.tex prints six
-# point estimates and no errors, and a reader has no way to tell a
-# profile that falls 3.3-fold from one that is flat with wide bands. The
-# referee response turns on exactly that distinction. On the runs to date
-# the largest |t| on the gap is under 0.5, so the honest reading is that
-# Section 7.3 keeps its present wording; that is a finding rather than a
-# gap in the table, but only once the column exists.
-#
-# THE GAP ADDS THE VARIANCES because the two fits are on disjoint
-# persons, which is this file's convention for every sex-specific
-# contrast. It is the one step here that assumes rather than computes.
-#
-# SIX ROWS ARE TWO COEFFICIENTS. The profile is linear in e by
-# construction, so the six evaluated horizons are b1 and b2 read at six
-# places, not six estimates, and the standard errors are U-shaped with a
-# minimum at the centre for the same reason. The coefficient frame
-# written below is what paper_tables.R should print alongside the
-# profile, so the table stops implying six independent numbers.
+# The profile carries its uncertainty.
 .xp2 <- function(m, centre, e) {
   b  <- tryCatch(stats::coef(m),  error = function(x) NULL)
   V  <- tryCatch(stats::vcov(m),  error = function(x) NULL)
@@ -2870,23 +1922,7 @@ if (!is.null(.men_flex) && !is.null(.women_flex)) {
                    .xp(.men_flex, .exp_centre_m, 5))
   .g30 <- 100 * (.xp(.women_flex, .exp_centre_w, 30) -
                    .xp(.men_flex, .exp_centre_m, 30))
-  # v28b. THE TILT, TESTED RATHER THAN ASSERTED.
-  #
-  # The block used to print IT CHANGES SIGN whenever the two endpoints had
-  # opposite signs, which is a statement about two point estimates and was
-  # the only claim here not informed by an error once the profile gained
-  # one. It also asserted the most: "report the profile" is an instruction
-  # about what the paper prints.
-  #
-  # The gap is linear in e, so its whole tilt is one number: the
-  # difference in the two quadratic terms. gap(e) = (b1w - b1m) +
-  # 2(b2w - b2m)(e - c) up to the centring, so
-  #
-  #   d gap / d e = 2 (b2w - b2m),  Var = 4 (Var(b2w) + Var(b2m))
-  #
-  # disjoint persons again. A sign change with |t| below 2 on that slope
-  # is two point estimates that could as easily have crossed the other
-  # way, and the crossing point is then not identified either.
+  # THE TILT, TESTED RATHER THAN ASSERTED.
   .slope <- function(m) {
     b <- tryCatch(stats::coef(m), error = function(e) NULL)
     V <- tryCatch(stats::vcov(m), error = function(e) NULL)
@@ -3019,103 +2055,6 @@ if (!is.null(w_fe_int) && "educ_exp_c:ever_parent" %in% names(coef(w_fe_int))) {
 
 # =============================================================================
 # 9.3 NOT HOURS ALONE
-# =============================================================================
-# CORRECTION, AND IT NARROWS WHAT THIS BLOCK CLAIMS TO ADD. The outline says
-# a specification holding hours fixed "has not been run", and an earlier
-# version of this header repeated that. IT IS NOT TRUE. T4 in
-# 03training_designs.R is exactly that specification and carries PREFERRED
-# status:
-#
-#   T4_any   full time at ANY wave in k = +1..+5   n = 46,512  SE 0.0191
-#            1,567 persons, 538 mothers
-#   T4_all   full time at ALL waves in k = +1..+3  n = 40,333  SE 0.0282
-#            894 persons, 155 mothers
-#
-# So the hours alternative was not unaddressed. What is missing is narrower
-# and it is the part that decides the argument.
-# THE ALTERNATIVE THE TIMING ARGUMENT CANNOT DISMISS. A mother working part
-# time trains less AND accumulates less experience, so training and wages
-# would move in exactly that order with no employer decision anywhere in the
-# story. The ordering in 8.2 is consistent with the employer-decision reading
-# and equally consistent with this one.
-#
-# The employed-only arm (-0.116) and the within-couple arm (-0.099) narrow it,
-# since neither is driven by leaving work altogether, but neither conditions
-# on full-time status at all.
-#
-# WHAT T4 DOES AND DOES NOT SETTLE. Both T4 rules select on full-time status
-# AFTER the birth: k = +1..+5 and k = +1..+3. That is selection on an
-# outcome. Mothers observed back on full-time hours are not a random
-# subsample of mothers; they are the ones for whom returning was feasible,
-# and whatever made it feasible can also bear on training. T4's own log line
-# - "If the coefficient survives here, the part-time composition story is
-# closed" - is therefore stronger than the design supports. Survival in T4 is
-# evidence, not closure.
-#
-# THE MISSING ARM IS THE PRE-DETERMINED ONE. Full-time status BEFORE the
-# birth is fixed before treatment, so restricting on it is conditioning
-# rather than selection, and it answers the referee's question without the
-# post-treatment problem. That is arm E below and it is what this block adds.
-#
-# -----------------------------------------------------------------------------
-# A WARNING THE PLAN DOES NOT CARRY, and it changes which arm to believe.
-#
-# HOURS ARE AN OUTCOME OF THE BIRTH. Conditioning on a variable that the
-# treatment moves is a bad control in the Angrist-Pischke sense: it blocks
-# part of the causal path and can induce selection bias with no sign
-# guarantee. So "add fulltime as a control" is NOT a clean test, and if arm B
-# below attenuates the gap that is not evidence that hours explain it.
-#
-# The distinction matters enough to run five arms rather than three:
-#
-#   A  baseline, employed only            the benchmark, should land near -0.116
-#   B  + fulltime_num                     BAD CONTROL. post-treatment.
-#   C  + hours_worked_clean               BAD CONTROL. post-treatment.
-#   D  continuously full time across      selected ON a post-treatment
-#      the birth, k = -2..+2               outcome. This is T4's design on a
-#                                          SYMMETRIC window, reported so the
-#                                          T4 result has a like-for-like
-#                                          neighbour rather than being
-#                                          silently duplicated.
-#   E  full time BEFORE the birth,        PRE-DETERMINED. NOW ALSO T4c.
-#      k = -3..-1                          See the note below.
-#
-# ARM E AND T4c ARE THE SAME ESTIMATE, and that is a problem to resolve
-# rather than a redundancy to tolerate. The v23 edit added T4c to
-# 03training_designs.R with the identical rule - full time at every observed
-# wave in k = -3..-1, at least two waves - because it belongs with the blind
-# ledger: it gets report(), an MDE graded against the same benchmark, a
-# status, and a line in the same log as the arms it has to be read beside.
-#
-# T4c IS AUTHORITATIVE. Arm E is retained as a CROSS-CHECK, because the two
-# reach the same quantity through different code on possibly different
-# frames, and a disagreement between them is worth catching. If they differ
-# by more than rounding, the frames differ, and that is the finding. Report
-# T4c.
-#
-# D IS NOT A NEW RESULT and should not be presented as one. T4_all already
-# runs the post-birth restriction; D differs only in taking a window
-# symmetric about the birth so that it and E use the same amount of
-# information on either side. If D and T4_all disagree materially, the window
-# is doing the work and both need reporting.
-#
-# ARM E IS THE ONE TO REPORT, and section 9.3 should cite T4 beside it rather
-# than instead of it. The pair is the argument: T4 shows the gap survives
-# among mothers who returned to full time, E shows it survives among mothers
-# who were full time going in, and only the second is free of selection on an
-# outcome. Two restrictions failing to kill the coefficient for different
-# reasons is worth more than either alone.
-#
-# B and C are reported because the plan asks for them and because their
-# distance from A measures how much of the raw gap runs through hours
-# arithmetically. They are not the test.
-#
-# WHAT EACH ANSWER MEANS. If E survives, the employer-decision reading is
-# much harder to dislodge. If E collapses, the honest claim narrows to
-# "employers invest less in mothers, and the reduction in hours is why" -
-# which is still a result, and still needs the funding split to establish,
-# because without it you cannot tell whose decision the hours reduction
-# reflects.
 # -----------------------------------------------------------------------------
 cat("\n", strrep("=", 78), "\n", sep = "")
 cat("  9.3  NOT HOURS ALONE: the training gap holding hours fixed\n")
@@ -3135,12 +2074,6 @@ if (!.hrs_ok) cat("  fixest unavailable; 9.3 skipped.\n")
 # already failed if it is absent, so this cannot silently proceed on NULL.
 .ev <- td_get("ev")
 cat("  event frame: from the handoff registry (03_common.R)\n")
-# THE FALLBACK IS GONE, DELIBERATELY. It rebuilt ev "to the T-series
-# recipe" when ev was absent - a second implementation of the same frame,
-# maintained separately, and used exactly when something upstream had
-# already gone wrong. Two recipes that can drift is worse than one failure
-# that stops. td_require() above now fails with the name of what is
-# missing, before any of this runs.
 
 .OUT <- "jttpewt_any"     # employer-funded: employer's place, working hours
 if (.hrs_ok && !is.null(.ev) && .OUT %in% names(.ev)) {
@@ -3209,11 +2142,6 @@ if (.hrs_ok && !is.null(.ev) && .OUT %in% names(.ev)) {
   # ---- what T4c said, if the designs module has run -----------------
   # Read from the blind ledger rather than re-derived, so the comparison is
   # against the number that will be reported and not a second estimate of it.
-  # v24.5. FALL BACK TO THE FILE when .blind is not in memory, which is the
-  # normal case now that PART 2 is skipped by default: 03training_designs.R
-  # writes the same list to BLIND_training_estimates.rds on its way out, so
-  # the cross-check does not have to be lost merely because the module was
-  # not re-sourced.
   .t4c <- NULL
   .blind_src <- if (exists(".blind") && is.list(.blind)) .blind else {
     .bp <- file.path(if (!is.na(TD_OUTDIR)) TD_OUTDIR else ".",
@@ -3254,19 +2182,7 @@ if (.hrs_ok && !is.null(.ev) && .OUT %in% names(.ev)) {
     .hrs$t   <- round(.hrs$est / .hrs$se, 2)
     .hrs$mde <- if (exists("mde") && is.function(mde)) round(mde(.hrs$se), 4) else
       round(2.802 * .hrs$se, 4)     # 80% power, 5% two-sided
-    # v26. THE STORED ESTIMATE IS UNROUNDED. It was rounded to four decimals
-    # here, before write.csv, and that is why Check 6 reports arm B
-    # UNDECIDABLE rather than reconciled: a stored -0.0775 stands for
-    # anything in [-0.07755, -0.07745], and the two halves of that interval
-    # do not round to the same third decimal. The check is right to refuse
-    # to adjudicate, and it can only ever refuse while the file it reads has
-    # already thrown the digit away.
-    #
-    # ROUNDING FOR THE CONSOLE, NOT FOR THE FILE. t and mde are computed
-    # above on unrounded values already, so nothing downstream changes; the
-    # printed frame keeps its four decimals because that is what makes the
-    # log readable, and the csv keeps the estimate the fit produced because
-    # that is what makes the .tex checkable.
+    # THE STORED ESTIMATE IS UNROUNDED.
     print(transform(.hrs, est = round(est, 4), se = round(se, 4)),
           row.names = FALSE)
     cat("  mde: smallest effect detectable at 80% power, 5% two-sided.\n")
@@ -3362,35 +2278,8 @@ if (exists(".ev")) rm(.ev)
 
 # =============================================================================
 # PART 6A: THE BLIND LEDGER CHECK
-# =============================================================================
 # Every estimate in TRAINING_PAPER_OUTLINE.md section 2 was designated
-# preferred, secondary or bounded BEFORE any coefficient was seen. That is
-# the paper's strongest procedural claim and the abstract's last sentence
-# rests on it, so it is checked mechanically here rather than by eye.
-#
-# WHAT THIS BLOCK IS FOR, and what it is not. It does not re-estimate
-# anything: the modules above did that. It reads the ledger values recorded
-# in the outline and reports whether the objects now in memory still carry
-# them. A drift here means either a module changed or the outline is stale,
-# and either way the paper is quoting a number nothing produces.
-#
-# THE STATUS COLUMN IS THE POINT. A null in a PREFERRED specification is
-# evidence; the same null in a specification chosen after seeing it is not.
-# T7 anticipation is the case that matters: -0.012 against an MDE of 0.069
-# is reportable only because the design was fixed in advance, and the
-# paper's section 8 leans on exactly that.
-# THE LEDGER IS READ, NOT TRANSCRIBED. This block used to hold nine rows
-# typed out of TRAINING_PAPER_OUTLINE.md, checked against nothing. That is
-# how "Any training, SE 0.019" survived: it named a design 03training_designs.R
-# never ran, and no code could notice because the only copy of the number
-# was the copy being checked.
-#
-# THREE LEDGERS BECAME ONE. The module writes training_ledger.csv (tags, n,
-# SE, MDE, verdict, status) and BLIND_training_estimates.rds (the point
-# estimates, released when the master unblinds). Those are the source. The
-# outline's published values are kept below as a COMPARISON TARGET, which is
-# the only honest role for a transcription: something to reconcile against,
-# never something to report from.
+# preferred, secondary or bounded BEFORE any coefficient was seen.
 .led_dir  <- if (!is.na(TD_OUTDIR)) TD_OUTDIR else "."
 .led_path <- c(file.path(.led_dir, "training_ledger.csv"), "training_ledger.csv")
 LEDGER <- NULL
@@ -3454,41 +2343,9 @@ PUBLISHED <- data.frame(
               "T3b_unconditional"),
   # THESE LITERALS ARE CORRECT AND MUST STAY. Unlike the wage path above,
   # se_pub is not a copy of a derived quantity: it is what the MANUSCRIPT
-  # prints, and the block below reconciles it against what the module
-  # computed. Deriving it would make the check compare a number with itself
-  # and report agreement in every case, including the ones it exists to
-  # catch. Update it when the paper's printed values change, not when the
-  # estimates do.
-  #
-  # v21.48: courses 0.116 -> 0.115, the SE the revised text prints for
-  # T5b_courses on total_courses_z (module 0.11549). Change it back if the
-  # paper keeps 0.116.
+  # prints, and the block below reconciles it against what the module computed.
   se_pub  = c(0.015, 0.0078, 0.014, 0.022, 0.011, 0.019, 0.115, 0.0246, 0.0149),
   stringsAsFactors = FALSE)
-# THE "ANY TRAINING" ROW IS MISLABELLED AND THE v23 RUN PROVED IT.
-#
-# Adding any_training to T1 was supposed to supply the missing design. It
-# supplied a design and RULED THE ROW OUT instead:
-#
-#   T4_any                    SE 0.0191   full-time RETURNERS, employer-funded
-#   T1_any_training_employed  SE 0.0173   the actual any-training arm
-#   T1_any_training_uncond    SE 0.0154
-#
-# 0.019 is T4_any to the digit. Neither any-training arm rounds to it. So
-# the ledger row headed "Any training" has always been the FULL-TIME
-# RETURNERS result, and the abstract would have reported an hours-restricted
-# subsample as a headline incidence number - counting the hours robustness
-# check twice, once as itself and once as the main effect.
-#
-# The tag above is corrected to T4_any so the reconciliation passes on what
-# the number IS. THE LABEL IS NOW THE THING TO FIX, in the outline and the
-# paper: that row is not "any training", it is "employer-funded training
-# among mothers who returned to full time", and it carries T4's selection
-# problem with it.
-#
-# AND THE REAL ANY-TRAINING NUMBER NOW EXISTS. T1_any_training_employed,
-# n=54,280, SE 0.0173, verdict OK. If the paper wants an any-training
-# incidence result it should quote that, not this.
 PUBLISHED$note <- c(rep("", 5),
                     "MISLABELLED: this is T4_any (full-time returners), not any training",
                     rep("", 3))
@@ -3525,39 +2382,7 @@ if (!is.null(LEDGER)) {
 }
 rm(.led_dir, .led_path, .est_path)
 
-# ---- the wage path, in the ledger because the claim now includes it ---------
-# The updated outline keeps the wage penalty and makes the ORDERING the
-# contribution, so these six coefficients are load-bearing and belong under
-# the same audit as the training estimates rather than in prose.
-#
-# THE t COLUMN IS PRINTED ON PURPOSE. Read down it: 1.37, 1.10, 1.08, 2.23,
-# 1.56, 2.25. The path crosses 1.96 at k = +6, falls back below at +8, and
-# crosses again at +10. The clean sentence - flat for four years, significant
-# thereafter - is not what these numbers say, and the SE column is the first
-# thing a referee will read. 8.2 prints the same warning against the live
-# series; this is the tabulated copy so the ledger is self-contained.
-# v24.10. READ, NOT TYPED. These six coefficients were literals, and the
-# comment above calls them load-bearing, which is exactly why they should not
-# have been.
-#
-# THE COUNT OF VINTAGES IS THE ARGUMENT. The same six numbers existed in the
-# manuscript prose, in Table 8 of the manuscript, in wage_path_ledger.csv
-# written from here, and in these literals - four copies with one derivation
-# among them, and the derivation was in none of the four. The manuscript also
-# quotes pre-birth horizons, +0.006 down to -0.023, that appear in no copy at
-# all, since the literals started at k = 0. Nothing was wrong; nothing was
-# holding it in place either.
-#
-# THE READER ALREADY EXISTS IN THIS FILE. Section 8.2 resolves the same RDS
-# at line ~1386, by pattern over candidate column names, because the schema
-# is documented nowhere. Rather than write a second resolver that could drift
-# from the first, this reuses .tim_wage when 8.2 has already built it and
-# falls back to its own read when the block is skipped.
-#
-# IT REFUSES RATHER THAN WARNS. If the RDS and the literals disagree, the run
-# STOPS. A warning would leave the paper quoting whichever number was typed
-# most recently, which is the failure this replaces, and a divergence here is
-# cheap to find and expensive to miss.
+# ---- the wage path, in the ledger ----
 .wp_from_rds <- NULL
 if (exists(".tim_wage") && is.data.frame(.tim_wage) &&
     all(c("k", "est") %in% names(.tim_wage))) {
@@ -3566,13 +2391,13 @@ if (exists(".tim_wage") && is.data.frame(.tim_wage) &&
 } else if (file.exists(.in_path("cs_event_study_results.rds"))) {
   .cs <- tryCatch(readRDS(.in_path("cs_event_study_results.rds")),
                   error = function(e) NULL)
-  # v24.12. Same correction as section 8.2: read the "gap " element by name
+  # Same correction as section 8.2: read the "gap " element by name
   # rather than the first data frame in the list. See the note there.
   .cand <- if (is.data.frame(.cs)) list(.cs) else if (is.list(.cs)) {
     .nm <- names(.cs)
     .gp <- if (!is.null(.nm)) which(grepl("^gap ", .nm)) else integer(0)
     .wg <- .gp[grepl("wage", .nm[.gp])]
-    # v-age. Plain arm first by name, as in section 8.2. Without it the
+    # Plain arm first by name, as in section 8.2. Without it the
     # ledger, and so the abstract's ten-year figure, would follow storage
     # order between the plain and the age-absorbed gap.
     .wg <- .wg[order(.nm[.wg] != "gap ln_hourly_wage_real")]
@@ -3581,7 +2406,7 @@ if (exists(".tim_wage") && is.data.frame(.tim_wage) &&
   } else list()
   for (.dd in .cand) {
     .kc <- intersect(c("k", "rel_time", "event_time", "time", "period"), names(.dd))
-    # v24.14. See the note in section 8.2: the gap frames call the estimate
+    # See the note in section 8.2: the gap frames call the estimate
     # column "gap", not "att".
     .ec <- intersect(c("est", "estimate", "att", "coef", "coefficient", "gap"),
                      names(.dd))
@@ -3695,24 +2520,6 @@ cat("    early k0-1        -0.1129 (SE 0.0217)\n")
 cat("    late  k4-8        -0.1037 (SE 0.0326)\n")
 cat("    T3 decay          +0.0091 (SE 0.0392), p 0.82 [MDE 0.1098]\n")
 
-# THE PRE-TREND MATTERS MOST AND IT PASSES CLEANLY. Zero of eleven pre-birth
-# horizons reject at 5% raw, Holm min p 0.87. A funding contrast that trended
-# before the birth would be uninterpretable whatever the post estimates did,
-# so this is the precondition and not a footnote.
-#
-# THE PERSISTENCE CLAIM IS SUPPORTED, and it needs care because the module's
-# own reading guide is easy to misread here. That guide says a significant
-# NEGATIVE decay is the signature of the persistence claim, so a null decay
-# looks like a failure. It is not. The paper claims the gap STAYS DOWN, not
-# that it widens. Early -0.1129 against late -0.1037, both individually
-# significant at p 2e-07 and p 0.0015, with a decay of +0.0091, is a flat and
-# persistent gap. That is exactly the claim.
-#
-# BUT REPORT IT WITH THE MDE. The decay test's MDE is 0.1098, about the size
-# of the effect itself, so "no decay" rules out the gap roughly halving and
-# nothing finer. Write "indistinguishable from flat, MDE 0.11" rather than
-# "constant". All eight decay tests across the pairs are null and every one
-# carries the conservative-SE flag, so this is a bound and not a measurement.
 cat("    PERSISTENCE: early and late are within 0.01 and both reject, so the\n")
 cat("    gap is flat and persistent. Report the decay null WITH its MDE of\n")
 cat("    0.11: it rules out the gap halving, not more.\n")
@@ -3737,10 +2544,8 @@ cat("  post-birth restriction cannot close it.\n")
 
 # =============================================================================
 # PART 6B: WHAT THIS SCRIPT DELIBERATELY DOES NOT PRODUCE
-# =============================================================================
-# Printed at the end of every run so an absence is never mistaken for a
-# module that failed silently. Each line is a decision from
-# TRAINING_PAPER_OUTLINE.md, not an omission.
+# Printed at the end of every run so an absence is never mistaken for a module
+# that failed silently.
 cat("\n", strrep("=", 78), "\n", sep = "")
 cat("  NOT PRODUCED, BY DECISION\n")
 cat(strrep("=", 78), "\n", sep = "")
@@ -3771,12 +2576,6 @@ cat("    employment and hours only.\n")
 
 # =============================================================================
 # RUN RECORD: structured dump of every part's key result tables to the log
-# =============================================================================
-# source_logged() above already echoes each module's full output. This block
-# additionally writes a clean, greppable copy of the headline result objects so
-# the log is self-contained: a reader does not have to reopen the .rds files to
-# confirm Parts G, G+, H, and the Heckman correction. Every print is guarded by
-# exists()/is.null() so a skipped module degrades to a NOTE rather than erroring.
 
 if (!exists("%||%")) `%||%` <- function(a, b) if (is.null(a) || length(a) == 0) b else a
 
@@ -3857,7 +2656,7 @@ cat(strrep("#", 80), "\n")
         o <- .tfd[[key]]
         if (field == "triangle") unname(o$summary$iii["se"]) else unname(o[[field]]["se"])
       }, error = function(e) NA_real_)
-      # v21.48. A key that is not in .tfd returns NULL rather than an error,
+      # A key that is not in .tfd returns NULL rather than an error,
       # and if (is.finite(NULL)) stops the master. Print n/a instead.
       if (length(v) != 1L) v <- NA_real_
       if (length(s) != 1L) s <- NA_real_
@@ -3865,27 +2664,7 @@ cat(strrep("#", 80), "\n")
                   if (is.finite(v)) sprintf("%+.4f", v) else "n/a",
                   if (is.finite(s)) sprintf("%.4f", s) else "n/a"))
     }
-    # v24.16. REKEYED FROM pooled_gated TO pe_gated, AND BOTH REPORTED.
-    #
-    # This block labelled a pooled_gated estimate "Employer-financed
-    # incidence gap", which is not the quantity Table 7 heads. The pooled
-    # outcomes are training_paid_time_obs = jttpewt | jttopwt, so they
-    # count training on paid time AWAY from the workplace as
-    # employer-financed; Table 7's headline is jttpewt_any, workplace
-    # released time only.
-    #
-    # They are not the same number. On the asked population the pooled
-    # difference-in-differences is -0.1433 against -0.1227 for
-    # jttpewt_any on identical rows, and on the employed comparison
-    # -0.1331 against -0.1162: the pooled measure runs fifteen to
-    # seventeen per cent larger in magnitude. A run record carrying the
-    # larger figure under the paper's label is how a reader comes to
-    # quote it.
-    #
-    # BOTH ARE PRINTED rather than the wrong one swapped for the right
-    # one, because the difference between them is the size of the
-    # elsewhere category and is worth seeing on every run. pe_gated is
-    # already in RUN_PAIRS, so this costs no estimation.
+    # Both the pe_gated and the pooled_gated estimates are reported.
     .row("Employer-financed gap (jttpewt, matches Table 7)",
          "B | pe_gated | employed_only | jttpewt_obs", "triangle", "est")
     .row("  same, pooled across place (diagnostic)",
@@ -3898,7 +2677,7 @@ cat(strrep("#", 80), "\n")
          "triangle", "est")
     .row("Aim contrast (promotion - maintenance)",
          "B | aim | employed_only | d_rel", "triangle", "est")
-    # v21.48. B2 runs on total_courses_z, the count gated in the loader,
+    # B2 runs on total_courses_z, the count gated in the loader,
     # and its key carries the column name. An older results file or an
     # older loader has only the ungated key, so read that one when it is
     # the only one there and say so. When neither is there, the rows print
@@ -3916,25 +2695,6 @@ cat(strrep("#", 80), "\n")
     cat("    total_training_hours_z omitted: MDE 15.1 h against a base of\n")
     cat("    17.9, so it bounds nothing. Report it as a limit of the measure.\n")
     
-    # v24.17. THE OWN-TIME DECOMPOSITION MOVED OUT, to
-    # report_own_time_decomposition.R, which runs after 04.
-    #
-    # It could not work here. It reads 04_financing_space_ledger.csv, and
-    # 04 reads the handoff registry THIS file populates. The master runs
-    # first and the ledger does not exist yet; 04 cannot run first because
-    # it needs the frame. On 25 August the master ran at 13:50 and 04
-    # wrote at 13:54, so the block found a 07:08 copy or nothing.
-    #
-    # The cycle is only there because the reporting sat inside the
-    # estimation. Reading two ledgers and formatting them is not
-    # estimation, so it belongs after both and the dependency dissolves.
-    #
-    # What it prints, for the record: Table 7's own-time arm is
-    # jttpeot_any, which is 1 for anyone reporting workplace own-time
-    # training including those who also had released time. 04 separates
-    # them, -0.0026 pure against -0.0160 mixed on a total of -0.0186, so
-    # about six sevenths of the arm is women who lost released time and
-    # are counted for the own-time mention that came with it.
   } else {
     cat("\n  NOTE: training funding/dosage results absent; not recorded.\n")
   }

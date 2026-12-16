@@ -1,69 +1,7 @@
 # =====================================================================
-# PRE_ANALYSIS_DIAGNOSTICS.R
-# Everything computable from the v6 panel BEFORE any estimation.
-#
-# Produces, for BOTH age windows (20-55 and 30-49) side by side:
-#   Item 1  Table 1 descriptives by absorbing group        -> tex
-#   Item 1  Table 2 within-couple outcomes by parenthood   -> tex
-#   Item 2  Couple counts, dual-earner counts, SD of S_ct
-#   Item 3  Estimation-sample counts (tab:samples)         -> tex
-#   Item 4  Introduction figures (panel size, contamination)
-#   Item 11 Left-censored parents: count and characterisation
-#   Item 12 First-birth validation against the life-event item
-#   Item 14 Firm-size discontinuity by wave
-#   Item 15 Event-time cell counts (panel-length contribution)
-#
-# Input : hilda_panel_data_W12_W24_slim.rds  (v21.43b or later)
-# Output: console log + three .tex fragments + one .csv of headline numbers
-#
-# ---------------------------------------------------------------------
-# v7 CORRECTION. THIS SCRIPT DID NOT RUN, AND WHEN IT LAST RAN IT WAS
-# READING THE WRONG ITEM. Both are fixed here and neither was cosmetic.
-#
-# IT DID NOT RUN. The guard below required had_birth_this_wave. The
-# loader deleted that column at v17 and never recreates it: it appears
-# once in 01_build_panel.R, inside DEPRECATED_V17, and is never assigned.
-# So this script loaded the panel, printed its dimensions, and stopped
-# two lines later. pre_analysis_output/headline_figures.csv is therefore
-# a pre-v17 artefact and its 87.9 and 88.3 are not a recomputation.
-#
-# IT READ THE PREGNANCY ITEM. had_birth_this_wave came from leprg. The
-# loader states this twice and without hedging: "event_birth was leprg,
-# the PREGNANCY item, for sixteen versions", and "event_birth was leprg
-# (pregnancy), never lebth (birth). Any script reading the old names is
-# reading a pregnancy clock." ITEM 12's own comment named leprg while
-# calling it the birth of a new child, and the manuscript inherited it:
-# Section 4.5 validates the absorbing indicator against a pregnancy
-# report and says it uses the birth item.
-#
-# WHY THE FIX IS NOT A RENAME. leprg fires in two consecutive waves for
-# a first birth, because it asks about the last twelve months; lebth
-# fires once. 03a measures it: 64.9 per cent of treated women report the
-# pregnancy item at k = -1 and 79.8 at k = 0. A validation built on an
-# item that fires early is diluted at the transition wave, and widening
-# by one wave cannot add much because the early firing is already inside
-# the contemporaneous measure. That is the whole of footnote 5's
-# argument, arriving as a property of the item the footnote says it did
-# not use.
-#
-# SO ITEM 12 NOW COMPUTES BOTH and prints them side by side rather than
-# swapping one column for the other and asking the reader to trust it.
-# The birth item is what Section 4.5 should quote, the pregnancy item is
-# what it quoted, and the difference between them is what footnote 5 is
-# about. Reporting one without the other would leave the same claim
-# resting on an unexamined choice, which is how this started.
-#
-# ALSO FIXED HERE, because both bear on the numbers:
-#   - the panel is resolved and SCREENED, so the transition count is the
-#     2,704 the roster reports rather than 2,710 on the raw extract
-#   - 00compat.R is sourced, so the deprecation is enforced rather than
-#     advisory
-#   - PANEL and OUTDIR were bare relative strings; both are resolved
-# ---------------------------------------------------------------------
-#
-# The point of running both windows is to make the choice on evidence:
-# 20-55 buys the long post-birth horizons, 30-49 matches the current
-# manuscript. Item 15 quantifies exactly what the narrow window costs.
+# pre_analysis_diagnostics.R: descriptive diagnostics computed before any
+# estimation. It writes headline_figures.csv, which paper_tables.R reads, and
+# triage tables in output/diagnostics.
 # =====================================================================
 
 # Namespace protection (avoid MASS/stats masking dplyr verbs)
@@ -78,17 +16,6 @@ library(dplyr)
 library(tidyr)
 
 # --- Guards FIRST, then paths -----------------------------------------
-# v7.2. THE OUTPUT WENT SOMEWHERE ELSE, and the reason is a name collision
-# I caused. v7.1 set OUTDIR, then sourced 00compat.R, and the contract
-# behind it seals its own OUTDIR along with DIR_DATA, DIR_DESIGNS and
-# DIR_TABLES. So the contract overwrote the setting and five .tex
-# fragments and a .csv landed in output/designs among fifty other files.
-#
-# Two changes, and the second is the one that lasts. The guards are
-# sourced BEFORE any path is set, so the contract cannot arrive halfway
-# through and silently win. And the destination is called PRE_DIR, a name
-# nothing else in the tree owns, so the collision cannot recur when the
-# contract gains another sealed name.
 .here  <- getwd()
 .roots <- unique(c(.here, normalizePath(file.path(.here, ".."),
                                         mustWork = FALSE)))
@@ -109,26 +36,6 @@ if (!is.na(.compat)) {
 }
 
 # --- THIS RUN'S OWN TRANSCRIPT ----------------------------------------
-# v8. IT WROTE NO LOG, AND EVERY OTHER STAGE DOES.
-#
-# The whole point of run_logs is that a set of them from one session is the
-# only evidence the numbers in the paper came from one pass. This script
-# supplies headline_figures.csv to paper_tables.R and the birth-item
-# validation Section 4.5 quotes, and it was the one contributor whose run
-# left nothing behind. Its output existed only in whatever console the
-# reader happened to have open, which is a record that survives until the
-# next scroll.
-#
-# AFTER THE GUARDS, NOT BEFORE. td_log_open() lives in 00_contract.R, which
-# 00compat.R sources at its line 56, so the function does not exist until
-# the block above has run. Opening here also puts the output-directory
-# decision and the panel resolution inside the log, which are the two things
-# a reader of an old log most often needs.
-#
-# TRIED, NOT REQUIRED. A session that can supply the panel but has no logger
-# should still produce its tables rather than stop over a bookkeeping call.
-# Same reasoning as 04_place_time_fees.R at its line 219, and the same
-# try(): this script is sourced by hand more often than any other here.
 .pa_sink_out <- sink.number()
 .pa_sink_msg <- sink.number(type = "message")
 if (exists("td_log_open", mode = "function"))
@@ -138,27 +45,6 @@ if (exists("td_log_open", mode = "function"))
         sep = "")
 
 # --- ONE FOLDER for everything this script writes ---------------------
-# Precedence, and it is printed so the answer is never inferred from
-# where the files turn up:
-#   1. PRE_DIR set by the caller before sourcing, which always wins
-#   2. the contract's DIR_DIAG, which is output/diagnostics
-#   3. <working directory>/output/diagnostics, if no contract is loaded
-#
-# v8. THE DEFAULT IS NO LONGER DIR_TABLES, and the reason is the warning
-# forty lines below rather than anything about paths. This script emits six
-# .tex fragments across two age windows and exactly one window's worth is
-# ever kept; that is what a triage step is. Sent to the folder the
-# manuscript \input{}s, they sat beside the fragments it actually draws, and
-# two files both answering to Table 4 disagreed on the never-mother
-# boundary with nothing in the tree to say which one the paper takes.
-#
-# A WARNING WAS THE WRONG INSTRUMENT. v7.3 added one and it fires correctly
-# on every run, which is the problem: it tells a reader that the collision
-# exists and leaves them to act on it, every time, forever. Writing
-# somewhere else removes the collision instead. A fragment in
-# output/diagnostics cannot be \input{} by accident, and one that turns out
-# to be a deliverable is promoted deliberately, which is the decision this
-# script exists to prompt.
 PRE_DIR <- if (exists("PRE_DIR", inherits = FALSE) &&
                is.character(PRE_DIR) && nzchar(PRE_DIR)) {
   cat("Output dir  : caller-supplied PRE_DIR\n"); PRE_DIR
@@ -183,11 +69,6 @@ dir.create(PRE_CSV_DIR, showWarnings = FALSE, recursive = TRUE)
 cat("headline csv:", PRE_CSV_DIR, "\n")
 
 # --- The panel, and a warning if there is more than one ---------------
-# v7.2. The last run resolved the panel to the copy in the working
-# directory while the loader writes to the project root. Two copies of a
-# 30 MB file diverge the moment one of them is rebuilt, and nothing here
-# would notice. Every candidate is listed with its date and size, so a
-# stale one is visible rather than silently preferred.
 .cands <- Filter(file.exists,
                  file.path(.roots, "hilda_panel_data_W12_W24_slim.rds"))
 if (!length(.cands))
@@ -206,12 +87,7 @@ cat("Panel file  :", PANEL, "\n")
 panel_raw <- readRDS(PANEL)
 
 # --- The sample rule, the contract's rather than this script's -----------
-# v9, 14 October. NO SCREEN BY DEFAULT. This block applied age minus
-# experience between ten and thirty-five by hand. The contract now applies
-# no screen unless TD_SCREEN=on, so the rule is taken from it, and the hand
-# version below follows the same setting for a run without the contract.
-# ITEM 12's transitions are therefore on the whole extract, as every other
-# number in the paper now is.
+# NO SCREEN BY DEFAULT.
 .screen <- function(d) {
   if (exists("td_apply_sample_rule", mode = "function"))
     return(td_apply_sample_rule(d))
@@ -239,25 +115,6 @@ panel_raw <- readRDS(PANEL)
 panel <- .screen(panel_raw)
 
 # --- WHICH group_ever IS THIS? ----------------------------------------
-# THE COLUMN HAS TWO MEANINGS AND THE SCRIPT CANNOT TELL WHICH IT GOT
-# WITHOUT LOOKING, so it looks and says so in the log.
-#
-#   As the loader writes it, group_ever is derived from ever_parent and is
-#   WAVE-VARYING: 0 before a first birth, 1 from the birth wave onward. It
-#   is absorbing, meaning it never switches back, which is not the same as
-#   constant within a person. A cut on it puts a mother's pre-birth waves
-#   in the never-mothers arm and her post-birth waves in the mothers arm.
-#
-#   MASTER_training.R OVERWRITES it before any analysis, with a
-#   person-level version built from max(ever_parent) and
-#   total_children_ever_had. Under the master the arms partition persons;
-#   read from the panel file directly they partition person-waves.
-#
-# So the same column name carries different semantics depending on how the
-# script was invoked, and a number computed under one regime is not
-# comparable with the same number computed under the other. Nothing here
-# changes either way: the regime is detected, printed, and left alone, so
-# the log records which one produced its numbers.
 if ("group_ever" %in% names(panel) && "person_id" %in% names(panel)) {
   .ge_sw <- tapply(as.character(panel$group_ever), panel$person_id,
                    function(x) length(unique(x[!is.na(x)])))
@@ -323,35 +180,12 @@ WINDOWS <- list(
 fmt  <- function(x) format(x, big.mark = ",", trim = TRUE)
 rnd  <- function(x, k = 1) round(x, k)
 # --- What else is in that folder --------------------------------------
-# v7.3. Writing into the folder the manuscript inputs from is allowed and
-# is what a single output directory means. It is not free, and the cost
-# is named here rather than discovered later.
-#
-# THE COLLISION THAT MATTERS is Table 4. paper_tables.R writes
-# descriptives_table.tex, which the manuscript inputs; this script writes
-# tab1_descriptives_<window>.tex, which is the same table built from the
-# same panel by a different split. The two disagree by roughly 5,421
-# person-waves on the never-mother and post-mother boundary while
-# agreeing to the digit on childless men, fathers and active mothers. So
-# they are not two renderings of one number, they are two answers, and
-# nothing in a LaTeX build would announce a swap between them.
-#
-# The other six files this script writes are two age windows of three
-# tables, and only one window is ever kept. They are diagnostics that
-# look like deliverables, sitting next to eight files that are
-# deliverables. Listing them is the cheapest thing that prevents the
-# wrong one being wired in.
 .mine <- c(paste0("tab1_descriptives_", names(WINDOWS), ".tex"),
            paste0("tab2_couples_",      names(WINDOWS), ".tex"),
            paste0("tab_samples_",       names(WINDOWS), ".tex"))
 .there <- setdiff(list.files(PRE_DIR, pattern = "\\.tex$"), .mine)
-# v8. THE CHECK IS KEPT AND ITS MEANING HAS INVERTED. While PRE_DIR was
-# DIR_TABLES this fired on every run and told the reader something they
-# could not act on without moving the files by hand. Now that PRE_DIR is
-# output/diagnostics, a stranger in this folder means either that a caller
-# has pointed PRE_DIR back at a deliverables directory or that an older
-# pass left fragments here under names this version no longer writes. Both
-# are worth stopping for, and neither is normal.
+# A .tex file here that this script did not write means PRE_DIR points at a
+# deliverables folder, or an older run left it behind.
 if (length(.there)) {
   cat(sprintf("\n*** %d .tex file(s) in this folder are not written by this\n",
               length(.there)))
@@ -540,13 +374,9 @@ build_couples <- function(d) {
       his_emp   = employed_self,     her_emp   = employed_ptnr,
       his_ft    = fulltime_self,     her_ft    = fulltime_ptnr,
       dual      = as.integer(in_wage_sample_self == 1 & in_wage_sample_ptnr == 1),
-      # Wave-specific parenthood status of the couple. Because ever_parent
-      # is absorbing at the person level, this turns on at the couple's
-      # first birth and stays on. A couple observed before and after that
-      # point therefore contributes couple-waves to BOTH the childless and
-      # the parent columns of Table 2, which is what the manuscript notes
-      # already state. The couple COUNTS below consequently sum to more
-      # than the number of distinct couples.
+      # Wave-specific parenthood status of the couple. Because ever_parent is
+      # absorbing at the person level, this turns on at the couple's first
+      # birth and stays on.
       parent    = pmax(ever_parent_self, ever_parent_ptnr, na.rm = TRUE),
       cpl_wt    = rowMeans(cbind(analysis_weight_self, analysis_weight_ptnr),
                            na.rm = TRUE),
@@ -707,46 +537,8 @@ cat("births and toward women attached to the panel before their first child.\n")
 # =====================================================================
 hdr("ITEM 12: Does the absorbing transition coincide with a reported birth?")
 
-# The absorbing indicator turns on when ANY child is reported in the
-# household, which need not be a birth. Agreement with the life-event
-# item is the validation.
-#
-# TWO ITEMS, BOTH REPORTED. lebth (SCQ B23e, birth or adoption of a new
-# child) is the item this validation wants and is what Section 4.5
-# should quote. leprg (SCQ B23d, pregnancy) is what the pre-v17 column
-# held and therefore what the manuscript's 77.7 and 78.1 were computed
-# on. Both are printed so the sentence and its footnote can be written
-# from evidence instead of from an assumption about which column was
-# read. If they agree, footnote 5 loses nothing; if they do not, the
-# difference is the footnote's subject rather than an aside.
-#
-# WHAT THE WIDENED WINDOW MEANS DIFFERS BY ITEM, and this is the part
-# footnote 5 turns on. A pregnancy for a first birth is reported in two
-# consecutive waves, because the item asks about the last twelve months,
-# so widening by one wave adds little on leprg for a mechanical reason.
-# lebth fires once, so on the birth item a widened window is a genuine
-# allowance for fieldwork timing. The same 0.4-point gain therefore
-# means opposite things on the two items, which is why the denominators
-# are printed beside the percentages rather than left implicit.
-# v7.1. THE WIDENED MEASURE HELD ITS DENOMINATOR FIXED, and the first
-# version did not. It used pmax(x, lag(x), na.rm = TRUE), which is non-NA
-# whenever EITHER wave is observed, so the widened measure was computed
-# on more rows than the contemporaneous one. The rows it added are
-# transitions where the item is MISSING at the transition wave and
-# present at the wave before, and on the birth item those enter as zeros,
-# because a birth has not happened yet at k = -1. The widened figure came
-# out BELOW the same-wave figure, 82.2 against 88.0, which a union cannot
-# do. On the pregnancy item the same rows entered as ones, since leprg
-# fires at k = -1 for about two thirds of treated women, and the widened
-# figure rose 13.9 points. Both movements were the denominator, not the
-# window.
-#
-# So the widened measure is now computed on exactly the rows where the
-# contemporaneous item is observed, and a missing lag counts as no report.
-# It can then only add, which is what a widened window is supposed to do,
-# and the difference between the two columns is the window rather than
-# a change of sample. n_lag_obs is printed so the reader can see how many
-# of those rows actually had a previous wave to widen into.
+# The absorbing indicator turns on when ANY child is reported in the household,
+# which need not be a birth.
 .agree <- function(d, item, lbl) {
   if (!item %in% names(d))
     return(tibble::tibble(item = lbl, n_obs = NA_integer_,
@@ -947,13 +739,6 @@ cat("then keep the matching .tex fragments and discard the others.\n")
 cat("=====================================================================\n")
 
 # --- close the transcript, and say so if it did not close cleanly -----
-# A SCRIPT THAT LEAVES A SINK OPEN DISABLES LOGGING FOR EVERYTHING AFTER
-# IT. verify_manuscript_numbers.R carries a whole block about reclaiming an
-# orphaned sink, and the case it describes is a run that died with one open.
-# Closing is therefore not optional bookkeeping, and the balance check below
-# is what tells the next script whether it inherited a clean stack or a
-# broken one. Checked before the close so the numbers compared are the ones
-# this script is responsible for.
 if (exists("td_log_close", mode = "function"))
   try(td_log_close(), silent = TRUE)
 if (sink.number() != .pa_sink_out ||

@@ -1,43 +1,8 @@
 # =============================================================================
-# sa_common_weights.R   Women-minus-men Sun-Abraham contrasts on COMMON weights
-#
-# WHY. Every women-minus-men event-study number in the paper is built the same
-# way: fit equation (3) once per sex against same-sex never-treated controls,
-# let fixest aggregate each fit with its own cell counts, then difference the
-# two aggregates. The counts are employed person-waves, and mothers' cells thin
-# after the birth by different amounts across cohorts and horizons, so the two
-# arms are averaged over different cohort compositions. The referee's point is
-# that the difference then mixes the gender gap with that composition.
-#
-# WHAT. This file forms the difference inside each cohort-by-event-time cell
-# and averages it with one set of weights:
-#
-#   Delta_k = sum_g w^C_gk (delta^f_gk - delta^m_gk)
-#
-# over the cells observed for both sexes. The preferred scheme pools the two
-# arms' cell counts; "average" averages the two arms' own weights; "minimum"
-# takes the smaller count. The post-birth average weights each cell with
-# k >= post_from by its share of the pooled post-birth person-waves.
-#
-# HOW IT CONNECTS. Nothing here fits a model. It reads two fitted
-# fixest::feols(... ~ sunab(cohort, wave) | ...) objects, one per sex, which
-# CS_event_study.R, training_event_study.R, 05_mechanisms.R and
-# 06_inference.R already produce. sa_patches.R says where each call
-# goes.
-#
-#   sa_cells(m)                 the cohort-by-event cells of one fit: est, n, V
-#   sa_common_gap(cw, cm, ...)  the common-weight gap path and post average,
-#                               with the separate-weight estimate beside it
-#   sa_gap_fits(mw, mm, ...)    the two calls above in one
-#   sa_schemes(cw, cm, ...)     the post average under every scheme, as rows
-#   sa_as_arm(gp), sa_zero_arm  a gap path in the shape .wage_path_tests() and
-#                               .rv_gap_path() take, so they need no change
-#
-# CHECKS. sa_cells() rebuilds fixest's own aggregation from the cells and
-# stops if it does not reproduce coef(m), so a fixest version that aggregates
-# differently fails here rather than producing a wrong gap. sa_common_gap()
-# reports the separate-weight estimate, which must equal what the pipeline
-# published before this change; 06_inference.R checks that.
+# sa_common_weights.R: women-minus-men Sun-Abraham contrasts on common cohort
+# weights. The difference is formed inside each cohort-by-event-time cell and
+# averaged on pooled weights, so it does not mix the gender gap with
+# differences between the two sexes' cohort weights.
 # =============================================================================
 
 suppressPackageStartupMessages(library(dplyr))
