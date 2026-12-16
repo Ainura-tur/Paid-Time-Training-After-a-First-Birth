@@ -298,8 +298,8 @@ PAPER_TABLES <- if (!is.null(.pt_chr("PAPER_TABLES"))) PAPER_TABLES else {
       cat("  manuscript, by search: ", .m, "\n", sep = "")
       if (length(.h) > 1L)
         cat("    ", length(.h) - 1L, " other draft(s) matched. Pin MANUSCRIPT",
-            " in the contract\n     so this file and the verifier cannot",
-            " disagree about which one.\n", sep = "")
+            " in the contract\n     so every script reads the same",
+            " draft.\n", sep = "")
     }
   }
   # KEPT, because the macro scan at the foot needs the same answer. It used
@@ -3439,7 +3439,7 @@ rm(.r8)
 } else {
   cat("  cs_post_period_att.csv not found. Section 7.2's comparison of the\n",
       "  static estimate against the Sun-Abraham post-period average cannot\n",
-      "  be made, and Check 10 will report both macros as \\tofill.\n", sep = "")
+      "  be made, and the macro report below will list both macros.\n", sep = "")
 }
 rm(.sa)
 
@@ -5014,25 +5014,10 @@ if (!is.na(.man) && file.exists(.man)) {
     .tex_own <- c("AddToHook", "AtBeginDocument", "AtEndDocument", "Delta",
                   "DeclareHookRule", "ExplSyntaxOn", "ExplSyntaxOff", "Gamma",
                   "Omega", "FloatBarrier", "RaggedRight", "WriteBookmarks",
-                  "LaTeX", "TeX", "Roman", "Alph", "Huge", "Large")
-    # v39. THE EXTRA NAMES LIVE IN vm_settings.R, BESIDE THE VERIFIER'S.
-    # VM_LATEX_OWN_NAMES lists names that LaTeX, a package or the class
-    # defines beyond this built-in list. Check 10 of the verifier reads it
-    # too, so the two reports agree from one list. \MakeUppercase,
-    # \DeclareRobustCommand, \IfFileExists and AEA.cls's \Keywords were
-    # reported here on 1 October for want of it. The file is read into a
-    # private environment, so no other setting reaches this run, and the
-    # emission above is unchanged: the fallbacks are still written.
-    .vm_file <- file.path(PROJ_ROOT, "vm_settings.R")
-    .vm_env  <- new.env()
-    if (file.exists(.vm_file))
-      tryCatch(sys.source(.vm_file, envir = .vm_env), error = function(e)
-        cat("  vm_settings.R did not load (", conditionMessage(e),
-            "), so the LaTeX-name list is the built-in one.\n", sep = ""))
-    .tex_own <- unique(c(.tex_own, sub("^\\\\", "", as.character(get0(
-      "VM_LATEX_OWN_NAMES", envir = .vm_env, inherits = FALSE,
-      ifnotfound = character(0))))))
-    rm(.vm_file, .vm_env)
+                  "LaTeX", "TeX", "Roman", "Alph", "Huge", "Large",
+                  # defined by the LaTeX kernel or the document class
+                  "MakeUppercase", "DeclareRobustCommand", "IfFileExists",
+                  "Keywords", "Lambda", "PackageError")
     .ours <- setdiff(.gap, .tex_own)
     if (length(.ours)) {
       cat("\n  *** THE MANUSCRIPT ASKS FOR ", length(.ours),

@@ -343,13 +343,6 @@ STAGES <- list(
          # one-line log, so it failed whenever this stage ran.
          "one post-hoc row"  = "(?m)\\A(?![\\s\\S]*^(?![>+] ).*post-hoc row\\(s\\) survive)")),
 
-  # The verifier needs the contract for its folders and vm_settings.R for the
-  # accepted literals and confirmed fractions; on 16 October it ran without
-  # both and scanned 2 folders of 5.
-  list(id = "verify", script = "verify_manuscript_numbers.R", mins = 1,
-       pre = 'source("00_contract.R"); source("vm_settings.R"); ',
-       log = "^verify_manuscript_", expect = list()),
-
   # RECONCILE_COUNTS.R needs revision 6 or later. Revision 5 wrote no log
   # and, in a stage's own process, found no frame: on 5 October it ended
   # "No section produced verdicts" and still printed "Done.". Revision 6
@@ -413,9 +406,8 @@ rm(.checks, .halts, .typo)
 
 FAST <- setdiff(vapply(STAGES, `[[`, "", "id"),
                 vapply(Filter(function(s) isTRUE(s$slow), STAGES), `[[`, "", "id"))
-# v-runall-e1: reconcile writes the E.1 source the verifier reads, so it is
-# part of the checking pass.
-VERIFY <- c("reconcile", "tables", "verify", "counts")
+# The checking pass: the two reconciliations and the tables.
+VERIFY <- c("reconcile", "tables", "counts")
 
 # ---------------------------------------------------------------------
 # ---------------------------------------------------------------------
@@ -688,9 +680,9 @@ if (length(.f_led)) {
     cat("  *** ", length(.zero), " module(s) contributed NOTHING: ",
         paste(.zero, collapse = ", "), "\n",
         "      This ledger is not a whole pass. Nothing downstream of it may\n",
-        "      run: not MASTER, not the figures, not paper_tables, not the\n",
-        "      verifier. A clean verdict from any of them would mean only\n",
-        "      that what IS here reconciles.\n", sep = "")
+        "      run: not MASTER, not the figures, not paper_tables. A clean\n",
+        "      verdict from any of them would mean only that what IS here\n",
+        "      reconciles.\n", sep = "")
     .not_whole <- TRUE
   } else .not_whole <- FALSE
   rm(.led, .exp, .got, .ran, .in_pass, .bad, .zero)

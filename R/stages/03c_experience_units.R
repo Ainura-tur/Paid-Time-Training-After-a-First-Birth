@@ -1871,7 +1871,7 @@ if (RUN_T8 && have_dml && have_add) {
         rm(.i, .a, .wp, .fe)
       } else {
         cat("\n  report_manual() is absent, so the arms above reach no ledger\n")
-        cat("  row and the verifier cannot fingerprint them. Update\n")
+        cat("  row. Update\n")
         cat("  03_common.R before the run that gets reported.\n")
       }
       # Is gap_per_sd carrying information, or is it the gap times a constant

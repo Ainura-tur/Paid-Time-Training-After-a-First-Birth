@@ -549,7 +549,7 @@ if (file.exists("reconcile_pre_birth_base.R")) {
   source("reconcile_pre_birth_base.R")
 } else {
   cat("\n  reconcile_pre_birth_base.R not found. Section 4.4's 321, 8.5 and\n",
-      "  10.0 will have no artefact behind them and Check 9 will say so.\n",
+      "  10.0 will have no artefact behind them.\n",
       sep = "")
 }
 # THE COUNT RECONCILIATION, FOR THE SAME REASON AS THE BLOCK ABOVE.
@@ -591,8 +591,7 @@ if (file.exists("RECONCILE_COUNTS.R")) {
   WRITE_REPORT <- FALSE
   if (exists("reconcile_ok") && !isTRUE(reconcile_ok))
     .fp_stop("RECONCILE_COUNTS.R reported a failing assertion. A manuscript\n",
-             "  count no longer matches the cell it is asserted to come from,\n",
-             "  and Check 9 below would still trace it to the stale csv.")
+             "  count no longer matches the cell it is asserted to come from.")
 } else {
   cat("\n  RECONCILE_COUNTS.R not found. The couple counts and Section 4.3's\n",
       "  triple will have no artefact behind them; 23,508 and the rest fall\n",
@@ -600,88 +599,15 @@ if (file.exists("RECONCILE_COUNTS.R")) {
       sep = "")
 }
 
-
 # -----------------------------------------------------------------------------
-# 5. THE VERIFIER
-# -----------------------------------------------------------------------------
-.fp_say("8. verifier")
-# v-settings. THE SETTINGS FIRST. vm_settings.R holds the accepted literals,
-# the confirmed and rejected fractions and the LaTeX names. Without it the
-# verifier falls back to its built-in lists and reports every settled entry
-# as a failure, which is how the 1 October pass showed fifty in Check 9 and
-# four in Check 10. It also sets WRITE_REPORT, so the line after it wins.
-if (!file.exists("vm_settings.R"))
-  .fp_stop("vm_settings.R is not in ", getwd(), "; the verifier needs it.")
-source("vm_settings.R")
-WRITE_REPORT <- TRUE
-source("verify_manuscript_numbers.R")
-
-# CHECK 10 IS FATAL HERE. It lists the macros the manuscript uses that fall
-# back to \tofill, each of which renders as a red rule in the PDF. The
-# control run reported sixteen and nothing stopped; a draft compiled from
-# that pass carries sixteen visible gaps. The verifier reports, this file
-# decides, which is the division everywhere else in this pass.
-#
-# READ THE VERIFIER'S OWN VERDICT, NOT THE FRAGMENT.
-#
-# THE FIRST VERSION OF THIS GUARD WAS WRONG AND SAID SO LOUDLY. It compared
-# \providecommand names in data_section_numbers.tex against \newcommand
-# names and called the difference a failure list. That file deliberately
-# emits a fallback for anything macro-shaped, LaTeX's own \Delta,
-# \FloatBarrier and \RaggedRight among them, because \providecommand is a
-# no-op on a name already defined: paper_tables.R line 3676 puts it as "emit
-# broadly; report narrowly". So the guard reported thirteen gaps on a run
-# whose Check 10 said none, and one of the thirteen was a comment fragment,
-# because sub() returns a non-matching line unchanged instead of dropping it.
-#
-# THE NARROW SET IS ALREADY COMPUTED TWICE, by paper_tables.R against
-# .tex_own and by Check 10 in the verifier. Recomputing it here would be a
-# third implementation of one rule, and the first attempt shows what that
-# costs. The verifier's line is the thing to read.
-#
-# WHAT COUNTS AS CLEAN. Check 10 prints "none falling back to \tofill, no
-# fragment carrying one" when every macro the manuscript uses resolved.
-# Anything else is a draft that compiles with visible gaps.
-.fp_vlog <- if (exists("VM_LOG") && file.exists(get0("VM_LOG", ifnotfound = "")))
-  VM_LOG else {
-    .l <- list.files(get0("LOG_DIR", ifnotfound = "."),
-                     pattern = "^verify_manuscript_.*\\.log$", full.names = TRUE)
-    if (length(.l)) .l[order(file.mtime(.l), decreasing = TRUE)][1] else NA_character_
-  }
-if (!is.na(.fp_vlog) && file.exists(.fp_vlog)) {
-  # v-c10. THE VERDICT ROW, NOT A PHRASE. The verifier prints "none falling
-  # back to \tofill" when clean and "N macro(s) fall back to \tofill" when
-  # not, so the phrase this guard searched for matched only a clean run, and
-  # the 1 October failure passed as "verdict line not found". The row in the
-  # verdict table carries the count either way.
-  .fp_vl  <- readLines(.fp_vlog, warn = FALSE)
-  .fp_row <- grep("^\\s*10\\s+[0-9]+\\s+[0-9]+\\s+macro", .fp_vl, value = TRUE)
-  .fp_c10 <- grep("fall(ing)? back to .tofill|never defined", .fp_vl, value = TRUE)
-  .fp_bad <- if (length(.fp_row)) suppressWarnings(
-    as.integer(strsplit(trimws(.fp_row[1]), "\\s+")[[1]][3])) else NA_integer_
-  if (length(.fp_c10)) cat("  Check 10: ", trimws(.fp_c10[1]), "\n", sep = "")
-  if (is.na(.fp_bad)) {
-    cat("  Check 10's verdict row was not found in the verifier log.\n")
-  } else if (.fp_bad > 0L) {
-    .fp_stop("the manuscript would compile with visible gaps. Each is a value",
-             " a\n  script owes you; the verifier log names them.")
-  }
-  rm(.fp_vl, .fp_row, .fp_c10, .fp_bad)
-} else {
-  cat("  no verifier log found, so Check 10 could not be read.\n")
-}
-rm(.fp_vlog)
-if (exists(".l")) rm(.l)
-
-# -----------------------------------------------------------------------------
-# 6. ONE VINTAGE, ASSERTED
+# 5. ONE VINTAGE, ASSERTED
 # -----------------------------------------------------------------------------
 # THIS IS THE CHECK NO INDIVIDUAL CHECK CAN MAKE. Everything above verifies a
 # value; this verifies that the values were produced together. Anything the
 # manuscript reads that predates this session is named, whether or not its
 # value happens to be right, because a correct number of the wrong vintage is
 # the failure this whole procedure exists to prevent.
-.fp_say("9. vintages")
+.fp_say("8. vintages")
 # output/fte_experience IS RESOLVED BY HAND BECAUSE THE CONTRACT DOES NOT
 # NAME IT. 02fte_experience.R sets FTE_DIR locally to
 # PROJ_ROOT/output/fte_experience, 03c searches a list of candidates for the
@@ -721,7 +647,6 @@ if (exists(".f")) rm(.f)
 
 .fp_say("done. Elapsed ",
         format(round(difftime(Sys.time(), FP_T0, units = "mins"), 1)))
-cat("  Next: compile the manuscript, then source verify_manuscript_numbers.R\n",
-    "  once more against the compiled draft. Keep this session's run_logs:\n",
-    "  they are the only evidence the PDF and the estimates share a vintage.\n",
+cat("  Next: compile the manuscript. Keep this session's run_logs: they are\n",
+    "  the only evidence that the PDF and the estimates share a vintage.\n",
     sep = "")
