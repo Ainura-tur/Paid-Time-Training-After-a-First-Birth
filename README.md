@@ -453,62 +453,40 @@ RUN_STAGES <- c("four_states", "selection"); source("RUN_ALL.R")
 
 ## 7. Exhibits and the code that produces them
 
-This map follows the current draft, `Motherhood_training_v10.7.tex`, whose
-tables and figures are numbered through the online appendix. Table fragments
-go to `run/output/tables/` and then to `run/els-cas-templates/tables/`, the
-folder the manuscript reads. `paper_tables.R` writes most of them,
-`05_mechanisms.R` writes the `PH_` fragments of Online Appendix H,
-`07_channels.R` writes the `ch_` fragments, and
-`employment_selection_checks.R` writes `PH_selection_counts`.
-`RUN_FIGURES_PAPER.R`, `07_channels.R` and `employment_selection_checks.R`
-draw the figures, which end up in `run/els-cas-templates/figures/`. Each
-script reads results that an earlier stage writes, named below. The draft
-types five tables itself from the registered numbers in `paper_numbers` and
-the macros in `data_section_numbers`; their rows below say which stages
-supply them.
+This map follows the current draft, `Motherhood_training_v10.7.tex`. Tables 5
+to 21 and Figures 5 to 7 are in the online appendix. The file column names a
+table fragment in `run/els-cas-templates/tables/` or a figure in
+`run/els-cas-templates/figures/`. "Typed" means that the draft builds the
+table from registered numbers, which `paper_tables.R` writes to
+`paper_numbers.tex` with every other number the text quotes.
 
-### Tables
-
-| Fragment | Exhibit | Source |
+| Exhibit | File | Source |
 | --- | --- | --- |
-| `ch_roster` | Table 1, the event-study roster before and after the first birth | `07_channels.R`, block T |
-| typed in the draft | Table 2, paid-time training after first birth | the master (the design-stage ledger and the Sun and Abraham average), 06 (the Sun and Abraham contrast), `07_channels.R`, block I (the log-odds rows), and selection (the observation counts of the own-time and paid-less-own rows) |
-| typed in the draft | Table 3, workplace training on one schedule, both or neither | four_states (the Sun and Abraham and static columns), employer_checks, check G (the pre-birth shares, the `Grown.*` numbers), and selection (the last row) |
-| typed in the draft | Table 4, hours and the fall in paid-time training | `07_channels.R`, blocks Q and G |
-| `ch_second_births` | Table 5 (Online Appendix A), parents with a second child | `07_channels.R` |
-| `tab_training_coverage` | Table 6 (Online Appendix B), module coverage by wave | `T0_module_coverage_by_wave.csv` (03a) |
-| `tab_t2_profile` | Table 7 (Online Appendix C), paid-time training rate by event time | `T2_profile_by_event_time.csv` (03a) |
-| `ch_censored` | Table 8 (Online Appendix D), estimates on all person-waves and censored at a second birth | `07_channels.R` |
-| typed in the draft | Table 9 (Online Appendix D), robustness | the master, 05, robust, 06 and 07 |
-| `PH_selection_counts` | Table 10 (Online Appendix D), who enters the employed-only estimates, by horizon | selection |
-| `ch_job_stage` | Table 11 (Online Appendix E), paid-time training by job stage | `07_channels.R` |
-| `tab_which_side` | Table 12 (Online Appendix E), which side moves at the birth wave | `training_decomposition.csv` (master) |
-| typed in the draft | Table 13 (Online Appendix E), the hours arms | the master (`hoursarm.*`) |
-| `wagepath_table` | Table 14 (Online Appendix F), the wage gap around first birth | `cs_event_study_results.rds` (master) |
-| `PH_appendix_section` and the `PH_` tables it inputs | Tables 15 to 21 (Online Appendix H), further analyses of hours, leave and attachment | `05_mechanisms.R`, block R16 |
-| `data_section_numbers`, `paper_numbers` | the numbers the text quotes, as macros | `paper_tables.R`, from the stage outputs and the registry in `output/numbers/` |
+| Table 1, the event-study roster | `ch_roster` | 07, block T |
+| Table 2, paid-time training after the birth | typed | master, 06, 07 (block I), selection (counts) |
+| Table 3, training on one schedule, both or neither | typed | four_states; employer_checks, check G (pre-birth shares); selection (last row) |
+| Table 4, hours and the fall in paid-time training | typed | 07, blocks Q and G |
+| Table 5, parents with a second child | `ch_second_births` | 07 |
+| Table 6, module coverage by wave | `tab_training_coverage` | `paper_tables.R`, from 03a |
+| Table 7, raw training rate by event time | `tab_t2_profile` | `paper_tables.R`, from 03a |
+| Table 8, estimates censored at a second birth | `ch_censored` | 07 |
+| Table 9, robustness | typed | master, 05, robust, 06, 07 |
+| Table 10, who enters the employed-only estimates | `PH_selection_counts` | selection |
+| Table 11, job stage | `ch_job_stage` | 07 |
+| Table 12, which side moves at the birth wave | `tab_which_side` | `paper_tables.R`, from the master |
+| Table 13, the hours arms | typed | master |
+| Table 14, the wage gap around the birth | `wagepath_table` | `paper_tables.R`, from the master |
+| Tables 15 to 21, further analyses of hours, leave and attachment | `PH_appendix_section` and its `PH_` tables | 05, block R16 |
+| Figure 1, training and wages around the birth | `ch_paths` | 07 |
+| Figure 2, which side moves | `ch_which_side` | 07 |
+| Figure 3, job outcomes around the birth | `ch_job_outcomes` | 07 |
+| Figure 4, wage differences and the illustration | `ch_wage_bound` | 07 |
+| Figure 5, wage-sample coverage | `P4_wage_sample_selection` | `RUN_FIGURES_PAPER.R` |
+| Figure 6, parents employed at both dates | `selection_paths` | selection |
+| Figure 7, paid-time less own-time training | `SA_paid_own_contrast` | `RUN_FIGURES_PAPER.R`, from 06 |
 
-`paper_tables.R` also writes thirteen fragments that the current draft does
-not input: `descriptives_table` (an earlier Table 1), `tab_training_main` (an
-earlier Table 2), `tab_hours_arms`, `app_age_window`, `missingness_group`,
-`tab_mde_ledger`, `tab_t11_investment`, `app_b2_profile`, `app_arms`,
-`app_screen_compare`, `tab_fee_horizon`, `app_gate` and `app_repro`.
-
-### Figures
-
-| File | Exhibit | Source |
-| --- | --- | --- |
-| `ch_paths` | Figure 1, paid-time training and wages around first birth | `07_channels.R` |
-| `ch_which_side` | Figure 2, which side moves | `07_channels.R` |
-| `ch_job_outcomes` | Figure 3, job outcomes around first birth | `07_channels.R` |
-| `ch_wage_bound` | Figure 4, estimated wage differences and an illustration based on paid-time training | `07_channels.R` |
-| `P4_wage_sample_selection` | Figure 5 (Online Appendix A), wage-sample coverage around first birth | `RUN_FIGURES_PAPER.R`, from the panel |
-| `selection_paths` | Figure 6 (Online Appendix D), the paid-time decline among parents employed at both dates | selection |
-| `SA_paid_own_contrast` | Figure 7 (Online Appendix E), paid-time less own-time training around first birth | `RUN_FIGURES_PAPER.R`, from `paid_own_path.csv` (06) |
-
-`RUN_FIGURES_PAPER.R` also draws `P3_margin_split`, `alt_T1_ordering_pooled`,
-`alt_T1_which_side_pooled` and `P2_training_experience_profile`, which the
-current draft does not use.
+The two exhibit scripts also write thirteen table fragments and four figures
+from earlier drafts, which the current draft does not use.
 
 ---
 
