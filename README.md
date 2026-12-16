@@ -4,85 +4,58 @@
 
 Ainura Tursunalieva (CSIRO) and Ratbek Dzhumashev (Monash University)
 
-This README follows the Social Science Data Editors template. It documents the
-data, the code, the computing environment, and the steps a replicator needs to
-reproduce every table and figure in the paper. The analysis data are
-confidential, so this package does not include them; Section 2 explains how to
-obtain them. The package does include a generator for a synthetic HILDA panel,
-so the whole pipeline can run without the confidential data (Section 1).
+This README follows the Social Science Data Editors template. The analysis data
+are confidential, so the package holds code only; Section 2 explains how to
+obtain the data. A generator for a synthetic HILDA panel lets the whole pipeline
+run without them (Section 1).
 
 ---
 
 ## 1. Overview
 
-The code builds the analysis panel from the raw HILDA release and reproduces
-the paper's exhibits. It is written in R. One script, `run_all.R`, runs the
-pipeline in one of two modes.
-
-**Synthetic mode** is the default. `R/data/00b_make_synthetic_hilda.R` writes
-a synthetic panel with the same columns, types, factor levels and panel
-attributes as the real one, and `tests/00c_check_synthetic_panel.R` checks it.
-The analysis stages then run on it. This mode needs no access to HILDA. Use it
-to check that the code installs and runs, to read the pipeline, or to develop
-against it. **Results in this mode are illustrative and do not reproduce the
-paper's estimates.**
-
-**Real mode** (`DATA_MODE=real`) builds the panel from the restricted HILDA
-release with `R/data/01_build_panel.R` and runs the authors' verified
-sequence. Only approved HILDA users can run it (Section 2).
-
-### 1a. Running the pipeline
-
-From the repository root:
+The code, written in R, builds the analysis panel from the raw HILDA release and
+reproduces the paper's exhibits. `run_all.R` runs the pipeline in one of two
+modes:
 
 ```sh
-Rscript run_all.R                      # synthetic mode
+Rscript run_all.R                      # synthetic mode, the default
 DATA_MODE=real Rscript run_all.R       # real mode, restricted data
 ```
 
-The scripts live in `R/`, grouped by role (Section 5). They source one another
-by bare file name, as they do in the authors' project folder, so they must run
-from one flat folder. `config.R` therefore copies every script into `run/`,
-and the pipeline runs there. Everything a run writes, from the panels to the
-logs, stays in `run/`, which git ignores. Edit scripts in `R/`, not in
-`run/`: each run copies `R/` over `run/`, and it stops rather than overwrite
-a copy in `run/` that was edited after its source.
+**Synthetic mode** writes a synthetic panel with the schema of the real one
+(`R/data/00b_make_synthetic_hilda.R`), checks it
+(`tests/00c_check_synthetic_panel.R`) and runs the analysis stages on it. It
+needs no access to HILDA. **Its results are illustrative and do not reproduce
+the paper's estimates.** **Real mode** builds the panel from the restricted
+release (`R/data/01_build_panel.R`) and runs the authors' verified sequence.
+Only approved HILDA users can run it (Section 2).
 
-In synthetic mode, `run_all.R`:
+### 1a. How a run works
 
-1. installs and version-checks the packages (`PACKAGES.R`);
-2. reads the settings (`config.R`), which copies the scripts into `run/` and
-   points the pipeline's contract at it;
-3. builds the synthetic panel if it is not on disk (`00b`), then checks it
-   (`00c`);
-4. runs the analysis stages in the order of the authors' build, each in its
-   own R process: `02 -> 03a -> 03b -> 03c -> 04 -> master -> employer_checks
-   -> 05 -> pre_analysis -> robust -> couple_clustering -> 06 -> 07 ->
-   four_states -> selection -> screen -> figures -> tables`;
-5. prints a summary with each stage's status and run time.
+The scripts source one another by bare file name, so they must run from one
+flat folder. `config.R` therefore copies every script from `R/` into `run/`,
+and the pipeline runs there. Everything a run writes stays in `run/`, which git
+ignores. Edit scripts in `R/`, not in `run/`: each run copies `R/` over `run/`,
+and it stops rather than overwrite a copy in `run/` that was edited after its
+source.
 
-It skips the steps that need the raw release or the manuscript: the loader,
-the Wave 24 calendar check, and the number verifiers with their
-reconciliations. It also shortens the slow steps. Stage 03c fits its DML arms
-with a quick lasso pass, and the bootstraps in the employer checks, 05,
-couple clustering, 06, 07 and the selection stage use 49 replicates.
-`SYNTH_FULL=1` runs all of them at the published settings.
+In synthetic mode, `run_all.R` installs and version-checks the packages
+(`PACKAGES.R`), reads the settings (`config.R`), builds and checks the
+synthetic panel, and runs the analysis stages in the order of the authors'
+build, each in its own R process: `02 -> 03a -> 03b -> 03c -> 04 -> master ->
+employer_checks -> 05 -> pre_analysis -> robust -> couple_clustering -> 06 ->
+07 -> four_states -> selection -> screen -> figures -> tables`. It skips the
+steps that need the raw release or the real data: the loader, the Wave 24
+calendar check and the two reconciliations. It also shortens the slow steps:
+03c fits its DML arms with a quick lasso pass, and every bootstrap uses 49
+replicates. `SYNTH_FULL=1` runs them at the published settings.
 
-Many scripts compare their results with the published values and print a
-warning when the two differ. Examples are the reproduction block in `05`,
-the standard-error reconciliation in the master, the narrative checks in
-`paper_tables.R`, the text checks at the end of `07`, and the check of the
-headline in the selection stage. On synthetic data these comparisons fail by
-design, and they do not stop the run. The checks that guard the pipeline
-itself compare one stage with another stage of the same run, so they still
-apply. `robust_30_49.R` and `screen_audit.R` first refit the estimates this
-run published, and stop if they do not reproduce them. The selection stage
-stops if its bootstrap estimator, with every person counted once, does not
-reproduce its own refit of the headline. `couple_clustering` checks its roster against 03a's. Its built-in counts are
-those of the real roster, so in synthetic mode `run_all.R` passes it the
-counts of 03a's synthetic roster.
-
-Useful settings, all read from the environment:
+Many scripts compare their results with the published values and warn when the
+two differ. On synthetic data these comparisons fail by design and do not stop
+the run. The checks that guard the pipeline itself compare one stage with
+another stage of the same run, so they still apply: `robust_30_49.R`,
+`screen_audit.R` and the selection stage stop if they cannot reproduce this
+run's own estimates, and `couple_clustering.R` checks its roster against 03a's.
 
 | Variable | Default | Effect |
 | --- | --- | --- |
@@ -96,119 +69,70 @@ Useful settings, all read from the environment:
 | `HILDA_DATA_DIR` | `data/raw` | the raw release (real mode) |
 | `MASTER_HH_THREADS` | up to 4 | threads for fixest, ranger and grf |
 
-### 1b. What the synthetic panel is, and what it is not
+### 1b. The synthetic panel
 
 The synthetic panel is random data with the schema of the analysis panel that
-`01_build_panel.R` (build v21.49) writes: the same 414 columns in the same
-order, the same types and factor levels, and the panel attributes the
-estimation guards read (`build_tag`, `restrictions`, `restriction_constants`,
-`entrant_only_cols`, `training_gate_cols`, `training_gate_facts`,
-`experience_level_cols`, `training_aim_cols`, `compensation_cols`). It also
-carries `attr(, "synthetic") = TRUE`.
-
-It builds in the structure the designs depend on:
-
-- an unbalanced panel, with late entry, attrition and a wave-24 refresher;
-- absorbing parenthood on own children only, so the event-study roster has
-  treated persons, never-treated persons and left-censored parents;
-- couples linked by `partner_id`, with both partners of an in-panel first
-  birth sharing the birth wave;
-- a training module routed through employment, with the gate, the `_any` and
-  `_obs` twins, the dose, the fee item and the aim battery;
-- module items (fertility, wealth) only in their module waves, and
-  entrant-only items only for new entrants.
-
-It also plants effects of the kind the paper studies, so the estimates carry
-sensible signs:
-
-| Planted effect | Value in the generator |
-| --- | --- |
-| Paid-time training, mothers after the birth | -0.075 from the birth wave to k = 7, then -0.06; part-time hours lower the rate further |
-| Own-time training at the workplace, mothers | -0.05 at the birth wave, -0.012 after |
-| Fathers' training | no change |
-| Paid-time training among the employed, before any birth | base rates of 0.29 for women and 0.19 for men, raised by public-sector jobs, union membership and longer hours |
-| Mothers' log hourly wage | no direct change through k = 4, then a fall of 0.011 a year |
-
-Every number produced in synthetic mode is an artefact of the generator. These
-numbers are not estimates of the paper's quantities, change with the seed and
-the panel size, and must not be reported or cited. `paper_tables.R` still
-writes two fragments, `tab_training_main` and `tab_hours_arms`, mostly from
-rows typed in the script, so even in synthetic mode most of their numbers are
-the published ones. The current draft inputs neither. Every result in the
-manuscript comes from real mode on HILDA General Release 24. The synthetic
-panel and all outputs are gitignored and are not part of the package.
+`01_build_panel.R` (build v21.49) writes: the same 414 columns, types, factor
+levels and panel attributes, plus `attr(, "synthetic") = TRUE`. It builds in
+the structure the designs depend on and plants effects of the kind the paper
+studies, so the estimates carry sensible signs; the generator documents both.
+Its numbers change with the seed and the panel size, and must not be reported
+or cited. One exception: if `paper_tables.R` cannot build
+`tab_training_coverage` or `tab_which_side` from its inputs, it writes a typed
+fallback that holds the published values, and its log says so. Every result in
+the manuscript comes from real mode on HILDA General Release 24.
 
 ---
 
 ## 2. Data availability and provenance statements
 
-### 2.1 Statement of rights
+### 2.1 Rights and license
 
-The authors certify that they have legitimate access to, and permission to use,
-the data used in this manuscript, obtained under a confidentiality deed with the
-Australian Data Archive. The authors did not obtain permission to redistribute
-the data, so the data are not included in this package.
+The authors have legitimate access to, and permission to use, the data in this
+manuscript, under a confidentiality deed with the Australian Data Archive. The
+HILDA Survey data are governed by that deed and the conditions of the
+Department of Social Services. They cannot be redistributed, so they are not
+included in this package.
 
-### 2.2 License for the data
-
-The HILDA Survey data are confidential. They are governed by the Australian
-Data Archive confidentiality deed and the conditions of the Department of
-Social Services, and they cannot be redistributed. No part of the source data
-is included in this repository.
-
-### 2.3 Summary of data availability
-
-The data cannot be made publicly available. Approved researchers can obtain
-them free of charge through the restricted-access process described below.
-
-### 2.4 Data Availability Statement
+### 2.2 Data availability statement
 
 The analysis uses unit-record data from the HILDA Survey, General Release 24
 (DOI 10.26193/6M1BMR), managed by the Melbourne Institute and funded by the
 Australian Government Department of Social Services (DSS). The data are
-confidential and cannot be redistributed. Approved researchers can apply for
-them, free of charge, through the DSS Longitudinal Studies Dataverse in the
-Australian Data Archive (https://dataverse.ada.edu.au/dataverse/hilda),
-subject to a signed confidentiality deed. The General Release is available to
-researchers outside Australia. All code needed to build the analysis sample
-from the raw release and to reproduce every table and figure is in this
-repository; the raw data are not. A synthetic panel generator is included so
-the pipeline can run without the confidential data.
+confidential and cannot be redistributed. Approved researchers, including
+researchers outside Australia, can apply for them free of charge through the
+DSS Longitudinal Studies Dataverse in the Australian Data Archive
+(https://dataverse.ada.edu.au/dataverse/hilda), subject to a signed
+confidentiality deed. All code needed to build the analysis sample from the
+raw release and to reproduce every table and figure is in this repository; the
+raw data are not.
 
-Note to the editor and Data Editor: access is restricted under a
-confidentiality deed, so the authors cannot provide the microdata, even
-privately. The Data Editor can obtain identical data by signing the same deed
-with DSS through the Australian Data Archive. The authors commit to keeping the
-code for at least five years and to answering reasonable requests for
-clarification.
+Note to the editor and Data Editor: the deed bars the authors from providing
+the microdata, even privately. The Data Editor can obtain identical data by
+signing the same deed with DSS through the Australian Data Archive. The authors
+commit to keeping the code for at least five years and to answering reasonable
+requests for clarification.
 
-### 2.5 Data citation
-
-Department of Social Services; Melbourne Institute of Applied Economic and Social
-Research. 2024. *The Household, Income and Labour Dynamics in Australia (HILDA)
-Survey, General Release 24.* ADA Dataverse. https://doi.org/10.26193/6M1BMR.
-
-### 2.6 Details on the data source
+### 2.3 Details on the data source
 
 | Item | Detail |
 | --- | --- |
 | Dataset | HILDA Survey, General Release 24, Waves 12 to 24 (2012 to 2024) |
 | Provider | Australian Data Archive (ADA), DSS Longitudinal Studies Dataverse |
-| DOI | 10.26193/6M1BMR |
+| DOI | 10.26193/6M1BMR (citation in Section 9) |
 | Access | Restricted; free to approved researchers under a confidentiality deed |
 | Format expected | Stata files `Combined_l240c.dta` to `Combined_x240c.dta` |
 | Location in package | `data/raw/`, or the folder named by `HILDA_DATA_DIR`; gitignored |
 
-The HILDA release is the only source dataset. No other external data are used.
+The HILDA release is the only source dataset.
 
 ---
 
 ## 3. Dataset list
 
 The loader (real mode) or the generator (synthetic mode) writes the analysis
-panels to `run/`, the folder the pipeline runs from. The pipeline then writes
-derived files under `run/output/`, `run/handoff/` and `run/run_logs/`. All of
-them are gitignored.
+panels to `run/`. The pipeline then writes derived files under `run/output/`,
+`run/handoff/` and `run/run_logs/`. All of them are gitignored.
 
 | File | Written by | Used by |
 | --- | --- | --- |
@@ -218,9 +142,7 @@ them are gitignored.
 | `run/handoff/*.rds` | the contract's registry | later stages: the frame, the event roster (`ev`), the ledger |
 | `run/output/designs/training_ledger.csv` | 03a, 03b, 03c, 04 | the master, which registers its rows as the `ledger.*` numbers; the tables |
 | `run/output/results/cs_event_study_results.rds` | `CS_event_study.R`, through the master | the wage path, 05, the tables |
-| `run/output/diagnostics/` | 05, robust, couple_clustering, 06, 07, screen | the appendix tables, the figures and the macros |
-| `run/output/diagnostics/four_states/<date-time>/` | four_states | its registration step |
-| `run/output/diagnostics/selection/<date-time>/` | selection | Table 10 and Figure 6, which the stage also copies to the paper's folders |
+| `run/output/diagnostics/` | 05, robust, couple_clustering, 06, 07, four_states, selection, screen | the appendix tables, the figures and the macros |
 | `run/output/numbers/*.csv` | the master, 05, 07, four_states, selection and other stages | `paper_numbers.tex`, the numbers the text quotes |
 
 ---
@@ -232,89 +154,50 @@ them are gitignored.
 The reference results were produced with R 4.5.2 on Windows 11 x64 (build
 26100), with fixest 0.14.2. `PACKAGES.R` installs and version-checks the CRAN
 packages: tidyverse, fixest, lmtest, sandwich, patchwork, DoubleML, mlr3,
-mlr3learners, ranger, glmnet, grf, lgr, haven and digest. `run_all.R` sources
-it first. The synthetic mode was also tested with R 4.4.3 on Linux, with
-fixest 0.14.2 and newer versions of the other packages, among them mlr3 1.8.0,
-ranger 0.18.0, glmnet 5.0 and grf 2.6.1. On 16 December 2026 it ran again with
-R 4.3.3 on Linux, fixest 0.14.2, DoubleML 1.0.3, mlr3 1.8.0, ranger 0.16.0,
-glmnet 4.1-8 and grf 2.6.1, with every stage ok.
+mlr3learners, ranger, glmnet, grf, lgr, haven and digest. Synthetic mode also
+ran on Linux with R 4.4.3 and with R 4.3.3, with fixest 0.14.2 in both.
 
 ### 4.2 Controlled randomness
 
-The synthetic panel uses its own seed (`SYNTH_SEED`, default 20261021), so a
-given seed and panel size always give the same panel. The pipeline sets its own
-seeds: the master sets `set.seed(42)`, the DML learners in 03c use fixed seeds,
-and each bootstrap sets its seed where it runs. The selection stage's
-bootstrap uses `SEL_SEED`, default 20261215.
+The synthetic panel uses its own seed (`SYNTH_SEED`), so a given seed and panel
+size always give the same panel. The pipeline sets its own seeds: the master
+sets `set.seed(42)`, the DML learners in 03c use fixed seeds, and each
+bootstrap sets its seed where it runs. The selection stage's bootstrap uses
+`SEL_SEED`, default 20261215.
 
 ### 4.3 Memory and runtime
 
-On the real data, 03c and 07 are the longest stages by far. On 22 October
-2026, on the reference machine (Section 4.1) at the published settings,
-03c's twenty DML arms took 103 and 110 minutes in two runs, with the forests
-on four threads. 05 took 51 minutes, most of it in its two bootstraps. The
-master took 11 minutes, 06 took 8 and the employer checks 5. Every other
-stage took under a minute, and the seventeen stages that `RUN_ALL.R` ran then
-took 2 hours 18 minutes. Stage 07, added later, took 111 minutes on the
-authors' machine on 14 December 2026. Almost all of that time went on block
-Q's person bootstrap of 199 replicates; `V7_Q_BOOT_B=0` skips it, and its
-numbers are then missing. The selection stage took 6.7 minutes on 15 December
-2026, almost all of it in its bootstrap of 499 replicates; `SEL_B` sets the
-number. Stage four_states was not timed on the real data. A full pass through
-`run_all.R` adds 05, 07, four_states, selection and two stages that were not
-timed, the Wave 24 check and `pre_analysis_diagnostics.R`, so it takes about
-five hours. Peak memory on the real data was not recorded. A workstation with
-at least 16 GB of RAM is recommended.
+| Run | Machine | Time |
+| --- | --- | --- |
+| Real mode, full pass | reference machine (Section 4.1) | about 5 hours |
+| Synthetic mode, default | Linux, 2 cores, 7 GB RAM | about 16 minutes |
+| Synthetic mode, `SYNTH_FULL=1` | the same | much longer; 03c alone takes roughly 75 minutes |
 
-The default synthetic run was timed from a fresh copy of the repository, with
-the packages already installed, on a Linux machine with two cores and 7 GB of
-RAM. It took about 13 minutes:
+On the real data, 03c's twenty DML arms took 103 and 110 minutes in two runs,
+with the forests on four threads. Stage 07 took 111 minutes, 109 of them in
+block Q's person bootstrap of 199 replicates; `V7_Q_BOOT_B=0` skips it, and its
+numbers are then missing. 05 took 51 minutes, the master 11, 06 8, the
+selection stage 7 (`SEL_B` sets its 499 replicates) and the employer checks 5.
+Every other timed stage took under a minute; four_states, pre_analysis and the
+Wave 24 check were not timed on the real data. 03c gives its forests one thread
+fewer than the machine has cores, up to four, unless `MASTER_HH_THREADS` sets
+the number.
 
-| Step | Minutes |
-| --- | --- |
-| build and check the synthetic panel (00b, 00c) | 0.4 |
-| master | 2.9 |
-| 05 | 3.9 |
-| 06 | 2.7 |
-| each other stage | under 1 |
-
-Stage 07 took 1.5 minutes in a synthetic run on a machine of the same size on
-8 December 2026. Blocks G, Q, L and T were added to it on 14 December, and
-block Q's bootstrap runs 49 replicates in synthetic mode. On 16 December 2026, after the scripts were grouped by role and the
-four_states and selection stages were added, the whole synthetic pipeline ran
-from a fresh copy in about 16 minutes on a machine of the same size, with
-four_states taking 0.2 minutes and selection 0.7 minutes.
-
-Timings vary with load: an earlier run on the same machine, with other work
-running, took about 20 minutes. Peak memory was about 4 GB, in the master.
-The real panel has about three times as many person-waves as the default
-synthetic one (134,131 against 43,153), so it needs more.
-
-`SYNTH_FULL=1` takes much longer, mostly in 03c. The default run fits 03c's
-twenty arms by lasso with 2 folds and 1 repetition. Fitted with random forests,
-as in the paper, at 2 folds and 1 repetition, 03c took 6 minutes on the same
-machine. The published 5 folds and 3 repetitions fit 7.5 times as many forests
-on larger folds, so expect roughly an hour and a quarter for 03c alone. On that
-machine the forests ran on one thread. 03c gives them one thread fewer than the
-machine has cores, up to four, unless `MASTER_HH_THREADS` sets the number, so a
-machine with more cores runs it faster.
+Peak memory on the real data was not recorded. In a synthetic run it was about
+4 GB, in the master. The real panel has about three times as many person-waves
+(134,131 against 43,153), so a workstation with at least 16 GB of RAM is
+recommended.
 
 ---
 
 ## 5. Description of programs and code
-
-The scripts live in `R/`, grouped by role. They source one another by bare
-file name, so `config.R` copies them into `run/` before a run, and every
-stage runs there (Section 1a). Each stage reads files that earlier stages
-wrote, through the contract's handoff registry, so the order of the stages
-matters.
 
 ```
 repo-root/
 ├── run_all.R, config.R, PACKAGES.R   entry point, settings and packages
 ├── R/                                the scripts, by role (below)
 ├── tests/                            the check of the synthetic panel
-├── tools/                            the sync tool (below)
+├── tools/                            the authors' sync tool
 ├── data/raw/                         the HILDA release goes here (real mode)
 └── run/                              made by config.R; holds every output (gitignored)
 ```
@@ -322,10 +205,10 @@ repo-root/
 | Folder | What it holds |
 | --- | --- |
 | `R/data/` | `01_build_panel.R`, which builds the two panels from the raw release (real mode), and `00b_make_synthetic_hilda.R`, which writes synthetic stand-ins (synthetic mode) |
-| `R/shared/` | code that the stages source: `00_contract.R` (paths, the handoff registry and shared helpers), `00compat.R` (guards on the panel's restrictions), `paths.R` (a fallback for older stages), the 03 modules (`03_logging.R`, `03_common.R`, which builds the event roster, and `03_finish.R`), `sa_common_weights.R` (women-minus-men contrasts on common cohort weights), and `paper_numbers.R` with `paper_numbers_derived.R` (the registry of the numbers the text quotes) |
+| `R/shared/` | code that the stages source: `00_contract.R` (paths, the handoff registry and shared helpers), `00compat.R` (guards on the panel's restrictions), `paths.R` (a fallback for scripts run outside the contract), the 03 modules (`03_logging.R`, `03_common.R`, which builds the event roster, and `03_finish.R`), `sa_common_weights.R` (women-minus-men contrasts on common cohort weights), and `paper_numbers.R` with `paper_numbers_derived.R` (the registry of the numbers the text quotes) |
 | `R/stages/` | the analysis stages, listed below |
-| `R/exhibits/` | `RUN_FIGURES_PAPER.R`, which draws the figures that 07 and selection do not, and `paper_tables.R`, which writes the remaining table fragments and the macro files and copies every fragment to the paper's folder |
-| `R/checks/` | real-mode checks against the raw release and the manuscript: the Wave 24 leave check, two reconciliations of numbers the text quotes, and the manuscript verifier with its settings and guards |
+| `R/exhibits/` | `RUN_FIGURES_PAPER.R`, which draws the figures that 07 and the selection stage do not, and `paper_tables.R`, which writes the remaining table fragments and the macro files and copies every fragment to the paper's folder |
+| `R/checks/` | real-mode steps: the Wave 24 leave check, which reads the raw Wave 24 file, and the two reconciliations, which are the source of some counts the text quotes and assert them on the real data |
 | `R/drivers/` | the authors' real-mode drivers: `clean_session_run.R`, the full build, and `RUN_ALL.R`, which runs named stages and checks each log against the verified run |
 
 The stages, in run order:
@@ -347,52 +230,43 @@ The stages, in run order:
 | selection | `employment_selection_checks.R` | who enters the employed-only fit, the paired check and the full-roster outcome (Online Appendix D.7) |
 | screen | `screen_audit.R` | estimates with and without the experience screen |
 
-`07_channels.R` runs in blocks, which the top of the script lists.
-`V7_BLOCKS` runs some of them, for example `V7_BLOCKS=S,C,Q`; the other
-blocks keep the numbers of their last run. Block L also computes trimming
-bounds for selection into employment, which the paper does not report
-(Online Appendix D.6 says why). The selection stage's person bootstrap
-resamples full histories within sex and parent status; `SEL_B` sets its
-number of replicates, 499 by default.
+`07_channels.R` runs in blocks, which the top of the script lists. `V7_BLOCKS`
+runs some of them, for example `V7_BLOCKS=S,C,Q`; the other blocks keep the
+numbers of their last run. Block L also computes trimming bounds for selection
+into employment, which the paper does not report (Online Appendix D.6 says why).
 
 `tests/00c_check_synthetic_panel.R` tests the generator, not the paper: it
 checks the synthetic panel's schema and invariants, and that simplified
 versions of the paper's designs recover the planted effects.
 
-The files in `R/` have the same names as those in the authors' project
-folder, where they sit in one flat folder. `tools/sync_from_project.R` copies
-changed scripts from that folder into their places in `R/`. It never adds or
-deletes a file, and it lists any script that is in one place but not the
-other.
+The scripts in `R/` have the same names as in the authors' project folder,
+where they sit in one flat folder. `tools/sync_from_project.R` copies changed
+scripts from that folder into their places in `R/`.
 
 ### 5.1 What was fixed in advance, and what came later
 
-The three 03 stages form a blind design audit. Run on their own, they log
-only standard errors, minimum detectable effects and a verdict for each
-design, and they write their point estimates to
-`BLIND_training_estimates.rds`. The audit compared nine designs for the
-mother-father difference before any point estimate was seen. It fixed the
-static comparisons in Table 2, the within-couple design, the reference-period
-clock and the tests for anticipation. The master turns the blind off, and its
-log records that it did.
-
+The three 03 stages form a blind design audit. Run on their own, they log only
+standard errors, minimum detectable effects and a verdict for each design, and
+they write their point estimates to `BLIND_training_estimates.rds`. The audit
+compared nine designs for the mother-father difference before any point
+estimate was seen, and fixed the static comparisons in Table 2, the
+within-couple design, the reference-period clock and the tests for
+anticipation. The master turns the blind off, and its log records that it did.
 As Section 4.4 of the paper says, the four-group analysis in Table 3, the
-log-odds rows of Table 2, the decomposition in Section 6, the illustrative
-wage calculation in Section 7.2, the employment checks in Online Appendix D.7
-and the analyses in Online Appendix H came later, after the main estimates had
-been seen. Stages 05, 07, four_states and selection were written after that
-point.
+log-odds rows of Table 2, the decomposition in Section 6, the illustrative wage
+calculation in Section 7.2, the employment checks in Online Appendix D.7 and
+the analyses in Online Appendix H came later, after the main estimates had been
+seen. Stages 05, 07, four_states and selection were written after that point.
 
 ### 5.2 Edits for this package
 
 Three scripts carry an edit that only this package needs, marked
 `v-replication`. `01_build_panel.R` reads the raw data from `HILDA_DATA_DIR`,
-`CS_event_study.R` accepts the synthetic panel, which is smaller than its
-floor of 15,000 persons, and on synthetic data `paper_numbers.R` warns instead
-of stopping when a phrase such as "seven-tenths" no longer fits its number.
-None of these edits changes a result on the real data. Every other change is
-recorded in the git history, and in the scripts in comments marked
-`v-<tag>, <date>`.
+`CS_event_study.R` accepts the synthetic panel, which is smaller than its floor
+of 15,000 persons, and on synthetic data `paper_numbers.R` warns instead of
+stopping when a phrase such as "seven-tenths" no longer fits its number. None of
+these edits changes a result on the real data. Every other change is recorded
+in the git history.
 
 ---
 
@@ -400,45 +274,30 @@ recorded in the git history, and in the scripts in comments marked
 
 ### Synthetic mode (no restricted data)
 
-```sh
-Rscript run_all.R
-```
-
-This installs the dependencies, builds and checks the synthetic panel and runs
-the stages. The pipeline's contract decides where results go, all under
-`run/`. Figures go to `run/els-cas-templates/figures/`, the folder the
-manuscript reads. Table fragments go to `run/output/tables/`, and
-`paper_tables.R` copies each finished fragment to
-`run/els-cas-templates/tables/`. Estimates and diagnostics go to
-`run/output/designs/`, `run/output/results/` and `run/output/diagnostics/`.
-The results do not match the paper. The summary at the end lists each stage as
-ok, ERROR or absent, and `run/run_logs/` holds each stage's log.
+Run `Rscript run_all.R`. Figures go to `run/els-cas-templates/figures/`, the
+folder the manuscript reads; table fragments go to `run/output/tables/`, and
+`paper_tables.R` copies each finished one to `run/els-cas-templates/tables/`.
+The summary at the end lists each stage as ok, ERROR or absent, and
+`run/run_logs/` holds each stage's log.
 
 ### Real mode (reproduces the published results)
 
 1. Obtain HILDA General Release 24 from the Australian Data Archive (Section 2).
    Put the Stata files in `data/raw/`, or set `HILDA_DATA_DIR` to their folder.
-2. Run the full pipeline:
-
-   ```sh
-   DATA_MODE=real Rscript run_all.R
-   ```
-
-   `run_all.R` builds the panel with the loader if it is not on disk, runs
-   `clean_session_run.R`, then the post-pass stages through `RUN_ALL.R`:
-   robust, couple_clustering, 06, 07, four_states, selection, screen,
-   figures, tables and the two checks against the manuscript, verify and
-   counts. `RUN_ALL.R` compares each stage's log with the values from the
-   verified run and stops at the first stage whose numbers differ. The Wave 24
-   calendar check reads the raw Wave 24 file from `HILDA_W24_FILE`.
-3. Three steps compare the results with the manuscript's text: the verifier
-   step in `clean_session_run.R` and the verify and counts stages, with the
-   text checks at the end of 07. They read the LaTeX source, which this
-   repository does not hold. `MANUSCRIPT` in `00_contract.R` names the file
-   they read, `Motherhood_training_v9.tex`, in `run/els-cas-templates/`.
-   These checks were written for that draft's text and have not been updated
-   for the current draft, `Motherhood_training_v10.7.tex`. They produce no
-   exhibit: the figures, tables and numbers do not need them.
+2. Run `DATA_MODE=real Rscript run_all.R`. It builds the panel with the loader
+   if it is not on disk, runs `clean_session_run.R`, then the post-pass stages
+   through `RUN_ALL.R`: robust, couple_clustering, 06, 07, four_states,
+   selection, screen, figures, tables and the count reconciliation. `RUN_ALL.R`
+   compares each stage's log with the values from the verified run and stops at
+   the first stage whose numbers differ. The Wave 24 calendar check reads the
+   raw Wave 24 file from `HILDA_W24_FILE`.
+3. Two steps look at the LaTeX source, which this repository does not hold.
+   07 checks the `v7.*` keys that each `Motherhood_training*.tex` beside the
+   tables folder uses, and `paper_tables.R` reports the macros that the draft
+   named by `MANUSCRIPT` in `00_contract.R` (`Motherhood_training_v9.tex`)
+   uses but no stage wrote. The text checks at the end of 07 test the readings
+   of the v9 text and have not been updated for the current draft,
+   `Motherhood_training_v10.7.tex`. None of these steps produces an exhibit.
 
 To run some stages only, use the authors' driver. In R, from the repository
 root:
@@ -456,9 +315,9 @@ RUN_STAGES <- c("four_states", "selection"); source("RUN_ALL.R")
 This map follows the current draft, `Motherhood_training_v10.7.tex`. Tables 5
 to 21 and Figures 5 to 7 are in the online appendix. The file column names a
 table fragment in `run/els-cas-templates/tables/` or a figure in
-`run/els-cas-templates/figures/`. "Typed" means that the draft builds the
-table from registered numbers, which `paper_tables.R` writes to
-`paper_numbers.tex` with every other number the text quotes.
+`run/els-cas-templates/figures/`. "Typed" means that the draft builds the table
+from registered numbers, which `paper_tables.R` writes to `paper_numbers.tex`
+with every other number the text quotes.
 
 | Exhibit | File | Source |
 | --- | --- | --- |
@@ -485,16 +344,13 @@ table from registered numbers, which `paper_tables.R` writes to
 | Figure 6, parents employed at both dates | `selection_paths` | selection |
 | Figure 7, paid-time less own-time training | `SA_paid_own_contrast` | `RUN_FIGURES_PAPER.R`, from 06 |
 
-The two exhibit scripts also write thirteen table fragments and four figures
-from earlier drafts, which the current draft does not use.
-
 ---
 
 ## 8. License
 
-The code is released under the BSD-3-Clause license; see `LICENSE`. The
-license covers this repository only. It does not extend to the HILDA data,
-which remain subject to the ADA confidentiality deed.
+The code is released under the BSD-3-Clause license; see `LICENSE`. The license
+covers this repository only. It does not extend to the HILDA data, which remain
+subject to the ADA confidentiality deed.
 
 ---
 
@@ -503,6 +359,10 @@ which remain subject to the ADA confidentiality deed.
 Chernozhukov, Victor, Denis Chetverikov, Mert Demirer, Esther Duflo, Christian
 Hansen, Whitney Newey, and James Robins. 2018. "Double/Debiased Machine Learning
 for Treatment and Structural Parameters." *Econometrics Journal* 21 (1): C1-C68.
+
+Department of Social Services; Melbourne Institute of Applied Economic and Social
+Research. 2024. *The Household, Income and Labour Dynamics in Australia (HILDA)
+Survey, General Release 24.* ADA Dataverse. https://doi.org/10.26193/6M1BMR.
 
 Lee, David S. 2009. "Training, Wages, and Sample Selection: Estimating Sharp
 Bounds on Treatment Effects." *Review of Economic Studies* 76 (3): 1071-1102.
@@ -513,7 +373,3 @@ Parallel Trends." *Review of Economic Studies* 90 (5): 2555-2591.
 Sun, Liyang, and Sarah Abraham. 2021. "Estimating Dynamic Treatment Effects in
 Event Studies with Heterogeneous Treatment Effects." *Journal of Econometrics*
 225 (2): 175-199.
-
-Department of Social Services; Melbourne Institute of Applied Economic and Social
-Research. 2024. *The Household, Income and Labour Dynamics in Australia (HILDA)
-Survey, General Release 24.* ADA Dataverse. https://doi.org/10.26193/6M1BMR.

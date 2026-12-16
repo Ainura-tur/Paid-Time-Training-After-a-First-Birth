@@ -15,8 +15,8 @@
 #        -> pre_analysis -> robust -> couple_clustering -> 06 -> 07
 #        -> four_states -> selection -> screen -> figures -> tables
 #
-# It skips the stages that need the raw release: the loader, the Wave 24
-# calendar check and the two reconciliations. Unless SYNTH_FULL=1, 03c fits
+# It skips the stages that need the raw release or the real data: the loader,
+# the Wave 24 calendar check and the two reconciliations. Unless SYNTH_FULL=1, 03c fits
 # its DML arms with a quick lasso pass and every bootstrap uses 49
 # replicates. Results are illustrative, not the paper's estimates.
 #

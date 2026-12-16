@@ -2,7 +2,7 @@
 # Copies the authors' scripts from their project folder, where every script
 # sits in one flat folder, into this repository, where R/ groups them by role.
 #
-#   Rscript tools/sync_from_project.R C:/Users/tur277/TG
+#   Rscript tools/sync_from_project.R <project folder>
 #
 # Run it from the repository root. For each script in R/ (in any subfolder),
 # it copies the project folder's version over it when the two differ, and
