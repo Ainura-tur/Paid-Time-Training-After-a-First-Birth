@@ -2859,7 +2859,7 @@ if (!is.null(.men_flex) && !is.null(.women_flex)) {
   if (!is.null(.A5_PROFILE)) {
     write.csv(.A5_PROFILE, .out_path("A5_crosspartial_profile.csv"),
               row.names = FALSE)
-    cat("\n  Written: A5_crosspartial_profile.csv  (app_b2_profile.tex's data)\n")
+    cat("\n  Written: A5_crosspartial_profile.csv  (the cross-partial profile)\n")
   }
   if (!is.null(.A5_COEFS)) {
     write.csv(.A5_COEFS, .out_path("A5_crosspartial_coefs.csv"),

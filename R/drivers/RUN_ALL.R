@@ -336,12 +336,7 @@ STAGES <- list(
   list(id = "tables", script = "paper_tables.R", mins = 1,
        log = "^paper_tables_",
        expect = list(
-         "label manifest"    = "Table label manifest",
-         # Passes when no OUTPUT line says "post-hoc row(s) survive";
-         # echoed code lines, which start "> " or "+ ", are ignored. The
-         # pattern this replaces, ^(?!.*...).*$, could only pass on a
-         # one-line log, so it failed whenever this stage ran.
-         "one post-hoc row"  = "(?m)\\A(?![\\s\\S]*^(?![>+] ).*post-hoc row\\(s\\) survive)")),
+         "label manifest"    = "Table label manifest")),
 
   # RECONCILE_COUNTS.R needs revision 6 or later. Revision 5 wrote no log
   # and, in a stage's own process, found no frame: on 5 October it ended

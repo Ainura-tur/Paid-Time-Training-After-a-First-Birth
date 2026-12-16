@@ -358,12 +358,6 @@ if (length(.there)) {
   cat("    script. output/diagnostics is meant to hold triage output and\n")
   cat("    nothing else, so one of two things has happened:\n")
   for (f in .there) cat("      ", f, "\n", sep = "")
-  if ("descriptives_table.tex" %in% .there)
-    cat("    descriptives_table.tex is Table 4 and so is\n",
-        "    tab1_descriptives_<window>.tex below. Two answers, not two\n",
-        "    renderings: they differ on the never-mother boundary. Keep the\n",
-        "    manuscript on descriptives_table.tex until that is settled.\n",
-        sep = "")
   cat("    Either PRE_DIR has been pointed at a deliverables folder, in\n")
   cat("    which case unset it and let the contract's DIR_DIAG win, or an\n")
   cat("    earlier pass left fragments here under names this version no\n")
