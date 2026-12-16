@@ -303,220 +303,96 @@ machine with more cores runs it faster.
 
 ## 5. Description of programs and code
 
-The entry point and the settings live at the repository root. The scripts
-live in `R/`, in six folders by role. The folders are for readers: the scripts
-source one another by bare file name, so `config.R` copies them all into
-`run/` before a run, and every stage runs with `run/` as its working
-directory. The order of the stages matters: each stage reads files that
-earlier stages wrote, through the contract's handoff registry.
+The scripts live in `R/`, grouped by role. They source one another by bare
+file name, so `config.R` copies them into `run/` before a run, and every
+stage runs there (Section 1a). Each stage reads files that earlier stages
+wrote, through the contract's handoff registry, so the order of the stages
+matters.
 
 ```
 repo-root/
-├── README.md                          this file
-├── CITATION.cff                       how to cite the package
-├── LICENSE                            BSD-3-Clause
-├── .gitignore                         keeps data, panels, run/ and outputs out of the repository
-├── run_all.R                          entry point; runs synthetic or real mode
-├── config.R                           settings; copies R/ into run/ and points the contract there
-├── PACKAGES.R                         installs and version-checks the R packages
-├── data/
-│   └── raw/                           empty; HILDA General Release 24 goes here (real mode)
-├── tests/
-│   └── 00c_check_synthetic_panel.R    checks the synthetic panel: schema, invariants and
-│                                      planted effects
-├── tools/
-│   └── sync_from_project.R            copies changed scripts from the authors' project folder
-│                                      into R/
-├── R/                                 the scripts, by role; never run from here
-│   ├── data/                          the analysis panels
-│   │   ├── 01_build_panel.R           raw HILDA release to the two panels (real mode)
-│   │   └── 00b_make_synthetic_hilda.R synthetic stand-in for the two panels (synthetic mode)
-│   ├── shared/                        code the stages source
-│   │   ├── 00_contract.R              paths, the handoff registry and shared helpers
-│   │   ├── 00compat.R                 guards for the restrictions the panel carries
-│   │   ├── paths.R                    older path settings, kept as a fallback for 02 and the
-│   │   │                              03 modules
-│   │   ├── 03_logging.R               prelude of the 03 modules
-│   │   ├── 03_common.R                frame and designs shared by the 03 modules; builds the
-│   │   │                              event roster
-│   │   ├── 03_finish.R                finisher of the 03 modules; merges the ledger
-│   │   ├── sa_common_weights.R        women-minus-men contrasts on common cohort weights
-│   │   ├── paper_numbers.R            the registry behind the numbers the text quotes
-│   │   └── paper_numbers_derived.R    numbers the text derives from the registry
-│   ├── stages/                        the analysis stages, in run order
-│   │   ├── 02fte_experience.R         02: full-time-equivalent experience addendum
-│   │   ├── 03a_design_audit.R         03a: designs T0b, T1, T2, T4 to T7, T9 and T12
-│   │   ├── 03b_fee_descriptives.R     03b: designs T3, T3b and T3c; the triple difference, fees
-│   │   ├── 03c_experience_units.R     03c: design T8, the twenty DML arms
-│   │   ├── 04_place_time_fees.R       04: designs T10 and T11; place and time by fee, dollars
-│   │   ├── MASTER_training_y.R        master: event studies, wage path, cross-partial
-│   │   │                              profile; sources the four modules below
-│   │   ├── CS_event_study.R           the Sun and Abraham wage path
-│   │   ├── training_event_study.R     the training event studies
-│   │   ├── paid_own_divergence.R      the paid-time and own-time paths compared
-│   │   ├── MASTER_paper_numbers.R     registers the master's numbers
-│   │   ├── employer_profile_checks.R  employer_checks: checks A to G, the six-state bootstrap,
-│   │   │                              and Table 3's pre-birth shares (check G)
-│   │   ├── 05_mechanisms.R            05: further analyses and the Online Appendix H tables
-│   │   ├── pre_analysis_diagnostics.R pre_analysis: headline_figures.csv for the tables
-│   │   ├── robust_30_49.R             robust: the conventional 30 to 49 age window
-│   │   ├── couple_clustering.R        couple_clustering: couple-robust standard errors
-│   │   ├── 06_inference.R             06: couple block bootstrap, event-study contrast
-│   │   ├── 07_channels.R              07: second births, hours, job stage, leave and Table 1
-│   │   ├── four_states.R              four_states: runs the next two scripts (Table 3)
-│   │   ├── HILDA_four_states.R        estimate_v10(): the four annual training groups
-│   │   ├── register_v10_four_states.R registers the four-group results as the v10.* numbers
-│   │   ├── employment_selection_checks.R
-│   │   │                              selection: who enters the employed-only fit, the paired
-│   │   │                              check and the full-roster outcome (Online Appendix D.7)
-│   │   └── screen_audit.R             screen: estimates with and without the experience screen
-│   ├── exhibits/                      figures and tables
-│   │   ├── RUN_FIGURES_PAPER.R        figures: those that 07 and selection do not draw
-│   │   └── paper_tables.R             tables: the other fragments, the macro files, and the
-│   │                                  copy of every fragment to the paper's folder
-│   ├── checks/                        checks against the raw release and the manuscript (real mode)
-│   │   ├── w24_calendar_check.R       the Wave 24 leave check
-│   │   ├── reconcile_pre_birth_base.R reconciles the pre-birth base the text quotes
-│   │   ├── RECONCILE_COUNTS.R         asserts the counts the text quotes
-│   │   ├── verify_manuscript_numbers.R checks every number in the manuscript
-│   │   ├── vm_settings.R              the verifier's accepted values
-│   │   └── vm_guards.R                the verifier's guards
-│   └── drivers/                       the authors' drivers (real mode)
-│       ├── clean_session_run.R        the full build
-│       └── RUN_ALL.R                  runs named stages; checks each log against the
-│                                      verified run
-└── run/                               made by config.R: the copied scripts and every output
-                                       (gitignored)
+├── run_all.R, config.R, PACKAGES.R   entry point, settings and packages
+├── R/                                the scripts, by role (below)
+├── tests/                            the check of the synthetic panel
+├── tools/                            the sync tool (below)
+├── data/raw/                         the HILDA release goes here (real mode)
+└── run/                              made by config.R; holds every output (gitignored)
 ```
 
-`run_all.R` sources `PACKAGES.R` and `config.R`, then moves into `run/`. In
-synthetic mode it builds the panel with `00b_make_synthetic_hilda.R` if the
-panel is not on disk, and checks it with `tests/00c_check_synthetic_panel.R`.
-It then runs each stage in its own R process, in the order of the tree: 02,
-03a, 03b, 03c, 04, master, employer_checks, 05, pre_analysis, robust,
-couple_clustering, 06, 07, four_states, selection, screen, figures and
-tables. It leaves out the loader, the Wave 24 check and the checks against the
-manuscript, because they need the raw release or the manuscript. In real mode
-it runs the loader through `RUN_ALL.R` if the panel is not on disk, then
-`clean_session_run.R`, then `RUN_ALL.R` for robust, couple_clustering, 06,
-07, four_states, selection, screen, figures, tables, verify and counts.
-
-The files in `shared/` are sourced by the stages rather than run on their
-own. Every stage loads `00_contract.R`; the three 03 stages do so through
-`03_logging.R`, and they also source `03_common.R` and `03_finish.R`. The
-master sources `CS_event_study.R`, `training_event_study.R`,
-`paid_own_divergence.R` and `MASTER_paper_numbers.R`, and `four_states.R`
-sources `HILDA_four_states.R` and `register_v10_four_states.R`.
-`sa_common_weights.R` is sourced by `CS_event_study.R`, the two training
-modules, 05, 06, 07, robust, screen, four_states and selection.
-`paper_numbers.R` is sourced by 03a, the master, the employer checks, 05, 07,
-four_states, selection and the tables, and it reads `paper_numbers_derived.R`.
-
-`00c` tests the generator, not the paper. Its part C fits simplified versions
-of the paper's equations (the static difference-in-differences, the triple
-difference, the Sun and Abraham average with common cohort weights, and the
-wage windows) only to confirm that the designs recover the planted effects.
-
-The files in `R/` have the same names as those in the authors' project folder,
-one for one, where they sit in one flat folder. `tools/sync_from_project.R`
-copies changed scripts from that folder into their places in `R/`; it never
-adds or deletes a file, and it lists any script that is in one place but not
-the other.
-
-### 5.1 Stage 07
-
-`07_channels.R` computes the results the text quotes that no earlier stage
-computes. It runs in blocks:
-
-| Block | What it computes |
+| Folder | What it holds |
 | --- | --- |
-| S | second births: the dating rule, the share of parents with a second child by event time, and the frame censored at a second birth |
-| C | the main estimate censored at a second birth; the paths in Figures 1 and 2, censored and not, and the training path with age effects |
-| I | the log-odds scale: the stacked logit with person means |
-| H | hours: post-birth person-waves reweighted to the pre-birth hours distribution |
-| J | job stage: three job outcomes, established jobs, a tenure adjustment, and the split by tenure before the birth |
-| X | the narrower comparison: same employer, same hours band, no leave |
-| R | the recovery test, censored at a second birth |
-| P | anticipation, with k = -3 as the reference period |
-| W | wages censored at a second birth, the return to a year with paid-time training, and the illustrative wage calculation of Section 7.2 |
-| B | validated births, and the table of censored estimates |
-| G | the log-odds contrast between paid-time and own-time training at given hours: reweighted to pre-birth hours, and on full-time person-waves |
-| Q | every hours share on one estimator and one sample: reweighting with five and with eleven hours bands, transport and sequential g-estimation, all on the Sun and Abraham average, with a person bootstrap |
-| L | the share of mothers who stayed in work, and the change in training of mothers who left work and came back (Online Appendix D.6). The block also computes trimming bounds for selection into employment, as `CS_event_study.R` does for wages; the paper does not report them, and Online Appendix D.6 explains why |
-| T | Table 1: the event-study roster before and after the birth |
+| `R/data/` | `01_build_panel.R`, which builds the two panels from the raw release (real mode), and `00b_make_synthetic_hilda.R`, which writes synthetic stand-ins (synthetic mode) |
+| `R/shared/` | code that the stages source: `00_contract.R` (paths, the handoff registry and shared helpers), `00compat.R` (guards on the panel's restrictions), `paths.R` (a fallback for older stages), the 03 modules (`03_logging.R`, `03_common.R`, which builds the event roster, and `03_finish.R`), `sa_common_weights.R` (women-minus-men contrasts on common cohort weights), and `paper_numbers.R` with `paper_numbers_derived.R` (the registry of the numbers the text quotes) |
+| `R/stages/` | the analysis stages, listed below |
+| `R/exhibits/` | `RUN_FIGURES_PAPER.R`, which draws the figures that 07 and selection do not, and `paper_tables.R`, which writes the remaining table fragments and the macro files and copies every fragment to the paper's folder |
+| `R/checks/` | real-mode checks against the raw release and the manuscript: the Wave 24 leave check, two reconciliations of numbers the text quotes, and the manuscript verifier with its settings and guards |
+| `R/drivers/` | the authors' real-mode drivers: `clean_session_run.R`, the full build, and `RUN_ALL.R`, which runs named stages and checks each log against the verified run |
 
-Two further blocks draw the four figures and write the other three table
-fragments. Each block registers its numbers as `v7.*` keys and writes the
-tables behind them to `output/diagnostics/channels/`. `V7_BLOCKS` runs some
-blocks only, for example `V7_BLOCKS=S,C,Q`; S and C always run, and the
-skipped blocks keep the keys of the last run. When block Q runs, block H
-skips its own bootstrap, because Q's covers the same share. The summary at
-the end lists any block that failed and any key a draft uses that the run did
-not register.
+The stages, in run order:
 
-### 5.2 Stages four_states and selection
+| Stage | Script | What it does |
+| --- | --- | --- |
+| 02 | `02fte_experience.R` | full-time-equivalent experience |
+| 03a, 03b, 03c | `03a_design_audit.R`, `03b_fee_descriptives.R`, `03c_experience_units.R` | the blind design audit: designs T0b, T1, T2, T4 to T7, T9 and T12 (03a); the fee designs T3 to T3c and the triple difference (03b); the twenty DML arms of design T8 (03c) |
+| 04 | `04_place_time_fees.R` | designs T10 and T11: place and time of training, by fee |
+| master | `MASTER_training_y.R` | the event studies, the wage path and the cross-partial profile, through `CS_event_study.R`, `training_event_study.R`, `paid_own_divergence.R` and `MASTER_paper_numbers.R` |
+| employer_checks | `employer_profile_checks.R` | checks A to G, including Table 3's pre-birth shares |
+| 05 | `05_mechanisms.R` | further analyses and the tables of Online Appendix H |
+| pre_analysis | `pre_analysis_diagnostics.R` | `headline_figures.csv`, which the tables read |
+| robust | `robust_30_49.R` | the conventional 30 to 49 age window |
+| couple_clustering | `couple_clustering.R` | couple-robust standard errors |
+| 06 | `06_inference.R` | the couple block bootstrap and the paid-less-own event study |
+| 07 | `07_channels.R` | second births, hours, job stage, leave, the illustrative wage calculation and Table 1 |
+| four_states | `four_states.R` | Table 3 and the proportional contrast, through `HILDA_four_states.R` and `register_v10_four_states.R` |
+| selection | `employment_selection_checks.R` | who enters the employed-only fit, the paired check and the full-roster outcome (Online Appendix D.7) |
+| screen | `screen_audit.R` | estimates with and without the experience screen |
 
-`four_states.R` runs `estimate_v10()` from `HILDA_four_states.R` on the event
-roster. Each employed person-wave belongs to one of four annual groups of
-workplace training: paid time only, own time only, both schedules, or
-neither. The function fits each group's indicator, and the paid-time,
-own-time and paid-less-own outcomes, with the Sun and Abraham estimator and
-with the static difference-in-differences. It checks that the four groups add
-up within each estimator, and writes its results to
-`output/diagnostics/four_states/<date-time>/`. `register_v10_four_states.R`
-then registers them as the `v10.*` numbers behind Table 3 and the
-proportional contrast in Section 5.3.
+`07_channels.R` runs in blocks, which the top of the script lists.
+`V7_BLOCKS` runs some of them, for example `V7_BLOCKS=S,C,Q`; the other
+blocks keep the numbers of their last run. Block L also computes trimming
+bounds for selection into employment, which the paper does not report
+(Online Appendix D.6 says why). The selection stage's person bootstrap
+resamples full histories within sex and parent status; `SEL_B` sets its
+number of replicates, 499 by default.
 
-`employment_selection_checks.R` asks who enters the employed-only estimates
-and whether the decline holds for the same parents at both dates. It refits
-the Sun and Abraham event studies, and stops if its bootstrap estimator, with
-every person counted once, does not reproduce them. It then counts, at each horizon, the parents in the fit by
-whether they were observed in employment at k = -1, only earlier before the
-birth, or never before it (Table 10). The paired check keeps, for each
-cohort and horizon, the parents employed at both k = -1 and k, and compares
-their change with that of never-treated workers of the same sex employed in
-the same two waves; it also averages the headline coefficients over the same
-cells with the same weights. A person bootstrap that resamples full
-histories, within sex and parent status, gives the uncertainty of all three
-paths and of their differences (Figure 6), and of the proportional contrast
-with both pre-birth rates re-estimated. The stage also fits the full-roster
-outcome, employed and reporting paid-time training, and the direct contrast
-of paid time only less both schedules (the last row of Table 3). It writes
-its results to `output/diagnostics/selection/<date-time>/` and registers them
-as `sel.*` and `v10.*` numbers. `SEL_B` sets the number of replicates,
-499 by default.
+`tests/00c_check_synthetic_panel.R` tests the generator, not the paper: it
+checks the synthetic panel's schema and invariants, and that simplified
+versions of the paper's designs recover the planted effects.
 
-### 5.3 What was fixed in advance, and what came later
+The files in `R/` have the same names as those in the authors' project
+folder, where they sit in one flat folder. `tools/sync_from_project.R` copies
+changed scripts from that folder into their places in `R/`. It never adds or
+deletes a file, and it lists any script that is in one place but not the
+other.
 
-The three 03 stages, which share `03_common.R`, form a blind design audit.
-Run on their own, they write their point estimates to
-`BLIND_training_estimates.rds`, and their logs show only standard errors,
-minimum detectable effects and a verdict for each design. The audit compared
-nine designs for the mother-father difference in this way before any point
-estimate was seen. It fixed the static comparisons in Table 2, the
-within-couple design, the reference-period clock and the tests for
-anticipation. The master turns the blind off when it uses the same modules to
-report the estimates, and its log records that it did.
+### 5.1 What was fixed in advance, and what came later
+
+The three 03 stages form a blind design audit. Run on their own, they log
+only standard errors, minimum detectable effects and a verdict for each
+design, and they write their point estimates to
+`BLIND_training_estimates.rds`. The audit compared nine designs for the
+mother-father difference before any point estimate was seen. It fixed the
+static comparisons in Table 2, the within-couple design, the reference-period
+clock and the tests for anticipation. The master turns the blind off, and its
+log records that it did.
 
 As Section 4.4 of the paper says, the four-group analysis in Table 3, the
 log-odds rows of Table 2, the decomposition in Section 6, the illustrative
 wage calculation in Section 7.2, the employment checks in Online Appendix D.7
-and the analyses in Online Appendix H came later, after the main estimates
-had been seen. Stages 05, 07, four_states and selection were all written
-after that point.
+and the analyses in Online Appendix H came later, after the main estimates had
+been seen. Stages 05, 07, four_states and selection were written after that
+point.
 
-### 5.4 Edits for this package
+### 5.2 Edits for this package
 
 Three scripts carry an edit that only this package needs, marked
-`v-replication` in the file. `01_build_panel.R` reads the raw data from
-`HILDA_DATA_DIR` when it is set. `CS_event_study.R` accepts the flagged
-synthetic panel, which is smaller than the script's floor of 15,000 persons.
-On synthetic data, `paper_numbers.R` warns instead of stopping when a phrase
-such as "seven-tenths" no longer fits its number. None of these edits changes
-a result on the real data. The default paths also differ from the authors'
-folder: with `HILDA_ROOT` unset, the root is the working directory, which
-`config.R` sets to `run/`. Every other change to the code is recorded in the
-git history, and in the scripts in comments marked `v-<tag>, <date>`.
+`v-replication`. `01_build_panel.R` reads the raw data from `HILDA_DATA_DIR`,
+`CS_event_study.R` accepts the synthetic panel, which is smaller than its
+floor of 15,000 persons, and on synthetic data `paper_numbers.R` warns instead
+of stopping when a phrase such as "seven-tenths" no longer fits its number.
+None of these edits changes a result on the real data. Every other change is
+recorded in the git history, and in the scripts in comments marked
+`v-<tag>, <date>`.
 
 ---
 
