@@ -2810,7 +2810,3 @@ pt_log_close()
 rm(.pt2_owns, .pt2_sink_before, .pt2_msg_before, .pt2_log)
 if (exists(".pt2_dir")) rm(.pt2_dir)
 
-# The pn_write_tex() call used to sit here, after the
-# sync, so the paper's copy of paper_numbers.tex was never refreshed. It
-# now runs just above the sync; see the note there.
-# app_b2_profile SEs unsigned; WageWindowSECouple to four decimals.

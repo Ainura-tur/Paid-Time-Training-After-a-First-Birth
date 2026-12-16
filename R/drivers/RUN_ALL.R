@@ -90,8 +90,7 @@ STAGES <- list(
 
   # reconcile_pre_birth_base.R writes T0n_never_treated_births.csv, the only
   # source of E.1's birth reports (0.7 and 0.5 percent; 14 men and 10 women),
-  # and reconcile_pre_birth_base.csv, the confirmed source of the 29.8
-  # pre-birth base for Check 9.
+  # and reconcile_pre_birth_base.csv, the source of the 29.8 pre-birth base.
   list(id = "reconcile", script = "reconcile_pre_birth_base.R", mins = 1,
        pre = 'source("00_contract.R"); ',
        log = "^reconcile_pre_birth_base_",

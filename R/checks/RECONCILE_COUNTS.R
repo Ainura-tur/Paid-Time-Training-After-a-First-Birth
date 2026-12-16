@@ -334,8 +334,7 @@ if (!length(.out)) {
   .rt <- do.call(rbind, .out)
   print(.rt, row.names = FALSE)
 
-  # TOLERANCE FROM THE QUOTED PRECISION, which is the rule
-  # verify_manuscript_numbers.R applies at its .tol_for(): a figure written to
+  # TOLERANCE FROM THE QUOTED PRECISION: a figure written to
   # three decimals is asserted to three, and one written as an integer has to
   # be the integer. Comparing 0.0801 against a manuscript's 0.080 at machine
   # precision would fail every rounded number in the paper.
