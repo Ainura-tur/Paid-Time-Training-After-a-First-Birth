@@ -1,20 +1,8 @@
 # =====================================================================
-# reconcile_pre_birth_base.R
-#
-# Why the pre-birth employer-financed base is 0.298 in
-# T0_pre_birth_base_rates.csv (03_common.R) and 0.2867 / 0.3085 in the
-# `bases` attribute of paid_own_divergence.R.
-#
-# The two differ on six things. This applies them one at a time, in the
-# order they bite, and reports the base and the n after each step, so the
-# residual after all six is either zero or a seventh difference nobody
-# has named.
-#
-# READ-ONLY. Reads `panel` (or td_frame()) and writes CSVs to DIR_DESIGNS.
-# No object any other script uses is created or modified. The two blocks at
-# the foot reconcile two further claims: the validation of the birth
-# transition, including what the 602 unmatched transitions are, and the
-# experience level at which first births occur.
+# reconcile_pre_birth_base.R reconciles the pre-birth employer-financed base
+# rate, and writes the csvs behind several counts that the text quotes: the
+# base by block, the unmatched birth transitions, experience at the first birth
+# and the never-treated birth reports.
 # =====================================================================
 
 suppressPackageStartupMessages({
@@ -30,18 +18,6 @@ arrange   <- dplyr::arrange;   count     <- dplyr::count
 lag       <- dplyr::lag
 
 # --- logging ---------------------------------------------------------------
-# WHY THIS FILE NEEDS ONE. It reconciles four figures the paper quotes, the
-# pre-birth base, the 321 asked-not-employed person-waves, the composition
-# of the 602 unmatched transitions, and the experience at a first birth, and
-# until now its output existed only in whatever sink happened to be open.
-# The CSVs carry the values; the log carries how they were reached,
-# including the two target checks that warn when a figure no longer
-# reproduces.
-#
-# THE SAME PATTERN AS couple_clustering.R, tested there on both
-# paths. The branch td_log_open() took is read from the registry, not
-# inferred from the sink count, which cannot tell a nested log from an
-# orphan that was closed and replaced.
 .rp_log <- exists("td_log_open", mode = "function")
 if (.rp_log) {
   .rp_sink0 <- sink.number()
@@ -71,12 +47,11 @@ if (.rp_log) {
 }
 
 # --- THE BODY RUNS INSIDE tryCatch(finally = close) -----------------------
-# source() has no exit hook, so an error below would otherwise skip the
-# close and leave this file's sink open, which is how every orphan sink in
-# this project arose. finally runs on success and on error, the error still
+# source() has no exit hook, so an error below would otherwise skip the close
+# and leave this file's sink open, which is how every orphan sink in this
+# project arose. finally runs on success and on error, the error still
 # propagates after it, and top-level assignments still land in the global
-# environment, where the waterfall's add() finds `steps`. Not re-indented,
-# to keep the diff to the lines that changed.
+# environment, where the waterfall's add() finds `steps`.
 .rp_ok <- FALSE
 tryCatch({
 
@@ -84,22 +59,6 @@ PRE_LO <- -3L
 PRE_HI <- -1L
 
 # --- WHERE THE FIVE CSVs GO ------------------------------------------
-# The fifth, T0n_never_treated_births.csv, sources E.1's 3.7 and 5.1.
-# They were written to the working directory, which is why neither has
-# ever been seen by a check: Check 9 scans designs, results and
-# fte_experience, and a file beside the script is in none of them.
-#
-# THE BLOCKS FILE IS NOT A DIAGNOSTIC. It sources four numbers the
-# manuscript prints in Online Appendix B, under Routing and imputation:
-# the two blocks that move the base
-# hold 130 men and 191 women asked without being flagged employed, which
-# is the paper's 321, at rates 0.0846 and 0.0995, which are its 8.5 and
-# 10.0 per cent. Those were typed. Written here they are checked.
-#
-# DESIGNS RATHER THAN DIAGNOSTICS, and the distinction is the one
-# pre_analysis_diagnostics.R draws: a fragment nobody reads twice is
-# triage, and a csv a later stage or a check reads is data. Both of these
-# are read, so both go where the ledgers go.
 .rp_dir <- if (exists("DIR_DESIGNS") && is.character(DIR_DESIGNS) &&
                nzchar(DIR_DESIGNS)) DIR_DESIGNS else "."
 if (!identical(.rp_dir, ".")) dir.create(.rp_dir, showWarnings = FALSE,
@@ -274,33 +233,18 @@ cat("Pre-birth employer-financed base, k =", PRE_LO, "to", PRE_HI,
 cat(strrep("=", 78), "\n")
 print(tab, row.names = FALSE)
 
-# THE TARGET WAS TYPED FROM A ROUNDED READING AND IS CORRECTED HERE.
-# It said 0.2980 / 0.2050. T0_pre_birth_base_rates.csv holds 0.2981 and
-# 0.2046, and Check 3 of verify_manuscript_numbers.R reads those two. The
-# women's figure was rounding; the men's was not, and a target 0.0004 away
-# from the artefact makes every row of the waterfall look as though it
-# carries a residual it does not.
 cat("\nTargets: 03_common writes 0.2981 women / 0.2046 men",
     "(T0_pre_birth_base_rates.csv).\n")
 cat("         divergence prints 0.2867 / 0.1994 unconditional",
     "and 0.3085 / 0.2281 employed.\n")
 cat("A residual at the last two rows is a seventh difference nobody has named.\n")
-# ON 10 SEPTEMBER THERE WAS NO RESIDUAL. The two cohort rules agreed on
-# all 10,650 persons with none in dispute, steps 1 to 5 left the base
-# untouched, and the last two rows landed on the divergence module's
-# published pairs exactly. Six named differences, two of which bite, and
-# nothing left over. Recorded here because a reconciliation that closes
-# is worth as much as one that does not, and is easier to forget.
 
 write.csv(tab, OUT, row.names = FALSE)
 cat("\nWrote", OUT, "\n")
 
 # =====================================================================
 # BLOCK COMPOSITION
-#
-# The waterfall shows only two steps move the base. Both are population
-# changes, so report the populations rather than leaving their size and
-# training rate to be inferred from the base movements.
+# The waterfall shows only two steps move the base.
 # =====================================================================
 if (!is.na(.obs_col) && !is.na(.own_obs)) {
 
@@ -349,42 +293,7 @@ if (!is.na(.obs_col) && !is.na(.own_obs)) {
 
 
 # =====================================================================
-# THE BIRTH TRANSITION: WHAT THE 602 UNMATCHED TRANSITIONS ARE
-# =====================================================================
-#
-# THE CLAIM. Section 4 validates the transition against the birth item and
-# says the transitions that do not match "mix genuine births recorded
-# outside the reference window with household changes such as a child
-# joining the household". That is testable, and it has not been tested.
-#
-# THE SPLIT THE PAPER'S FIGURES USE. A transition is ever_parent going from
-# 0 to 1 within person, the rule in pre_analysis_diagnostics.R. Of 2,704,
-# the birth item is observed on 2,388 and reports a birth on 2,102, which is
-# the 77.7 percent. So the 602 unmatched are two different things: 316 with
-# no birth item at all, and 286 with an item that says no birth. The paper
-# treats them as one group.
-#
-# 2,102, NOT 2,101. The first version of this block targeted 2,101, back-
-# computed from the rounded 88.0 percent: 0.880 x 2,388 = 2,101.4. The count
-# is 2,102, which also rounds to 88.0, and the run on 22 September warned on
-# a mismatch that was the target's fault. It is the error the pre-birth base
-# comment above records: a target typed from a rounded reading.
-#
-# THE TEST. The validation window looks back one wave. A birth recorded
-# LATE would show on the birth item at the next wave, and a real birth
-# should usually have a pregnancy reported at or before it. Each unmatched
-# transition goes to the first class it qualifies for:
-#   1  birth item reports a birth at the next wave
-#   2  pregnancy item reports a pregnancy at this wave or the one before
-#   3  an item was observed and none corroborates a birth
-#   4  no item observed in the window, so it cannot be classified
-# Class 1 is the paper's "births recorded outside the reference window"
-# directly. Class 3 is where a household change would sit.
-#
-# NEXT AND PREVIOUS MEAN THE ADJACENT OBSERVED WAVE, as in the validation
-# code, which uses lag() without requiring consecutive waves. A gap in the
-# person's record is therefore not the same as a missing item, and the
-# counts below keep them apart.
+# THE BIRTH TRANSITION: what the unmatched transitions are.
 .need_v <- c("had_child_this_wave", "had_pregnancy_this_wave",
              "experience_years", "ln_hourly_wage_real")
 .miss_v <- setdiff(.need_v, names(.p))
@@ -467,16 +376,6 @@ if (length(.miss_v)) {
 
   # ===================================================================
   # EXPERIENCE AT THE FIRST BIRTH
-  # ===================================================================
-  #
-  # THE CLAIM. The P2 paragraph says the never-mothers' mean experience,
-  # 10.9 years, "is where most first births occur and where the event study
-  # identifies". "Most" is a strong word: it needs more than half of first
-  # births within a band a reader would accept as near 10.9. So this
-  # reports the median and interquartile range and the share within 2, 3
-  # and 5 years, on two frames. At the birth wave only about half of
-  # mothers have a wage, and the P2 figure is drawn on the wage sample, so
-  # the two can differ.
   .eb <- .tr %>% filter(female == 1)
   .rep28 <- function(x, frame) {
     x <- x[!is.na(x)]
@@ -509,23 +408,6 @@ if (length(.miss_v)) {
 
   # -------------------------------------------------------------------
   # NEVER-TREATED BIRTH REPORTS (Online Appendix E.1)
-  # -------------------------------------------------------------------
-  # THE CLAIM. E.1 says never-treated birth reports run at 3.7 percent for
-  # men against 5.1 for women, so the parenthood rule is not differentially
-  # missing fathers. Nothing on disk computed it, and CS_event_study.R
-  # could not, because the event-study frame lacks had_child_this_wave.
-  # This frame has it.
-  #
-  # NEVER-TREATED IS RULE A'S: no child at entry and none later
-  # (cohort_A = 10000), the roster the estimates use.
-  #
-  # WHICH BASE. The paper does not say whether its shares are of persons
-  # or of person-waves, so both are printed; the one that reproduces 3.7
-  # and 5.1 is the one it used.
-  #
-  # WHAT A REPORT MEANS. A report in the person's last observed wave cannot
-  # be followed up. A report followed by later waves in which no child is
-  # ever recorded is the case that needs a reason.
   .nt_ids <- coh_A$person_id[coh_A$cohort_A == 10000]
   .nt <- .p[.p$person_id %in% .nt_ids, , drop = FALSE]
   .nt <- .nt[order(.nt$person_id, .nt$wave), , drop = FALSE]

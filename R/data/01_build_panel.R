@@ -1,35 +1,10 @@
 # =====================================================================
-# CLEAR THE WORKSPACE, AND CLEAR THE FLAGS THAT SAY IT IS NOT EMPTY
-#
-# v21.47. `rm(list = ls())` was unconditional here and it has now caused a
-# failure two scripts away, by a route worth writing down in full.
-#
-# ls() DEFAULTS TO all.names = FALSE, so this line deletes every ordinary
-# object and NO dot-name. 03_common.R sets `.TD03_COMMON_DONE <- TRUE`
-# and defines FE_SEX_WAVE, fe_block, ev and the rest as ordinary names.
-# After a loader run in the same session the constants are gone and the
-# flag that says they are present survives. The next design script reads
-# the flag, prints "03_common.R already loaded this session; reusing ev
-# and the helpers", skips the rebuild, recovers ev from handoff/ev.rds
-# because that one has a file, and then dies on the first plain constant
-# it reaches. On 5 September that was
-#   Error in eval(ei, envir) : object 'FE_SEX_WAVE' not found
-# in 03b's T3 block, which aborted the run before 03_finish.R could close
-# the transcript, which left a sink open, which is why the next two
-# loader runs wrote their output into 03a's log as well as their own.
-# One line, three symptoms, none of them near it.
-#
-# SO THE WIPE ALSO CLEARS THE SENTINELS. Named explicitly rather than by
-# deleting all dot-names, because .Random.seed is a dot-name and a
-# pipeline that sets a seed should not have it removed underneath.
-#
-# AND IT ONLY RUNS WHEN NO OTHER TRANSCRIPT IS OPEN. An open sink means
-# another script is mid-run and this file is inside its session, which is
-# the one case where clearing the workspace is certainly wrong. That test
-# is better than checking sys.nframe(), which cannot tell the IDE's
-# Source button from a script sourcing another script.
-#
-# LOADER_STANDALONE overrides in either direction.
+# 01_build_panel.R builds the analysis panels from HILDA General Release 24,
+# Waves 12 to 24.
+# First it clears the workspace, and the flags that tell later scripts their
+# setup already ran. It leaves the workspace alone when another script's log is
+# open, because it is then running inside that script's session.
+# LOADER_STANDALONE overrides this either way.
 .ld_standalone <- if (exists("LOADER_STANDALONE"))
   isTRUE(LOADER_STANDALONE) else sink.number() == 0L
 
@@ -66,231 +41,9 @@ if (isTRUE(get0(".LD_RUNNING", envir = globalenv(), ifnotfound = FALSE)))
        "satisfied by the first run re-fired.", call. = FALSE)
 assign(".LD_RUNNING", TRUE, envir = globalenv())
 
-# =====================================================================
-# HILDA_LOADER_UNIFIED_v2.R -- SINGLE LOADER FOR ALL ANALYSIS DATASETS
-#
-# =====================================================================
-# v21.49 CHANGES. NO REBUILD. Two fixes, both applied after the waves
-# are combined, so the wave caches stay valid and CHECKPOINT_TAG stays
-# at v21_48_training_dosage_aim_dk. Each fix keeps the value it
-# replaces, as ever_parent_ref and educ_years_ref, so every earlier
-# result can still be reproduced from this panel.
-#
-# PARENTHOOD. ever_parent no longer counts household children under 15
-# (hhd0_4, hhd5_9, hhd1014). Those counts include every child in the
-# household, not only the respondent's own, and the wave mutate checked
-# them before the reported-zero rule. So a person who reported no
-# children of their own became a parent while a partner's child or a
-# young sibling lived with them, and the cummax made that permanent.
-# The new rule reads own-child sources only: tchad, tcr + tcnr, and
-# ncany. On the v21.48 panel the household count was the only sign of a
-# child on 759 person-waves, in 319 persons.
-#
-# The roster changes. After the age-experience filter it reads 2,704
-# treated and 8,134 never-treated, a roster of 10,838, with 8,823
-# left-censored. The old rule gives 2,705 / 7,945 / 10,650 with 9,011;
-# its one-person split from the design's 2,704 / 7,946 predates this
-# build. Of the old left-censored, 106 become never-treated and 82
-# become treated. Of the old treated, 83 become never-treated and 35
-# stay treated with a different event wave. On all persons, the pooled
-# left-censoring shares fall from 21.5 / 25.5 to 20.8 / 25.3.
-# ever_parent_life follows, and 190 lifetime parents become
-# never-parents (124 men, 66 women). The roster diagnostic prints both
-# rules side by side.
-#
-# EDUCATION. educ_years takes the first source that answers. For
-# continuing respondents the qualification items it reads first cover
-# only qualifications completed since the last interview, and edhigh1
-# lumps levels the items split. So educ_years fell when a graduate
-# later finished a certificate, and when edhigh1 took over from an item
-# (Cert IV read as Cert III, honours as bachelor, a doctorate as a
-# masters). On the v21.48 panel 9,999 person-waves (7.45%) in 2,981
-# persons fell below a level the same person had reached earlier. A
-# completed qualification cannot be lost, so educ_years is now the
-# person's running maximum over waves. Missing stays missing, so the
-# Tier 1 sample does not change.
-#
-# The columns built from educ_years are rebuilt where it rose: educ_sq,
-# education_level, education_pathway, the four has_ flags,
-# potential_experience, and experience_years and experience_sq where
-# ehtjb is missing. The interactions and educ_centered are built later
-# and follow. has_degree switches on for 893 person-waves and
-# has_postgrad for 403. A check confirms that the copied rules still
-# reproduce the wave mutate wherever educ_years did not move.
-#
-# THE COST OF THE MAXIMUM. A single over-reported qualification now
-# carries forward to every later wave. The level table in the log shows
-# which pairs drive the raises; most are the lumping above.
-#
-# WHAT THE FIRST RUN SHOWS. All waves restore from cache. The arrival
-# contract checks ever_parent_ref and educ_years_ref, and the
-# fingerprint lists them as added, beside the columns the fixes change.
-# EXPECTED_PANEL_CHANGES names those. Clear both lists once the run
-# passes. Re-run every script that reads ever_parent, the roster, the
-# parenthood groups or educ_years.
-#
-# LEFT ALONE. The active/post split in motherhood_status and
-# fatherhood_status still reads household children under 15, as do
-# group_current and is_mother. The own-child counts by age (tcr04,
-# tcr514) are the obvious replacement, but the comment at 6B says they
-# include step, foster and grandchildren. Check that against the
-# dictionary before switching; it is a decision, not a fix.
-#
-# =====================================================================
-# v21.48 CHANGES. FULL REBUILD. The map gains jttrdk and jttrrf, which
-# moves the hash, and CHECKPOINT_TAG moves by hand as well, because
-# derived columns change inside the wave mutate.
-#
-# A check of the training items against the Release 24 dictionary found
-# the core coding sound and two gaps in it. Both are fixed here.
-#
-# DAYS AND COURSES ARE NOW GATED. total_training_days and total_courses
-# coalesce a missing count to zero. So a trainee who gave no count, and a
-# person the module never reached, both read as zero. The hours column
-# has used the right rule since v21.9, and two new twins follow it:
-# total_training_days_z and total_courses_z are NA if never asked, 0 if
-# asked and not trained, and the reported count otherwise. The ungated
-# pair is unchanged, so every published number still reproduces. Re-run
-# the courses dosage estimate on total_courses_z and the days event study
-# on total_training_days_z, and compare.
-#
-# DON'T KNOW AND REFUSED NO LONGER COUNT AS "NO AIM". The loader did not
-# read jttrdk or jttrrf, so a trainee who could not say what the training
-# was for scored zero on all six aims. Those trainees are now NA on the
-# six items, and the indices and _z twins inherit the NA.
-# training_aim_nonresponse marks them. jttros, "other", stays unread: a
-# zero on a listed aim is correct for a trainee whose aim was something
-# else. The cost item, jttrcst, is a separate question and does not move.
-#
-# TWO GUARDS COME WITH IT. Both flags go through the training-item coding
-# audit, and the build stops if "mentioned" covers more than
-# TRAINING_AIM_NONRESPONSE_MAX of the battery: an inverted code would
-# blank the aims for almost every trainee.
-#
-# WHAT THE FIRST RUN SHOWS. The fingerprint reports three columns added
-# and up to sixteen aim columns changed. EXPECTED_PANEL_CHANGES names
-# them, so the verdict tells this build's own changes apart from a stale
-# cache. Clear it once the run passes. RUN_ALL's 0/0/0 check fails once.
-#
-# ALSO. The wave-20 note and the manifest rule now say the whole training
-# module moves five questions later, not the gate alone. BUILD_TAG had
-# stayed at v21.46 through v21.47 and now moves with the checkpoint tag.
-#
-# =====================================================================
-# v21.45 CHANGES. CHECKPOINT BUMPED, AND NOT FOR A LOGIC CHANGE. READ
-# THE TAG NAME BEFORE INFERRING ANYTHING FROM THE BUMP.
-#
-# THE PROBLEM. The 5 September run restored all thirteen waves from
-# cache, which was correct: nothing inside the wave mutate had changed
-# since v21_44_na_guard, and the lifetime-parenthood work all runs after
-# combination. But a fully cached run leaves .v17_presence$rows and
-# .v17_presence$mapabsent empty, so the presence table and the absence
-# audit describe the run and not the panel. The 207 empty mnemonics the
-# audit is supposed to name cannot be counted from a cached run.
-#
-# THE DEEPER PROBLEM, WHICH IS THE ACTUAL REASON FOR THIS BATCH. The
-# checkpoint hash has read c8d8b52d since v21.34. That is not evidence
-# that the caches are sound; it is evidence that the AUTO-INVALIDATING
-# half has not fired in ten builds, so every invalidation since v21.34
-# has rested entirely on somebody remembering to move the tag by hand.
-# This file records four occasions when somebody did not: the ehto
-# rebuild, the RAW_COLS_KEEP fix, the v21.31 matrix column, and the
-# v21.42 total_own_children NA fix. A cache whose integrity has been
-# manual for ten builds and has failed four times is a cache worth
-# rebuilding once, deliberately, rather than reasoning about.
-#
-# SO THE TAG MOVES, AND THE NAME SAYS WHY. v21.35 warns against a tag
-# that moves when nothing changed, and that warning stands: there the
-# re-extraction bought one reprinted line. Here it buys the absence
-# audit and a full cache validation, and the tag is named
-# v21_45_forced_cache_validation so that nobody reading the tag list in
-# six months infers a derived-column change that did not happen. The
-# rule "bump after changing derived-column logic" is a sufficient
-# condition for bumping, not a necessary one.
-#
-# WHAT MAKES IT A VALIDATION RATHER THAN A REFRESH. Nothing has changed
-# since the caches were written, so the re-extract MUST reproduce the
-# panel. If it does, the caches were honest and nothing downstream is
-# invalidated. If it does not, an earlier edit was masked, this build is
-# the correct one, and every script from 02 onward has to be re-run. The
-# fingerprint block near the panel save writes the invariants and diffs
-# them against the previous build, so the question is answered by the
-# log rather than by inspection.
-#
-# BASELINE THE FINGERPRINT FIRST. The comparison needs a fingerprint
-# from the OLD build to compare against, so run once with the tag still
-# at v21_44_na_guard to write panel_fingerprint.csv, which is cheap
-# because it restores from cache, and only then bump.
-#
-# FORCE_REEXTRACT IS THE OTHER ROUTE TO THE SAME PLACE and is left at
-# FALSE. It retires the checkpoint directory by renaming rather than
-# moving the tag, which is the right instrument when the re-extract is
-# routine. It is not the right instrument here, for two reasons: it
-# depends on a directory rename succeeding, which is not a safe bet
-# under OneDrive, and it has to be turned off again afterwards, which a
-# bump does not.
-#
-# ONE BUG FIXED WHILE HERE. The absence audit splits stems into absent
-# from ALL waves against absent from SOME using .nw_all, the number of
-# waves on the combined frame, which is thirteen whatever ran. On a
-# PARTIAL re-extract .ab carries rows only for the waves that extracted,
-# so the ALL test can never fire and every genuinely absent stem is
-# reported as absent from some waves. That is not a weaker audit, it is
-# a wrong one. The audit now refuses to classify on a partial run.
-#
-# =====================================================================
-# v21.39 CHANGES. NO REBUILD. RESOLVED, and it was never a data problem.
-#
-# THE ANSWER. The paper's 21.5% and 25.5% are shares of ALL PERSONS, not
-# of men and of women:
-#
-#   left-censored men     9,831 x 44.2%  =  4,345   /20,205 = 21.51%
-#   left-censored women  10,374 x 49.6%  =  5,146   /20,205 = 25.47%
-#                                           ------             ------
-#                                            9,491             46.97%
-#
-# The two reproduce the stated figures to the decimal and sum to the
-# overall left-censored share. That is conclusive: the denominator is the
-# pooled person count, used for both sexes.
-
 # ---------------------------------------------------------------------------
-# WHERE THIS SCRIPT WRITES, said once. Every saveRDS and write.csv below used
-# a bare filename, so the destination was getwd(): the same call put the file
-# in WG when run from the project root and in WG/TG once the scripts moved
-# into a subdirectory. That is how two copies of the panel and two of
-# train_ledger.csv came to exist a directory apart, neither obviously current,
-# and why paper_tables.R needs a four-path search to find one .rds file.
-#
-# THE PRECEDENCE WAS BACKWARDS AND IT PUT EVERY OUTPUT IN THE WRONG PLACE.
-# project_dir is an INPUT root: line 1765 builds data_dir from it as
-# file.path(project_dir, "dta_files"), so it points at wherever the raw
-# HILDA files are kept. Preferring it here sent the panel to sit beside the
-# source data, in Documents - Copy/Y2025/HILDA_project, while the contract
-# searches Desktop/WG/TG. The two are unrelated directories.
-#
-# NOTHING CAUGHT IT FOR AS LONG AS EVERYTHING RAN IN ONE SESSION. The next
-# script found the panel in memory and never looked at a file, and where
-# handoff/frame.rds survived it found that. It would break the first time
-# RUN_ORDER launched a separate process, which reads TD_FRAME_FILES and
-# would have got a build from weeks earlier without a word.
-#
-# PROJ_ROOT FIRST. It is the contract's own root and the one TD_FRAME_FILES
-# is built from, so an output written there is an output the rest of the
-# pipeline can find. project_dir stays as the fallback for a session that
-# has not loaded the contract, which is how this file is often run.
-# getwd() SITS ABOVE project_dir, and that is the whole of the fix. Moving
-# PROJ_ROOT to the front was not enough: this file is normally run without
-# the contract loaded, so PROJ_ROOT does not exist and the chain fell
-# straight through to project_dir again. The 14:52 run proved it, reporting
-# "resolved through project_dir" and writing to Documents - Copy a second
-# time.
-#
-# getwd() is the right fallback because TD_FRAME_FILES is built over
-# c(DIR_DATA, PROJ_ROOT, "."), and "." is the working directory. So an
-# output written to getwd() is always one the contract can find, whatever
-# else is or is not defined. project_dir cannot make that promise: it is an
-# input root, holding dta_files, and it is only in this chain because the
-# working directory once happened to be the same place.
+# Where this script writes: every output path goes through .out_path(), which
+# uses PROJ_ROOT when it is set and the working directory otherwise.
 .out_path <- function(f) {
   .root <- if (exists("PROJ_ROOT", envir = globalenv()))
              get("PROJ_ROOT", envir = globalenv())
@@ -298,1798 +51,39 @@ assign(".LD_RUNNING", TRUE, envir = globalenv())
   file.path(.root, f)
 }
 
-#
-# THE SENTENCE IS THEREFORE WRONG, and by a factor of two in the
-# direction that matters. "They are 21.5% of men and 25.5% of women"
-# states sex-specific shares. The sex-specific shares are 44.2% and
-# 49.6%. Left-censoring removes NEARLY HALF of each sex, not a quarter.
-#
-# That is a correction to the prose rather than to any number in the
-# pipeline - 2,704 and 7,946 are unaffected - but it is not cosmetic. The
-# paper already calls the restriction consequential and characterises it
-# rather than leaving it implicit, which is the right instinct; the
-# figure quoted in support of that argument understates it by half. A
-# referee who recomputes it per sex gets 44.2 and 49.6 and has to decide
-# whether the discrepancy is an error or a definition. Both readings are
-# printed from here on, labelled, so it cannot recur.
-#
-#  (1) BOTH DENOMINATORS PRINT, always, with the pooled column named as
-#      the one the paper quotes.
-#
-#  (2) THE THREE SWEEPS ARE RETIRED BEHIND ROSTER_SWEEPS, not deleted.
-#      They print about thirty lines answering a closed question, so they
-#      are off by default. They are KEPT because each ruled something
-#      out, and the eliminations are what made the arithmetic findable:
-#      no age cap reconciled the roster with the shares, the wage base
-#      moved the share the wrong way, and no parenthood definition came
-#      within nine points. Having excluded age, base and definition, the
-#      denominator was what was left. Delete them and the next person to
-#      doubt the roster re-derives all three from nothing.
-#
-#  (3) THE PERSON-WAVE READING STAYS ON. The v21.38 run put it at
-#      46.5 / 52.9 against the per-person 44.2 / 49.6, higher because
-#      left-censored parents contribute more waves each. The two readings
-#      differ in a direction worth seeing, and anyone quoting a share off
-#      this panel should know which one they are holding.
-#
-# WHAT THIS COST AND WHAT IT BOUGHT. Three builds of sweeping to find a
-# wording error. The sweeps were the right response - the roster matched
-# to 0.6% and the age gap to 0.8 years while the shares were off by a
-# factor of two, and that pattern genuinely looks like a sample
-# definition problem - but the cheaper first move would have been to ask
-# what denominator makes 21.5 and 25.5 sum to something meaningful. They
-# sum to 47.0, which is the overall rate, and that is visible from the
-# two numbers alone without any data at all.
-#
-# # =====================================================================
-# v21.38 CHANGES. NO REBUILD. Fourth build running that the checkpoint
-# holds.
-#
-# THE v21.37 SWEEP FAILED TO MATCH, WHICH IS THE RESULT. It was built to
-# be able to fail and it did, and the SHAPE of the failure says more than
-# a match would have. Two rows from the run:
-#
-#   cap NA   roster 10,714   shares 44.2 / 49.6   COUNTS match
-#   cap 35   roster  9,269   shares 22.3 / 27.4   SHARES match
-#
-# The roster is right with NO age restriction, off by 64 in 10,650. The
-# shares are right at a cap near 34, where the roster is 1,381 short.
-# Both cannot hold. So the design's roster counts and its left-censoring
-# shares are not computed on the same population AS EACH OTHER, and no
-# further sweeping over age caps will reconcile them. The wage-sample
-# base moved the shares the wrong way, as predicted, so it is out too.
-#
-# THE REMAINING SUSPECT IS ever_parent, and it is a good one. Its
-# construction is deliberately maximal: tchad > 0, OR own resident plus
-# non-resident children > 0, OR household children under 15 > 0, OR any
-# non-resident child, any one sufficient. A sixty-year-old whose children
-# left home thirty years ago satisfies it and lands in this loader's
-# left-censored bucket.
-#
-# That is the correct definition of "has ever been a parent" and may be
-# the wrong one for "was already a parent in the sense an event study
-# means". A narrower one strips out exactly the old cohort: it halves
-# the left-censored count while barely touching the roster, because
-# transitioners are young and none of this reaches them. That fits BOTH
-# observed facts, which no age cap did.
-#
-#  (1) THE DEFINITION IS NOW SWEPT. Four candidates, the roster rebuilt
-#      under each, every one monotonised within person first - ever_parent
-#      is the only one the cummax fix upstream touched, and comparing a
-#      monotonic flag against three non-monotonic ones would manufacture
-#      transitions that are not there. panel_full is the slim frame at
-#      this point, so num_children_under15 and total_own_children are
-#      already dropped; the survivors are tested and the rest are NAMED
-#      as untestable rather than quietly skipped.
-#
-#  (2) AND THE PERSON-WAVE READING, one line, because "21.5% of men"
-#      does not say of what and person-waves is the other plain reading
-#      of it. If that table reads 21.5 / 25.5 then the denominator was
-#      person-waves all along and the counts were never in conflict.
-#
-# IF NEITHER MATCHES, the loader has run out of things to test and the
-# answer is in the estimation code. What would remain established is
-# worth stating on its own: the roster reconstruction is within 0.6% and
-# the age gap lands at 13.8 against ~13, so WHO is left-censored is
-# right. It is only the reported SHARE that cannot be reproduced from
-# the panel, and a share whose denominator is not stated is not yet a
-# number a referee can check.
-#
-# # =====================================================================
-# v21.37 CHANGES. NO REBUILD. Third build running that the checkpoint
-# holds; the whole batch is post-combination reporting.
-#
-# THE v21.36 ROSTER CHECK DID ITS JOB AND FOUND SOMETHING. Two of its
-# three outputs landed and one did not, and the pattern is informative
-# rather than a defect in either place:
-#
-#   roster     2,710 / 8,004 / 10,714 against 2,704 / 7,946 / 10,650.
-#              Within 0.6%. One filter apart, at most.
-#   age gap    13.8 years, 39.9 at entry against 26.1, versus the
-#              paper's ~13 and about 40 against 27. This is the
-#              INDEPENDENT check on the classification and it passes,
-#              so who counts as left-censored is right.
-#   share      44.2% of men and 49.6% of women left-censored, against
-#              21.5% and 25.5%. Almost exactly double.
-#
-# A WIDER DENOMINATOR CANNOT EXPLAIN IT. The base is already every
-# person on the panel: 10,714 + 9,491 = 20,205, which is the "Unique
-# individuals" figure the loader prints. So the design must count FEWER
-# people as left-censored, and the arithmetic is unforgiving: 23.5% on a
-# roster of 10,650 needs about 3,272 left-censored against the 9,491
-# observed, so roughly 6,200 of them - two in three - are excluded by
-# something this loader does not apply.
-#
-# AN AGE CAP IS THE OBVIOUS CANDIDATE AND PROBABLY NOT SUFFICIENT.
-# Left-censored parents enter at 39.9 and transitioners at 26.1, so an
-# upper bound removes the first heavily and the second barely, which
-# fits a roster that is only 64 out. But removing two thirds of the
-# left-censored needs a cap tight enough to start eating transitioners,
-# and then the roster stops matching.
-#
-# SO IT IS SWEPT RATHER THAN ASSUMED, and the sweep is built to be able
-# to FAIL. Caps run down to 30, past the point where the roster
-# survives, so the table brackets the answer instead of stopping just
-# short of it; a sweep that cannot fail is not a test. The wage sample
-# is swept as a second base, and it is worth printing precisely because
-# it moves the share the WRONG way: a smaller, more attached base raises
-# the left-censored share rather than halving it, so if that is the
-# design's base the discrepancy is larger than it looks.
-#
-# IF NO ROW MATCHES BOTH the counts and the shares - which the
-# arithmetic above says is likely - then the two populations differ by
-# something that is neither age nor the wage screen, and the sentence in
-# the paper needs its denominator stated before the number means
-# anything. Two candidates this loader cannot test: the share may be of
-# PERSON-WAVES rather than persons, or of a starting sample that the
-# estimation stage narrows before counting. Both are answerable from the
-# estimation code and neither is answerable from here.
-#
-# THE DENSITY VERDICT IS UNAFFECTED. 56 of the 108 child-care positives
-# fall on a roster-treated person, 0.021 per treated against a 0.05
-# threshold, so employer child care remains far too thin for an event
-# study whichever base is correct.
-#
-# # =====================================================================
-# v21.36 CHANGES. NO REBUILD, for the second build running: the whole of
-# this batch is a post-combination diagnostic and CHECKPOINT_TAG stays at
-# v21_34_gate_no_coding_assumption. The v21.35 run confirmed the hold
-# works, restoring all thirteen waves from that tag.
-#
-#  (1) THE v21.35 DENSITY DENOMINATOR WAS THE WRONG POPULATION, and it
-#      was the third instance in three builds of one defect: a number on
-#      one population printed beside a number on another with nothing
-#      saying so. v21.33 had 43% against 74.8% coverage; v21.34 fixed
-#      that; v21.35 introduced 4,332 treated persons against the 2,704
-#      the file's own comments had named since v21.33. This one was mine
-#      and it was in the fix for the previous one.
-#
-#      4,332 is every person with a birth in-panel. The event study does
-#      not run on them. It runs on persons whose FIRST birth falls
-#      inside the panel: 2,704 treated and 7,946 never-treated, roster
-#      10,650. Individuals already parents when first observed are
-#      left-censored and dropped, their event time being undefined. The
-#      ~1,600 in the gap have an in-panel birth that is not their first.
-#
-#      So a design-feasibility test was computed on a population the
-#      design does not use. Both ends now move: the denominator is
-#      roster-treated, and the numerator counts only positives falling
-#      on a roster-treated person, because a positive on a left-censored
-#      parent contributes nothing to a study it is not in. The verdict
-#      was never in doubt - 0.007 per treated person against a 0.05
-#      threshold - but a feasibility number that is right by luck is not
-#      a feasibility number.
-#
-#  (2) THE ROSTER IS RECONSTRUCTED AND PRINTED, in its own diagnostic
-#      rather than inside the child-care block where it was first
-#      needed. A roster check that vanishes whenever nbcmcca fails to
-#      resolve is a check on the wrong thing.
-#
-#      It is PRINTED so it can be checked, not trusted. Left-censored is
-#      ever_parent already 1 at the person's first observed wave;
-#      treated is ever_parent turning on later; the cummax fix upstream
-#      makes first and last sufficient. If the counts do not read
-#      2,704 / 7,946 / 10,650 then this loader and the estimation stage
-#      disagree about who is in the sample, which is a larger problem
-#      than any density and would otherwise surface as an unexplained
-#      difference in N three scripts downstream.
-#
-#  (3) THE LEFT-CENSORING CHARACTERISATION IS NOW MEASURED. The paper
-#      states that left-censored parents are 21.5% of men and 25.5% of
-#      women and enter about thirteen years older, near 40 against 27.
-#      Four quantitative claims that nothing in the pipeline checked.
-#      They are computed from the roster object and printed beside the
-#      stated values.
-#
-#      EXPECT THE SEX SHARES TO NEED A DENOMINATOR CHECK on the first
-#      run. This reconstruction takes persons with non-missing
-#      ever_parent as the base; if the paper used another, the shares
-#      will differ while the roster counts still match. That is a
-#      reconciliation, not a defect, and it is exactly the ambiguity
-#      that produced defects (1) and the two before it.
-#
-#      The age gap is the one that bears on external validity: the
-#      design identifies the penalty for women whose first birth falls
-#      while they are attached to the panel, which skews to later first
-#      births than the population. That is a SCOPE CONDITION, not a
-#      robustness check. No reweighting recovers a population whose
-#      event time is undefined.
-#
-# # =====================================================================
-# v21.35 CHANGES. NO REBUILD. The checkpoint tag deliberately does NOT
-# move: one comment and one post-combination diagnostic change, nothing
-# inside the wave mutate, so every cached wave is still correct. This is
-# the first build in this batch where leaving the tag alone is the right
-# call rather than the lazy one, and the reason is written at the
-# constant so the next reader can tell the two apart.
-#
-# BOTH ITEMS ARE DEFECTS IN THE v21.32 DIAGNOSTICS, found by reading the
-# v21.34 build log rather than the source. Neither would have surfaced
-# any other way, which is the argument for reading logs.
-#
-#  (1) A THRESHOLD CHOSEN BY EYE WENT SILENT BY EIGHT. The employer
-#      child-care check read `if (positives < 100)` and the build
-#      printed "positive on 108 person-wave(s) of 109 observed", so the
-#      warning did not fire. 108 person-waves over thirteen waves
-#      against 2,704 treated persons cannot support an event study by
-#      any margin at all, and the diagnostic went quiet on exactly the
-#      case it exists to catch.
-#
-#      The test is now a DENSITY against the treated-person count,
-#      which is the quantity that governs whether a design can run,
-#      rather than a bare count that has to be re-guessed whenever the
-#      panel changes size. Both numbers print, so the ratio is
-#      checkable rather than trusted.
-#
-#      The wording also now separates "too thin for an event study"
-#      from "too thin to report". Employer-provided child care being
-#      close to non-existent in Australia across this window is a clean
-#      null and a finding; the old text risked reading as a reason to
-#      drop it.
-#
-#  (2) A COMMENT THAT WOULD HAVE SENT THE NEXT READER HUNTING. The gate
-#      note gave nbcmany coverage as "about 43% of enumerated persons"
-#      while the gate itself reports 74.8%. Both are right - 43% is the
-#      raw .dta denominator, 74.8% is the restricted analysis panel -
-#      but placed next to a gate the 43% reads as a prediction of its
-#      output, and reconciling the two means looking for a bug in
-#      something that works. Both denominators are now named, along
-#      with the 72.7-78.8% across-wave bracket from the coding audit,
-#      which is the figure to check the gate against.
-#
-#  WHAT THE v21.34 LOG SETTLED, recorded here because it closes the
-#  question the last three builds were circling and the answer is not
-#  in the source anywhere else:
-#
-#    noncash_any_raw        code set(s): 1/2   coverage 72.7-78.8%
-#    employer_childcare_raw code set(s): 0/1   coverage 15.6-20.2%
-#
-#  So the `> 0` term v21.34 removed from the gate was INERT: nbcmany is
-#  1/2 and no v21.33 output was wrong. The removal stands anyway, and
-#  the second line is why. Two binaries, one batch, one module, two
-#  DIFFERENT code sets. The assumption that HILDA yes/no items are 1/2
-#  is false inside the very block that made it, and which of the two
-#  mnemonics the gate happened to be built on was luck. The audit also
-#  reports both consistent across all thirteen waves, which is the
-#  other way it could have broken.
-#
-#  AND THE DIRECTION TEST CAME BACK, on 57,647 person-waves with both
-#  measures observed: ln wage gap 0.1331, ln compensation gap 0.1469, a
-#  difference of +0.0137 or 10.3% of the wage gap. Mothers' non-cash pay
-#  falls 15.8% between k = -1 and k = 0 while fathers' is flat. That is
-#  the WIDER branch, not the footnote branch: the compensation arm
-#  belongs in the text with both series reported, and the fall at k = 0
-#  is additive to the measured penalty rather than a correction to it.
-#
-# # =====================================================================
-# v21.34 CHANGES. FULL REBUILD REQUIRED, and the map does NOT force it.
-# Nine mnemonics forced the v21.32 rebuild by moving the hash; nothing
-# here touches the map, so the hash is unmoved and only the hand bump of
-# CHECKPOINT_TAG to v21_34_gate_no_coding_assumption invalidates the
-# cache. Without it a restored wave keeps the old gate under the new
-# build tag, which is the worst of the three outcomes: wrong values,
-# right label.
-#
-#  (1) THE v21.33 GATE CARRIED A CODING ASSUMPTION. It read
-#
-#        noncash_module_asked = as.integer(!is.na(noncash_any_raw) &
-#                                            noncash_any_raw > 0)
-#
-#      and the `> 0` asserts that a substantive answer to F10 is a
-#      POSITIVE code. That holds under 1 = yes / 2 = no and fails under
-#      0 = no / 1 = yes. The recode nine lines above it declines to make
-#      that assumption, carrying `noncash_any_raw == 0 ~ 0L` because the
-#      coding was never established, so one mutate held two readings of
-#      one column seven lines apart.
-#
-#      The term is removed. !is.na() alone is the correct test and needs
-#      no assumption: safe_numeric has already mapped -10..-1 to NA, so
-#      non-missing means a substantive answer whatever integer the
-#      release chose. It is also the form the other two gates in this
-#      file use. training_module_asked and aim_battery_asked are pure
-#      !is.na() disjunctions; the non-cash gate was the only one of the
-#      three with a magnitude test in it, and being the odd one out was
-#      the visible symptom nobody read.
-#
-#      WHAT IT WOULD HAVE COST if the coding is 0/1: four fifths of
-#      genuine no answers gated out as never-asked, noncash_any_value_z
-#      identically 1 by construction, noncash_benefits_weekly_z a
-#      recipients-only mean. A synthetic run with a true asked-population
-#      mean of $11.26 produced $56.29. Every one of those numbers looks
-#      like a finding.
-#
-#      WHETHER IT WAS LIVE is answered by the v21.33 build log, not by
-#      reading this file. The diagnostic prints "module asked: X%" and
-#      the gate comment records nbcmany as non-missing on about 43% of
-#      enumerated persons. X near 43 means the coding is 1/2 and the
-#      `> 0` was inert; X near 10 means it was 0/1 and every _z column
-#      on the v21.33 panel is wrong. Check it, because it also tells you
-#      whether any v21.33 output needs discarding rather than just
-#      rebuilding.
-#
-#  (2) THE GATE JOINS THE CONSTANT-COLUMN WATCH LIST, where
-#      training_module_asked already sat for the same reason. A gate
-#      cannot be all-NA, so its failure mode is a CONSTANT and nothing
-#      else. An unresolved nbcmany makes this column 0 everywhere and
-#      takes all three _z twins to all-NA with it, and none of the four
-#      is in EXPECTED_NEW_COLUMNS, so the arrival contract would not
-#      have stopped that either. Constant at 1 is the opposite failure
-#      and equally worth naming: the gate admits everyone, the _z
-#      columns are identical to the ungated ones, and the suffix says
-#      they are not.
-#
-#  NO COLUMNS ARE ADDED OR REMOVED and no compat guard reads any of the
-#  affected names, so COMPAT_REVIEWED_TO in 00compat.R moves to "v21.34"
-#  on the strength of that check rather than on the tag alone. The
-#  ordering there is numeric, so no other edit is needed.
-#
-#  STILL OUTSTANDING, and deliberately not done here: v21.33 has no
-#  changelog block of its own. Its three substantive changes - the
-#  pre-imputed columns keeping their missing values, the gate, and the
-#  employer child-care null - are documented only at their sites.
-#
-# # =====================================================================
-# v21.32 CHANGES. FULL REBUILD REQUIRED, and for both reasons at once:
-# the variable map gains nine mnemonics, which invalidates the checkpoint
-# hash by itself, and derived columns change inside the wave mutate, so
-# CHECKPOINT_TAG is bumped by hand to v21_32_noncash_benefits as well.
-# Relying on the map hash alone is what let the v21.31 matrix-column bug
-# survive its own fix, and that is three times in one session.
-#
-#   [SUPERSEDED at v21.34. This paragraph told the reader to add
-#   "v21.32" to COMPAT_PANEL_TAGS. That constant no longer exists: the
-#   v21.34 rewrite of 00compat.R replaced the hand-extended whitelist
-#   with COMPAT_MIN_PANEL_TAG / COMPAT_REVIEWED_TO and a numeric tag
-#   ordering, precisely because the list was never extended and had
-#   fallen eleven builds behind. Move COMPAT_REVIEWED_TO instead, and
-#   only after reading the changelog against the guards.]
-#
-# THIS IS STAGE 6 OF REVISION_PLAN.md, TAKEN UP. That stage recorded the
-# omission as a decision rather than an oversight and deferred it on the
-# grounds that a fourth loader batch would sit between the current panel
-# and the Stage 1 decisions. It is done here as ONE batch for the same
-# reason v21.12 was: the cache invalidates on the map, so a second pass
-# would cost thirteen more waves for nothing.
-#
-#  (1) THE THIRD COMPONENT OF COMPENSATION IS NOW READ. wscei is wages
-#      and salary. Business income was documented at v7 and salary
-#      sacrifice fixed at v21.23; employer non-cash benefits were read
-#      nowhere at all. nbcm is the DV weekly value in the CURRENT MAIN
-#      JOB - motor vehicle, telephone, computer, car park, low-interest
-#      loans, shares, superannuation, housing rent, child care - with
-#      nbcmi imputed, nbcmf the imputation flag and nbcmany the has-any
-#      indicator, in waves 10 to 24. W12-W24 sits entirely inside that.
-#
-#      WHY THE DIRECTION MATTERS, and it is the same direction as the
-#      sacrifice bias v21.23 corrected. Motor vehicle, car park,
-#      telephone and computer concentrate in higher-status jobs, which
-#      is where fathers are. Omitting them plausibly UNDERSTATES the
-#      father-mother gap. The size is unknown and may be small; the
-#      point until now was that nothing measured it.
-#
-#      weekly_compensation is built on weekly_earnings_inc_ss, not on
-#      weekly_earnings, because wsces already carries the sacrifice and
-#      adding non-cash to wscei would leave one of the three components
-#      out of a column named for the total. weekly_earnings is UNTOUCHED
-#      and every published number still rests on it.
-#
-#  (2) THE MAIN-JOB / ALL-JOBS MISMATCH, WHICH THE PLAN'S SIX MNEMONICS
-#      DO NOT CLOSE. wscei is ALL JOBS and nbcm is the MAIN JOB, so
-#      wscei + nbcmi is not a compensation total on one base. nbco is
-#      the other-jobs counterpart, so nbco/nbcoi/nbcof are read as well
-#      and weekly_compensation uses the sum. noncash_benefits_weekly
-#      keeps the main job alone for anyone who wants the narrower base,
-#      and the restriction manifest names the choice.
-#
-#  (3) EMPLOYER CHILD CARE IS THE ONE ITEM DIRECTLY ON TOPIC. nbcmcca
-#      and nbcmccr are amount and receipt. That is a labour-supply
-#      constraint measured at the individual level and it should move
-#      around a birth if anything in this batch does. It is also where
-#      the cash valuation is weakest: the dollar figure understates the
-#      effect on the recipient's constraint set, which is a limitation
-#      to state rather than a correction to apply here.
-#
-#  (4) THE CODING IS DETERMINED, NOT ASSUMED, and twice over. nbcmany
-#      and nbcmccr get _raw twins and join the v21.12 binary audit, so
-#      the == 1 rule stops the build if it is wrong for this release or
-#      changes across waves. AND noncash_any_value is derived from the
-#      DV itself rather than from the indicator, so the has-any margin
-#      survives even if nbcmany is absent or coded some third way. The
-#      diagnostic cross-tabulates the two. alop aggregated five leave
-#      types and bnfppl produced four builds of wrong conclusions, both
-#      because a label was read as a description; the six nbcm stems are
-#      in the per-wave presence report for the same reason.
-#
-#  (5) THE DIRECTION IS TESTED, NOT ASSERTED. The diagnostic after the
-#      salary-sacrifice block reports the non-cash share of compensation
-#      by sex, its movement over event time, and the raw father-mother
-#      gap in ln hourly wage against the same gap in ln hourly
-#      compensation. If the second gap is WIDER, the omission was
-#      understating the penalty and the arm belongs in the text; if the
-#      two agree, this is a footnote. Either answer is reportable and
-#      the loader does not decide which.
-#
-#  EXPECTED_NEW_COLUMNS IS FILLED IN for this build: eight columns that
-#  must arrive populated. The conditional ones are left out on the
-#  v21.12 rule - the contract stops on all-NA, so declaring a column
-#  that may legitimately be empty turns a finding into a build failure.
-#  Clear the constant once the build passes.
-#
-# =====================================================================
-# v21.11 CHANGES. THIS BUILD FORCED A REBUILD, and the note that said it
-# would not was wrong. Change (3) adds a term to the checkpoint hash. A
-# hash is a function of its INPUT STRING, so adding "dropraw=FALSE"
-# changed the hash even though the switch is off, and all thirteen waves
-# re-extracted. The cost is one-off and already paid: the hash is stable
-# at the new value, and flipping the switch will invalidate it again,
-# which is exactly what it is there for. Left as is rather than reverted,
-# because reverting would change the hash a third time and a hash that
-# depends on whether a term is PRESENT rather than what it EQUALS is
-# harder to reason about than one extra rebuild.
-#
-# COMPAT_PANEL_TAGS in 00_compat_v21.R needs "v21.11".
-#
-#  (1) THE ARRIVAL CONTRACT, EXPECTED_NEW_COLUMNS. 01's Part 0c documents
-#      six edit sites for one added variable and notes that sites 2 to 6
-#      are SILENT: a mnemonic added to the map and left out of the final
-#      select() triggers a thirteen-wave rebuild and then does not appear,
-#      with no error, because any_of() tolerates the absence. The header
-#      of this file records that having happened.
-#
-#      Declare the columns you expect and the build stops if any is
-#      absent or all-NA, before the saves. One edit covers sites 3, 4
-#      and 5. This exists because PAPER_ATTENTION.md section 8 asks for
-#      six new variables in one batch, which is six chances to hit the
-#      silent path.
-#
-#  (2) THE CONSTANT TEST NO LONGER COPIES EVERY COLUMN. The degenerate
-#      sweep tested length(unique(x[!is.na(x)])) <= 1 on every column,
-#      and that subset allocates up to 134,131 values per column: 8 ms of
-#      the 10 ms the test cost, on 2,927 columns. range(x, na.rm = TRUE)
-#      answers the same question in one pass with no allocation. Measured
-#      12.0 s to 5.5 s, and to 0.6 s with (3) enabled.
-#
-#      Verified against the old test on fourteen cases including all-NA,
-#      NaN, integer, logical, character and both Inf forms. The first
-#      attempt carried an is.finite() guard that made a column constant
-#      at Inf read as varying; there is no guard now, and an all-NA
-#      column returns range c(Inf, -Inf), unequal, so it reads FALSE
-#      without a special case.
-#
-#  (3) DROP_WAVE_PREFIXED_RAWS, DEFAULT FALSE. Each wave frame carries
-#      about 200 wave-prefixed mnemonics that the mutates have already
-#      consumed and that the final select drops. They account for 2,606
-#      of combined_data's 2,927 columns and are carried through the
-#      checkpoint write, the combination, both sweeps, the restriction
-#      block and the select.
-#
-#      The drop is exact rather than pattern-matched: unlist(v) IS the
-#      set of names the map read, so the drop is that set less
-#      RAW_COLS_KEEP, guarded by the same stop() the _raw drop uses.
-#
-#      IT IS A SWITCH BECAUSE IT CHANGES WHAT A CHECKPOINT HOLDS. A
-#      directory of some 497-column and some 297-column checkpoints
-#      would combine into a frame whose columns depend on when each wave
-#      was written, and nothing downstream would notice. So the switch is
-#      IN THE CHECKPOINT HASH: turning it on invalidates all thirteen
-#      caches and forces a uniform re-extract. Turn it on with the
-#      section 8 batch, which needs a rebuild anyway.
-#
-# =====================================================================
-# v21.10 CHANGES. NO REBUILD. CHECKPOINT_TAG stays at
-# v21_9_dosage_zeros_business_rename, so the thirteen waves the v21.9 run
-# just wrote are restored from cache. One downstream edit:
-# COMPAT_PANEL_TAGS in 00_compat_v21.R needs "v21.10".
-#
-#   ONE FIX, TO A BUG IN THE v21.7 SOURCE-COLUMN CLASSIFIER. The guard
-#   "no HILDA mnemonic carries an underscore" is false. hhd0_4 and hhd5_9
-#   are the household counts of children aged 0-4 and 5-9, so all 26 of
-#   their wave-prefixed copies escaped classification on the v21.9 run:
-#   22 sat in the wave-hole sweep's unexplained list and 4 were absorbed
-#   by the single-wave shape entries, which is why "wave 23 only" and
-#   "wave 24 only" reported 2 each instead of 0.
-#
-#   The guard now applies only to the PREFIX-ONLY arm. Where the sibling
-#   test fires, a stem under two or more different wave letters is one
-#   source variable under many names and the guard is not needed. Expect
-#   source columns to rise from 2,606 to 2,632, the unexplained list to
-#   fall from 24 to 2, and those 2 to be the real finding: job_distance_km
-#   and job_distance_cat, populated waves 17 to 24 because jbmlkr arrives
-#   at wave 17. That is the first genuine defect this sweep has surfaced.
-#
-# =====================================================================
-# v21.9 CHANGES. THIS BUILD REQUIRED A FULL REBUILD. Unlike v21.7 and
-# v21.8, this one changes DERIVED COLUMNS, so CHECKPOINT_TAG is bumped to
-# v21_9_dosage_zeros_business_rename and the thirteen wave caches are
-# invalidated. Delete wave_checkpoints/ or let the tag mismatch do it.
-#
-#   TWO DOWNSTREAM EDITS, NEITHER OPTIONAL:
-#   (a) COMPAT_PANEL_TAGS in 00_compat_v21.R needs "v21.9".
-#   (b) Anything reading earnings_total_has_business must move to one of
-#       the two columns that replace it. The deprecation stop will name
-#       the call sites; there were none in 00compat, 01, 02 or 03.
-#
-#   THE COLUMN COUNT CHANGES. 313 becomes 315: two columns added, one
-#   renamed. The fingerprint blocks in 02 and 03 print the count and
-#   match on rows and persons, so they will report 315 without failing.
-#
-#  (1) total_training_hours_z. THE DOSAGE MARGIN IS NO LONGER SELECTED
-#      ON THE OUTCOME. total_training_hours is jttdays x jtthrs and both
-#      items are put only to people who reported training, so it is NA
-#      for everyone who trained none. It is therefore observed on about
-#      a third of the employed, and observed EXACTLY WHERE THE DOSAGE IS
-#      POSITIVE, which makes any regression on it a regression
-#      conditional on training.
-#
-#      03_training_designs.R had been recoding this itself as
-#      train_hours_z and recovering coverage from 32.5% to 99.8%. That is
-#      the right recode in the wrong place: one definition per script is
-#      how two scripts come to disagree about one variable.
-#
-#      ONE DELIBERATE DIFFERENCE FROM THE 03 VERSION. 03 keyed on
-#      any_training == 0, which is itself coalesced, so a NEVER-ASKED
-#      person-wave read as zero training and therefore zero HOURS,
-#      pushing the T1 structural-zero problem into the dosage margin
-#      undeclared. Here the never-asked are NA. The four states are:
-#      never asked NA, asked and did not train 0, asked and trained the
-#      product, asked and trained with the items missing NA. Every zero
-#      in the new column is a MEASURED zero.
-#
-#  (2) earnings_total_has_business RENAMED, AND THE v21.8 DIAGNOSIS OF IT
-#      WAS WRONG. v21.8 called it a defect because it is constant at 1
-#      while only 8.3% of person-waves have non-zero business income.
-#      It is constant, and correctly: it was built to record whether
-#      fy_earnings_total INCLUDES the business component or fell back to
-#      wages alone, the businc mnemonics resolve in every wave on this
-#      window, and so the fallback never fired. The column reported that
-#      nothing went wrong and was read as reporting something else.
-#
-#      The fault was the NAME, which reads as a fact about the person and
-#      states a fact about the measure. Two columns now:
-#        earnings_total_includes_business  the provenance flag, unchanged
-#                                         in value, 1 on this window
-#        fy_business_income_nonzero       the substantive test, about
-#                                         8.3%, counting a LOSS as a
-#                                         business because a loss is one
-#      Neither substitutes for had_business_lfy (bifhave, 16.1%) or
-#      is_self_employed (esempdt, 12.6%): three reference periods, three
-#      questions.
-#
-#  (3) EXPECTED_CONSTANT_COLS, the companion to EXPECTED_EMPTY_COLS.
-#      Nothing exempted the columns that are constant BY DESIGN, so all
-#      four arrived in the v21.8 warning as defects when each one's
-#      constant value is the result it exists to report: the business
-#      provenance flag at 1, earnings_source_flag at
-#      inc_salary_sacrifice because wsfes predates this window, and the
-#      two *_q_declined_dated flags at 0, which is the proof the v18
-#      double-coding bug stays fixed. They are still scanned and still
-#      printed; they leave the warning count only. A passed test reported
-#      as a defect is how a warning stops being read.
-#
-# =====================================================================
-# v21.8 CHANGES. NO REBUILD, for the same reason as v21.7: no map entry,
-# no derived column, no change to the final select, so the checkpoint
-# hash is untouched and CHECKPOINT_TAG stays at v21_6_training_gate_w12_24.
-#
-#   COMPAT_PANEL_TAGS in 00_compat_v21.R needs "v21.8". If you have not
-#   yet made the v21.7 edit, add both strings at once.
-#
-# This build exists because v21.7 asserted something it did not measure,
-# which is the exact habit the deferred-coding-verification block was
-# added to break, committed twenty lines after that block runs. The
-# v21.7 console said the non-employed "truly received no employer-funded
-# training, so the zero is right". No column on the panel measured that.
-#
-#  (1) rate_any_non AND rate_obs_non. The v21.7 table had bases for who
-#      was ASKED on both sides of the employment line and bases for what
-#      they ANSWERED on the employed side only. The missing pair is the
-#      one that settles the question, because jttpewt is a PAST TWELVE
-#      MONTHS item while employed is a status AT INTERVIEW: someone who
-#      left a job in March can truthfully report workplace training in
-#      the same wave, so a non-employed person-wave can legitimately
-#      carry a 1. rate_obs_non measures how often. The gap between
-#      rate_any_non and rate_obs_non IS the imputation.
-#
-#      The verdict prose now BRANCHES on that number against
-#      TRAINING_STRUCTURAL_ZERO_MAX instead of asserting it, and when it
-#      is exceeded it reports the implied understatement as a count:
-#      never-asked non-employed times the measured rate. The warning and
-#      structural_zero_note carry the same number, so a downstream script
-#      re-derives the sentence rather than trusting it.
-#
-#      Twelve columns do not fit a console line, so the table PRINTS in
-#      two blocks, who was asked and what they answered, and WRITES as
-#      one CSV, v218_training_module_coverage.csv.
-#
-#  (2) n_asked_non AND e6_rate_non in the E6 per-wave table. On the
-#      v21.7 run the non-employed E6 rate could only be backed out of
-#      e6_rate and e6_rate_emp through three-decimal rounding. It is the
-#      rate for the group the structural-zero question turns on, so it
-#      is printed.
-#
-#  (3) THE MANIFEST RULE TEXT WAS WRONG. The training_gate row read
-#      "_any reads never-asked as a zero; _obs is the gated column",
-#      which reads as an instruction to prefer _obs, while the console
-#      verdict and the warning both say an unconditional design must not
-#      substitute it. It now reads "_any imputes a zero where never
-#      asked; _obs DROPS those rows". Eight restrictions at that point;
-#      v21.14e makes it ten.
-#
-# =====================================================================
-# v21.7 CHANGES. THIS BUILD DOES NOT REQUIRE A REBUILD. Nothing here
-# touches the variable map, a derived column, or the final select, so
-# the checkpoint hash is unchanged, CHECKPOINT_TAG is DELIBERATELY NOT
-# bumped, and a rerun restores all thirteen waves from cache. The saved
-# panels are identical to v21.6 except for the build_tag attribute and
-# an enlarged training_gate_facts attribute. Every change below is a
-# REPORT: the loader says more about what it already built.
-#
-#   THE ONE DOWNSTREAM EDIT: COMPAT_PANEL_TAGS in 00_compat_v21.R must
-#   gain "v21.7". Without it the guard rejects a panel it should accept.
-#
-#  (1) THE E6 CONSISTENCY CHECK, which v21.6 should have carried and
-#      did not. jttrwrk (E6, "any work related training in the past 12
-#      months") is the gate item and the place-and-time items are asked
-#      after it, so the containment is logical: if any place item is
-#      mentioned, E6 must be 1. A person-wave with E6 = 0 and
-#      jttpewt = 1 is not a rare answer, it is two answers that cannot
-#      both be right, and until now nothing looked. The new block
-#      cross-tabulates E6 against the four place-and-time items on the
-#      asked person-waves, names the impossible cell, and warns above
-#      TRAINING_E6_CONTRADICTION_MAX. It reads the five _raw columns
-#      rather than the derived pair, so the coalesce cannot launder a
-#      disagreement into agreement.
-#
-#      The same block prints the E6 base rate among the employed, which
-#      is the denominator that makes the 22.3% employer-funded figure
-#      readable. A training rate of 22.3% against an all-training rate
-#      near 34% is a share of trainees; against an unstated denominator
-#      it is a number.
-#
-#  (2) THE COVERAGE TABLE NOW NAMES ITS BASES. Under v21.6 asked_all
-#      and gate_gap were over everyone while rate_any and rate_obs were
-#      employed-only, the header explained the first pair and not the
-#      second, and adjacent columns therefore counted different people
-#      with nothing on the page to say so. Every column now carries its
-#      base in its own name: n_all, n_emp, asked_all, asked_emp,
-#      asked_non, gap_all, gap_emp, rate_any_emp, rate_obs_emp.
-#
-#      gap_emp is the point of the change. asked_emp prints 100.0 in
-#      every wave and there are still employed person-waves the module
-#      was never put to; the count survives the rounding where the
-#      percentage does not, and it is the only part of the gate that
-#      lands inside an employed-only estimation sample.
-#
-#      asked_non is new and is the number the unconditional design
-#      turns on. If the module is put to only a third of the
-#      non-employed, then an unconditional training series is a mixture
-#      of measured answers and assumed zeros whose proportions move
-#      with employment, so a mother observed employed before a birth
-#      and out of work after it has her outcome switch from measured to
-#      assumed at exactly the wave the event study is reading. That is
-#      a measurement fact, and it is now on the table per wave rather
-#      than in a footnote.
-#
-# =====================================================================
-# v21.12 CHANGES. FULL REBUILD REQUIRED, and deliberately so: the
-# variable map gains fifteen mnemonics, which invalidates the hash by
-# itself, and CHECKPOINT_TAG is bumped to v21_12_ppl_and_occupation_origin
-# because derived columns change too.
-#
-#   COMPAT_PANEL_TAGS in 00_compat_v21.R needs "v21.12".
-#
-# ONE BATCH, because the cache invalidates on the map and a second pass
-# would cost thirteen more waves for nothing. DROP_WAVE_PREFIXED_RAWS is
-# turned on in the same run for the same reason.
-#
-#  (1) IS PAID PARENTAL LEAVE ALREADY INSIDE THE EARNINGS MEASURE?
-#      wscplre and wsfplre record whether PPL was INCLUDED in the wages
-#      and financial-year income the loader already reads. This is not a
-#      covariate: if PPL sits inside wscei or wsfes for some mothers and
-#      outside for others, then earnings at k = 0 is not one quantity
-#      across mothers and part of the birth-wave coefficient is a
-#      reporting convention. It is the reason the batch is not deferred.
-#
-#  (2) LEAVE AGAINST SEPARATION. Entitlement (jowppml, jowpppl), receipt
-#      with amount and weeks (bncppl*, bnfppl*), and days of paid family
-#      leave (alop). A mother on paid leave and still attached to her
-#      employer is a different observation from one who separated, and
-#      the panel could not tell them apart. This is what turns T1's
-#      employed-or-on-leave estimand from a proxy on nlf_reason_maternity
-#      into a measured one.
-#
-#  (3) THE ORIGIN OCCUPATION OF A MOVE. pjoto62/6s via CPQ, ujljo62/6s
-#      via NPQ, pjoo62/6s for job-changers. The per-source columns are
-#      kept beside the coalesced pair and occ_origin_source records which
-#      questionnaire answered, so a design can use one routing alone.
-#      All are conditional on a transition and the wave-22 coding shift
-#      forces an occupation-by-wave interaction on any of them.
-#
-#  (4) THE SIX NEW BINARIES GET A CODING AUDIT ON THEIR FIRST BUILD.
-#      Their 0/1 versions use the == 1 rule, which is an ASSUMPTION about
-#      this release. The audit after combination reads the codes per wave
-#      and STOPS on anything outside 0/1/2 or on a code set that changes
-#      across waves. The training block earned that discipline over six
-#      revisions of asserting; these get it immediately.
-#
-#      They are NA-PROPAGATING, not coalesced. A missing leave answer is
-#      missing. Reading it as "no leave" would repeat the jttpewt_any
-#      structural-zero mistake in a new place.
-#
-#  (5) THE PARTNER LINK IS MEASURED. T8 found partner_id is not perfectly
-#      reciprocal and reported it inside a design block. It is a property
-#      of the release, so it now sits beside the superannuation partner
-#      check and lands in .v21_facts$partner_link.
-#
-#  EXPECTED_NEW_COLUMNS IS FILLED IN for this build: thirteen columns
-#  that must arrive populated. The eight left out are conditional on a
-#  payment or on a transition and may legitimately be empty, and the
-#  contract stops on all-NA, so declaring them would turn a finding into
-#  a build failure. Clear the constant once the build passes.
-#
-# =====================================================================
-#      The written artefact is renamed to v217_training_module_coverage
-#      .csv, because the v216 file has different columns under names
-#      that no longer mean the same thing.
-#
-#  (3) THE TWO PANEL SWEEPS NOW SEPARATE SOURCE COLUMNS FROM DERIVED
-#      ONES. The degenerate sweep and the wave-hole sweep scan every
-#      column on combined_data, roughly 2,900 of them, and about 2,200
-#      are wave-prefixed raw remnants: ledcqen, medcqen and so on, the
-#      same variable under thirteen names, each populated in the one
-#      wave whose letter it carries. They are single-wave BY
-#      CONSTRUCTION, they are all dropped at the final select, and they
-#      were being reported as unexplained wave holes. A sweep that
-#      returns 2,227 unexplained columns is not read, so the defects it
-#      exists to catch were arriving at a signal ratio near 1 in 2,000.
-#
-#      Both sweeps now classify each column with the same data-driven
-#      test, count the remnants separately, and exclude them from the
-#      unexplained list and from the warning. The nine wave-23 raws
-#      sitting at the HILDA missing code, which reach the CONSTANT list
-#      because they bypass safe_numeric, are classified the same way.
-#      NOTHING IS DROPPED OR RENAMED: the same columns are scanned, the
-#      same panel is written, the residual is simply readable.
-#
-#      The per-wave presence matrix is computed ONCE and shared by both
-#      sweeps rather than built twice, which is also why the degenerate
-#      sweep no longer walks every column to count its observations.
-#
-# =====================================================================
-# v21.6 CHANGES. THIS BUILD REQUIRES A FULL REBUILD. The variable map
-# gains jttrwrk, so the hash invalidates every checkpoint by itself, and
-# CHECKPOINT_TAG is bumped as well rather than relying on that.
-#
-# Everything here is ADDITIVE under the Part 0 scope rule. No existing
-# derived column changes value. jttpewt_any and jttpeot_any are byte
-# identical to v21.5, so 03_training_designs.R and the published
-# training event study reproduce exactly; the new columns sit beside
-# them and the comparison between the two is an exhibit rather than a
-# replacement.
-#
-#  (1) THE TRAINING GATE. jttpewt_any and jttpeot_any are built as
-#      ifelse(coalesce(jttpewt_raw, 0) == 1, 1, 0), so they are NEVER
-#      NA. Three separate states arrive as the same zero: asked and did
-#      not train, asked and trained somewhere else, and never asked at
-#      all. The third is the one that matters, because it is not a
-#      behavioural zero and it is not distributed at random: the module
-#      is put to the employed, so the non-employed carry a structural
-#      zero and the training event study reads a composition change at
-#      the birth wave as a fall in training.
-#
-#      Downstream this had a second effect nobody could see. The module
-#      coverage check in 03 is pct_obs = 100 * mean(!is.na(jttpewt_any)),
-#      which is 100.0 in every wave BY CONSTRUCTION, so the arm of that
-#      guard testing for an unasked wave can never fire and only the
-#      rate == 0 arm is live. Every !is.na(jttpewt_any) filter in T2, T3
-#      and the base-rate blocks is inert for the same reason and reads
-#      as non-response handling that is not happening.
-#
-#      E6, jttrwrk, "taken part in any work related training in past 12
-#      months", is the gate item: it is asked of everyone the module is
-#      put to, and the place-and-time items are asked only after it.
-#      01_discovery_extended.R found it in all thirteen waves and the
-#      map did not read it. It is now read, and four columns are built
-#      on it:
-#
-#        training_module_asked   1 if the module was put to this person
-#                                in this wave, from jttrwrk being
-#                                answered, with the other seven training
-#                                items as a fallback. Coding-independent:
-#                                it tests non-missingness, not a code.
-#        training_any_reported   E6 itself, NA-propagating.
-#        jttpewt_obs             jttpewt_any where the module was asked,
-#        jttpeot_obs             NA where it was not. THE COLUMNS TO
-#                                USE. A design that wants the structural
-#                                zero can still have it by reading the
-#                                _any pair and saying so.
-#        training_own_time_obs   the same treatment for the two pooled
-#        training_paid_time_obs  place indicators.
-#
-#      Nothing is netted out of the _any pair. That would be a mutating
-#      change and would forfeit the reproduction check.
-#
-#  (2) THE DEFERRED CODING VERIFICATION NOW RUNS. The v5 comment beside
-#      the training indicators said "verify with table(jttpewt_raw) on
-#      the first run" and the verification was never written, so the ==
-#      1 rule has been asserted rather than checked for six revisions.
-#      The post-combination block now prints the observed code set for
-#      all five training items in every wave, stops if a code outside
-#      0/1/2 appears, and stops if an item is 0/1-coded in one wave and
-#      1/2-coded in another, which is the case that would silently make
-#      == 1 mean two different things inside one pooled series. This is
-#      the same discipline the v21.3 study-item block already applies.
-#
-#  (3) fulltime IS 0 FOR THE NON-EMPLOYED, and the name does not say so.
-#      esdtl_raw == 1 is full-time employment, so anyone unemployed or
-#      out of the labour force reads 0 rather than NA. Every current
-#      consumer conditions on employed == 1 first and is correct, but
-#      mean(fulltime) over a panel is the population full-time rate and
-#      reads like the conditional one. fulltime_emp is added beside it,
-#      NA off the employed, and fulltime is left exactly as it was.
-#
-#  (4) experience_years IS NOT IN 00_compat's OLF_LEVEL_VARS AND SHOULD
-#      BE. That list carries actual_experience, which is ehtjb and which
-#      shows the entry-cohort recall gradient the list exists to police.
-#      experience_years is pmin(coalesce(actual_experience,
-#      potential_experience), age - 13), so it IS actual_experience
-#      wherever ehtjb is observed, under a name the guard does not know.
-#      02_fte_experience.R's base_exp_cal is experience_years at the
-#      person's first wave, so exp_hybrid_cal, exp_hybrid_fte,
-#      exp_hybrid_fte_obs and exp_hybrid_one_obs inherit it too, and
-#      03's T8 puts two of those into a specification with no person
-#      fixed effects. A loader cannot enforce this. It can declare it,
-#      so the experience_level_cols attribute now names all of them and
-#      the restrictions manifest carries the row.
-#
-#      THE MATCHING EDIT IN 00_compat_v21.R IS NOT OPTIONAL:
-#        OLF_LEVEL_VARS  add "experience_years", "base_exp_cal",
-#                        "exp_hybrid_cal", "exp_hybrid_fte",
-#                        "exp_hybrid_fte_obs", "exp_hybrid_one_obs"
-#        COMPAT_PANEL_TAGS  add "v21.6"
-#
-#  (5) THE FIVE TRAINING CODE COLUMNS SURVIVE THE _raw SWEEP, added to
-#      RAW_COLS_KEEP so the coding audit in (2) has something to read
-#      after combination. They are not carried into analysis_sample.
-#
-# =====================================================================
-# v21.5 CHANGES. THIS BUILD REQUIRES A FULL REBUILD. The variable map
-# changes, so the hash invalidates every checkpoint by itself, and
-# CHECKPOINT_TAG is bumped as well rather than relying on that.
-#
-# The 01_discovery_extended.R revision 7 run contained the answers to its
-# own absent-name list. Six of the eight names that were absent AND read
-# by a derived column are resolved here; only bnfip is still open.
-#
-#  (1) FIVE MNEMONICS WERE WRONG BY A LETTER OR A WORD. The release
-#      carries tcn04, tcn514, tcn1524 and tcn25 for the age-banded counts
-#      of own non-resident children, all thirteen waves at 74.9% observed;
-#      the map asked for tcnr04 and so on. The error was a reasonable
-#      extrapolation, since tcnr without a suffix IS the total and IS in
-#      the release, and HILDA drops the r for the age bands. That is four
-#      of the ten all-NA columns.
-#
-#      Overall job satisfaction is jbmsall, "C33f Overall job
-#      satisfaction", thirteen waves. The map asked for josat. That is a
-#      fifth.
-#
-#  (2) THE BUSINESS FIELD DOES NOT EXIST. edqobc was never going to
-#      resolve: the edqo* battery runs ad, av, bd, c1 to c4, cd, dc, dn,
-#      dp, gc, gd, hd, ms, nq, sh, sl, ta, tc, tq, and ASCED has no
-#      business category in it. The map entry is removed and edqobc_raw
-#      is a literal NA, so has_business_any is empty BY CONSTRUCTION
-#      rather than by accident and is declared in EXPECTED_EMPTY_COLS.
-#      The education_pathway branches that read it are left untouched:
-#      they never fired, because case_when() skips an NA condition, and
-#      leaving them costs nothing while editing them would be a mutating
-#      change for no gain.
-#
-#  (3) years_unemp_since_school IS REMOVED, not repaired. It rested on
-#      ujljryr, which is absent; the nearest real item is ehtujyr, which
-#      is NPQ and so entrant-only; and the quantity it wanted is already
-#      in years_unemployed, read from the ehtuj History DV for about 95%
-#      of person-waves. Repointing it would have added an entrant-only
-#      duplicate of a column that already works. The name is registered
-#      as a deprecation so the scan finds any script still reading it.
-#
-#  (4) has_nursing_any HAS TWO INPUTS THAT ARE NOT NURSING. edqodn and
-#      edqrodn are "Diploma NFI", not further identified, and the suffix
-#      dn appears to have been read as diploma-nursing. The genuine item,
-#      edqonq, is in the list too. So anyone reporting an unspecified
-#      diploma currently reads as holding a nursing qualification.
-#
-#      Correcting it in place would change education_pathway, which is a
-#      MUTATING change under the scope rule, so has_nursing_strict is
-#      added BESIDE it from the nine ednrs* items and edqonq alone, and
-#      the two counts are printed together. Note also that edqrodn is the
-#      only CPQ input in any of the four field flags, so it is the only
-#      thing that can make has_nursing_any non-missing for a continuing
-#      person: if the entrant test returns "not routed" for nursing and
-#      "entrant-only" for the other three, that is the erroneous input
-#      talking, not coverage. has_nursing_strict is on the test list for
-#      exactly that comparison.
-#
-#      The years mapping is NOT affected. It reads edqodn as 14.5 years,
-#      which is right for a diploma whatever its field.
-# =====================================================================
-#
-# v21.4 CHANGES. The routing report in 01_discovery_extended.R revision 5
-# came back with 43 NPQ-only mnemonics rather than the one that prompted
-# it, and 31 of those are the qualification batteries: ednrs* ten items,
-# edtch* ten, edqo* twenty-one. They are the inputs to has_nursing_any,
-# has_teaching_any, has_trade_any and has_technical_any, all four of
-# which reach the panel and feed the enriched education_pathway labels.
-#
-#  (1) THE ENTRANT TEST IS GENERALISED rather than repeated. v21.2 wrote
-#      a cross-tabulation for enrolled_in_course; this runs the same test
-#      over a declared set of columns and prints one table. Label
-#      prefixes are evidence and not proof, which is what the discovery
-#      script says about derived variables, so the columns are MEASURED
-#      here rather than marked on the strength of a prefix.
-#
-#  (2) THE VERDICT TRAVELS WITH THE PANEL. Columns that come back routed
-#      are recorded in the entrant_only_cols attribute, so 00_compat's
-#      guard reads what this build measured instead of holding a second
-#      copy of the list that can drift from it.
-#
-#  (3) WHAT THE FLAGS ACTUALLY SAY. flag_any_set() returns NA when no
-#      input was observed, so the four field flags are NA rather than
-#      falsely zero for anyone not asked, which is the v19 fix working.
-#      What that leaves is a column missing for most of the panel whose
-#      counts read as panel counts: 76 nursing, 46 teaching, 57
-#      technical and 422 trade. Australian nursing is nearer 2.5 to 3
-#      per cent of employment and trade certificates near 20 per cent of
-#      the population, and the gap is about the size of the entrant
-#      share. These cannot be repaired by adding the CPQ battery either:
-#      edqro* asks which qualifications were completed since the last
-#      interview at ASCED LEVELS, with no nursing, teaching or trade
-#      category. The fields exist only in the entrant instrument.
-#
-#  NOT CHANGED, deliberately. qual_count sums both batteries with
-#  rowSums, so it is a lifetime count for entrants and a
-#  since-last-interview count for everyone else. It does not reach the
-#  panel through the select, so the defect is contained, and repairing it
-#  would be a MUTATING change to a derived column under the scope rule.
-#  Marked at the site instead. years_npq_total is also NPQ-only, and that
-#  was already known and correctly guarded: npq_total_discrepancy returns
-#  NA when either side is missing, and the comment beside it already says
-#  ehttot is available for fewer person-waves.
-# =====================================================================
-#
-# v21.3 CHANGES. The routing test came back ROUTED on the first uncached
-# run, at 0.0% of 113,926 continuing person-waves against 52.2% of 9,355
-# entrant ones, so two of these follow from that and one from what the
-# first uncached absence audit turned up.
-#
-#  (1) A COLUMN CAN BE EMPTY IN SOME WAVES AND PASS EVERY AUDIT. The
-#      all-NA sweep asks whether a column is empty everywhere; the
-#      absence audit's first list asks whether a mnemonic is missing from
-#      every wave. A variable present in three waves of thirteen answers
-#      no to both and reaches the panel looking like a thirteen-wave
-#      series. The uncached run showed four such columns:
-#      currently_pregnant, self_or_partner_pregnant, expected_birth_month
-#      and expected_birth_year, all resting on ft* items that exist only
-#      at waves 15, 19 and 23. Wealth has the same shape and got
-#      wealth_module_wave plus a hard stop; the pregnancy module got
-#      nothing. The sweep now reports every column that is empty in at
-#      least one wave and populated in another, and classifies each
-#      against the known module shapes so that only the unexplained ones
-#      need reading.
-#
-#  (2) enrolled_in_course IS ENTRANT-ONLY, so there is no comparable
-#      series to hold. When the routing test returns ROUTED, the
-#      *_comparable column is emptied for the whole panel rather than for
-#      wave 24 alone, on the firm-size precedent: an item that cannot
-#      support a series gets an empty comparable column and a reason, not
-#      a restriction aimed at one wave. The blanking is driven by the
-#      test rather than by a reading of a log, so a release that changes
-#      the routing gets its column back.
-#
-#  (3) THE STUDY ITEMS ARE RAW CODES, NOT INDICATORS. edcqen carries 1
-#      and 2, so mean(enrolled_in_course) is near 1.75 and sum() means
-#      nothing. Two 0/1 columns are added beside the raw ones, built as
-#      == 1 after the observed code set is printed, which is additive and
-#      leaves the raw codes in place.
-#
-#  Also: pct_eq1 in the continuing-sample table printed NaN where the
-#  continuing sample had no observations left, which is exactly the case
-#  the table exists to show. It reports NA now.
-# =====================================================================
-#
-# v21.2 CHANGES. One diagnostic, and a note. NO COLUMN CHANGES: a panel
-# written by v21.1 is schema-identical to one written by v21.2 and does
-# not need rebuilding. CHECKPOINT_TAG does not move either.
-#
-#  (1) THE ENROLMENT ITEM MAY BE ROUTED, WHICH WOULD MAKE THE WAVE 24
-#      RESTRICTION TRUE FOR THE WRONG REASON. v21 read the jump in
-#      enrolled_in_course coverage, 3.6% at wave 23 against 12.3% at
-#      wave 24, as an instrument change; the run after it suggested a
-#      sample refresher instead. The discovery catalogue points at a
-#      third reading that fits both better. edccenr, "CPQ:A17b Currently
-#      enrolled in a course", exists in all thirteen waves and is NOT in
-#      this map, while the CPQ items that are read sit near 72%
-#      observed. If edcqen is the new-person-questionnaire counterpart,
-#      then its non-missing share is the NEW ENTRANT share, which is 2
-#      to 4 per cent in an ordinary wave and jumps when a refresher
-#      lands. On that reading the column describes new entrants in EVERY
-#      wave and not merely at wave 24, which is a larger restriction
-#      than the one v21 imposed and a different one.
-#
-#      The test is one cross-tabulation against entry_wave, which the
-#      restriction block already builds, so it costs nothing and is
-#      added there rather than argued about. Value labels are stable
-#      across the window on both study items, so the instrument reading
-#      has nothing behind it either way.
-#
-#  (2) CANDIDATES FOR THE NEXT REBUILD are listed beside the map. Adding
-#      a mnemonic invalidates the hash and re-reads thirteen waves, so
-#      the standing rule is to batch them; a list of what is waiting is
-#      what makes batching possible. The hash is computed from the
-#      map's VALUES, so a comment costs nothing.
-# =====================================================================
-#
-# v21.1 CHANGES. Six fixes read off the v21 W12-W24 log. BUILD_TAG moves
-# to v21.1 because entry_cohort's LABELS change, so a v21 panel and a
-# v21.1 script disagree about a column. CHECKPOINT_TAG still does not
-# move: nothing inside process_wave_complete() changed.
-#
-#  (1) THE CACHED-RUN FALSE ALARM. The v21 log reported all seven
-#      candidate stems as "NONE RESOLVED - derived column is all NA"
-#      while the same log showed 28.82 hours of own-child care, 30,504
-#      wealth observations and 18,149 superannuation couple-waves. The
-#      presence accumulator is written by process_wave_complete(), which
-#      a cached wave never calls, so on a warm cache the presence table,
-#      the absence audit and the candidate-stem report were all built
-#      from nothing. Acting on that report would have deleted seven
-#      working columns. The wave loop now records which waves were
-#      processed and which were restored, every one of the three audits
-#      says so, and the candidate report falls back to counting
-#      non-missing values on the PANEL, which is true in either mode.
-#
-#  (2) THE STUDY ITEMS ARE NOT A PAIR. edfts is observed for 100% of
-#      person-waves in every wave including 24; only edcqen moves, from
-#      3.6% at wave 23 to 12.3% at wave 24. v21 said both. The table now
-#      prints the share equal to one as well as coverage, for both
-#      items, so a level break is visible where a coverage break is not.
-#
-#  (3) COVERAGE AGAINST COMPOSITION, decided rather than assumed. edcqen
-#      is observed for 2-4% of person-waves, so its non-missing share is
-#      closer to an enrolment rate than a coverage rate, and wave 24 adds
-#      roughly 1,000 respondents through a refresher. Both an instrument
-#      change and a sample change fit the jump. The continuing sample,
-#      the persons observed at both wave 23 and wave 24, holds the sample
-#      fixed and separates them; it is now printed.
-#
-#  (4) THE DEPRECATION SCAN reported eleven hits in 00_compat_v21.R,
-#      which names every removed column because guarding them is its
-#      job, exactly like this loader. The compat file is excluded, as are
-#      the archived loaders and the synthetic-data builders, which CREATE
-#      the old names rather than read them; both exclusions are counted
-#      out loud. Paths are normalised before de-duplication and reported
-#      relative to the scan root, because basename() made three copies of
-#      00_load_hilda.R in three directories read as one file with
-#      contradictory line numbers.
-#
-#  (5) firm_size_comparable is all-NA BY DESIGN, so it was diluting the
-#      degenerate-column warning. EXPECTED_EMPTY_COLS names the columns
-#      that are empty by construction; the warning now counts only the
-#      surprises, and the sweep still lists everything.
-#
-#  (6) TWO LABELS THAT DID NOT MATCH THEIR NUMBERS. The cohort spread was
-#      pooled across sex, printing 2.11 years where the paper reports
-#      4.93 against 1.72 for women, so sex is now in the grouping. And
-#      entry_cohort called entry at wave 20 or later "2019_plus" while
-#      the wave-19 refresher entrants sat in the middle group; the labels
-#      are now the waves they describe.
-# =====================================================================
-#
-# v21 CHANGES. The five analysis-stage restrictions settled off the v20
-# log, made operative in the panel rather than left as a note on a
-# script, plus the two cosmetic items from the same log.
-#
-# CHECKPOINT_TAG is NOT bumped. Everything added here is built AFTER
-# combination, so no wave is reprocessed and the per-wave cache stays
-# valid. Delete wave_checkpoints/ only if you also change a mutate body.
-#
-#  (1) BUILD_TAG. Every runtime warning and stop now names the build
-#      that emitted it by reading one constant. Warnings 3 and 4 in the
-#      v20 log still announced themselves as v19 because the tag was
-#      typed into each message by hand, which is the same
-#      second-source-of-truth failure as the hard-coded deprecation
-#      call-site list removed in v20. Section HEADINGS keep the version
-#      that introduced the check; those are provenance, not a claim
-#      about which build is running.
-#
-#  (2) ORPHAN QUARTERS are a NOTE, not a warning. They are known,
-#      counted, split into contradictions and blank-event reports, and
-#      excluded from *_quarter_event and from post_birth_window_share
-#      either way. Four of them competing for attention with the
-#      firm-size warning costs more than it buys. The note escalates
-#      back to a warning above ORPHAN_QUARTER_MAX, which is what the
-#      quarter items escaping the event filter would actually look like.
-#
-#  (3) FIRM SIZE cannot cross wave 22 in any specification. The frames
-#      reconcile; the coverage does not, at roughly 60% of the employed
-#      classified before the break against 99% after, and a small-firm
-#      share near 5% against 26% once the frames are aligned. The single
-#      FIRM_SIZE_VERIFIED switch is split into frames and coverage, so
-#      confirming the frames can no longer open firm_size_comparable on
-#      its own; firm_size_regime is written to the panel; and the guard
-#      in 00_compat_v21.R stops an estimation frame carrying classified
-#      firm size on both sides.
-#
-#  (4) WAVE 24 EDUCATION is a composition break, not a trend, and the
-#      study items sit on a different instrument there: enrolled_in_course
-#      and full_time_student go from 3.6% to 12.3% observed. The raw
-#      columns are kept, *_comparable copies are NA at wave 24,
-#      study_item_regime and educ_trend_comparable are written, and the
-#      education table prints coverage for both items so the jump is on
-#      the log rather than inside an event-study coefficient.
-#
-#  (5) OLF ENTERS AS A FLOW, NOT A LEVEL. The base stock is a
-#      retrospective report taken at panel entry and rolled forward, so
-#      its level carries the entry cohort's recall vintage: 4.93 years
-#      for the original and 2011 intakes against 1.72 for the 2019-plus
-#      intake. The within-person annual increments (d_olf_years,
-#      d_unemp_years, d_paid_years, d_exposure_years, history_flow_sum,
-#      olf_year, olf_flow_valid) are built once on the panel instead of
-#      being recomputed in every downstream script, and entry_wave and
-#      entry_cohort travel with them.
-#
-#  (6) SUPERANNUATION AND WEALTH. hwsupei is a household aggregate, so
-#      there is no individual terminal-value comparison to be had from
-#      it: super_balance is renamed hh_super_balance and the old name
-#      becomes a deprecation with a hard stop. Wealth is a module
-#      variable observed at waves 14, 18 and 22 inside this window, so
-#      wealth_module_wave is written and a wealth value found outside
-#      those waves halts the build rather than being averaged into a
-#      trend. The deprecation matcher is now word-boundary aware, since
-#      a fixed-string grep for super_balance also matches its own
-#      replacement.
-# =====================================================================
-#
-# v20 CHANGES. Six fixes from the v19 W12-W24 log. Tag bumped again.
-#
-#  (1) ORPHAN QUARTERS, and the correction to the v19 diagnosis. The
-#      NA-box flag was NEVER double-coded: the v19 cross-tabulation
-#      shows lebthna partitioning the 7,018 reports exactly, 342
-#      undated and 0 dated. The four-case discrepancy is four
-#      person-waves that carry a quarter flag WITHOUT reporting the
-#      event, so birth_quarter had 6,673 non-missing against 6,669
-#      reporter-dated births and v18 differenced an unrestricted count
-#      against a restricted one. *_quarter_event (reporter-restricted)
-#      and *_quarter_orphan are added; the orphans are split into
-#      contradictions and blank-event reports by the new diagnostic.
-#
-#  (2) post_birth_window_share now reads *_quarter_event. Under v19 all
-#      four orphans received a post-birth window share, i.e. treated
-#      event time on an untreated person-wave.
-#
-#  (3) The year table restricts its dated and multiple counts to
-#      reporters and prints Row_residual, which is 0 in every row by
-#      construction. Under v19 four of thirteen rows did not add up.
-#
-#  (4) total_unpaid_hours_raw and total_unpaid_hours_capped were added
-#      to the training keep list in v19 but never to the final select,
-#      so the panel never received them. Fixed.
-#
-#  (5) DEGENERATE-COLUMN AUDIT generalised from a hand-kept list to a
-#      sweep over EVERY column. The list missed fy_benefits, all-NA
-#      because bnfip is absent from all thirteen waves, which is the
-#      transfer income the FTB-B test is built on.
-#
-#  (6) FIRM SIZE re-diagnosed. The value labels resolve both frames and
-#      the category assignments already agree across them, so this is
-#      not a mapping error. It is coverage: ~60% of the employed
-#      classified before the break against ~99% after. The crosswalk is
-#      documented and the message corrected. Also: the hard-coded
-#      deprecation call-site list is removed (every line number had
-#      drifted and it missed a file), and the scan now recurses.
-# =====================================================================
-#
-# v19 CHANGES. Seven fixes, all of them read off the v18 W12-W24 log.
-# CHECKPOINT_TAG is bumped, so every wave reprocesses.
-#
-#  (1) QUARTER DECLINED vs UNDATED. birth_q_declined was conditioned on
-#      the event report only, not on the absence of a quarter flag, so
-#      it counted the NA box wherever it was ticked. It summed to 342
-#      against 338 zero-flag reports and the reconciliation printed the
-#      345 undated as its denominator, which they are not. Four
-#      person-waves tick a quarter AND the box (2015, 2021, 2023 and
-#      one 2024 case). birth_q_n_set now precedes the flag in the
-#      mutate, and three columns are carried: the raw NA-box flag,
-#      birth_undated (reported with no quarter, 338 by construction)
-#      and birth_q_declined_dated (the double-coded cases). Event
-#      dating must use *_undated. Same for the pregnancy item. The
-#      reconciliation now states four mutually exclusive cells and
-#      STOPS if they do not exhaust the reports.
-#
-#  (2) SILENT-NA INDICATORS. has_business_any read exactly 0 across all
-#      134,131 person-waves because it rested on one unresolved
-#      mnemonic and coalesce(NA == 1, FALSE) is FALSE. The field
-#      indicators now use flag_any_set(), which returns NA where no
-#      component is observed, and the per-wave print shows set over
-#      observed so a missing variable cannot present as zero incidence.
-#
-#  (3) FULL-MAP ABSENCE AUDIT. The presence report covered 27 of ~228
-#      mapped names while every wave silently reported 28-33 unmapped
-#      columns. Absent names are now recorded per wave and the stems
-#      absent from every wave are printed by name after combination.
-#
-#  (4) DEGENERATE-COLUMN AUDIT. The same failure from the other end:
-#      derived indicators that come out constant or all-NA are listed
-#      and warned on, so (2) cannot recur under a different mnemonic.
-#
-#  (5) FIRM SIZE. jbmemsz through wave 21, jbmems2 from wave 22. The
-#      existing recode switches instrument but does not produce a
-#      comparable series: the classified small-firm share goes 5% to
-#      29% and coverage from ~6,500 to ~10,300 at the boundary. No
-#      mapping is invented. The raw code frame and value labels are
-#      printed per wave, firm_size_instrument is written to the panel,
-#      the break is quantified after combination, and
-#      firm_size_comparable is NA until FIRM_SIZE_VERIFIED is set.
-#
-#  (6) UNPAID HOURS. The 168-hour clamp was applied per component and
-#      not to the sum, so 37 person-waves exceeded a week. The sum is
-#      clamped, the pre-cap value kept in total_unpaid_hours_raw and
-#      the affected rows flagged by total_unpaid_hours_capped.
-#
-#  (7) DEPRECATION SCAN and EDUCATION BREAK. The downstream-script grep
-#      was left commented out while the log listed twelve live call
-#      sites; it now runs by default and warns. Education composition
-#      by wave is printed with a jump test, because wave 24 combines a
-#      refresher with an instrument change and is not on trend.
-#
-# Also: namespace protection moved to the top of the file, and the v17
-# and v18 print labels updated so an archived log names its own build.
-# =====================================================================
-#
-# v2 CHANGES (earnings-based redesign). See CHANGELOG at end of header.
-#   (a) Age window widened 21-52 -> 20-55 at Tier 1 so the analysis
-#       stage can choose its own window without re-running the loader;
-#       a set of ANALYSIS_AGE_* flags is written so downstream code can
-#       subset without hard-coding.
-#   (b) Earnings deflated: real_weekly_earnings, real_annual_income,
-#       plus IHS transforms defined at zero for the non-employed.
-#   (c) Earnings zeros made explicit: earnings_is_zero /
-#       earnings_component_flag record whether a zero is a true zero
-#       (non-employed) or a coalesce artefact.
-#   (d) New income variables: government benefits, total FY income,
-#       household disposable income (FTB band + couple totals).
-#   (e) Employment-history decomposition. Verified against the HILDA
-#       variable labels, the family is:
-#         ehtse  History: Time since FT education - years  [DENOMINATOR]
-#         ehtjb  History: Time in paid work - years
-#         ehtuj  History: Time unemployed and looking for work - years
-#         ehto   History: Time not working and not looking - years
-#         ehttot NPQ:A28 Total years since left school - manual addition
-#       The identity is  ehtse ~ ehtjb + ehtuj + ehto.
-#
-#       TWO CORRECTED MISREADINGS, recorded so they are not repeated:
-#       v2 used the mnemonic `ehtnl` for the not-in-labour-force stock.
-#       No such variable exists; it loaded as an all-NA column behind
-#       the any_of() guard and failed silently. The correct mnemonic is
-#       `ehto`.
-#       v3 then read the "se" in `ehtse` as self-employment. It is
-#       "since education". Summing ehtse with ehtjb double-counted the
-#       denominator against its own components, giving a flow sum of 2
-#       years per wave and an ehttot discrepancy rising with career
-#       length (7 childless, 19 parents). There is NO self-employment
-#       stock in this variable family.
-#       Any panel built before v4 must be rebuilt (CHECKPOINT_VERSION).
-#
-#       NOTE: experience_years is built on ehtjb and was CORRECT
-#       throughout. No published estimate is affected by either fix.
-#
-#   (i) v5 EARNINGS CORRECTION, superseding an incorrect v4 change.
-#       Verified against HILDA variable labels:
-#         wscei  DV: Current WEEKLY gross wages & salary - ALL JOBS
-#         wsfei  DV: Financial year gross wages & salary
-#         wsfes  DV: Financial year gross wages & salary [INC SALARY
-#                SACRIFICE]  -- NOT self-employment income
-#         tifefp DV: Financial year gross regular income (individual)
-#         hifefp DV: HOUSEHOLD financial year gross regular income
-#
-#       v4 divided wscei by 2 on the strength of a median ratio of 0.5
-#       between annual_income and wscei*52. That diagnosis was WRONG and
-#       is reverted here. The label says weekly, and at wave 24 the
-#       medians agree: wscei*52 = 78,000 against wsfei = 74,972, a 4%
-#       gap consistent with job changes and part-year work. Halving
-#       drove the median real hourly wage to $21.30 (against an
-#       Australian full-time median near $40-45), pushed the multi-job
-#       gap AWAY from zero (0.50 -> 0.75), and cost 9,182 person-waves
-#       to the hourly_wage_clean < 10 filter, disproportionately
-#       part-time mothers.
-#
-#       The 0.5 ratio was caused by annual_income itself. v2-v4 built it
-#       as wsfei + wsfes on the assumption that wsfes was
-#       self-employment income. It is the SAME wages and salary
-#       including salary sacrifice, so the sum double-counted wages and
-#       ran at roughly twice individual annual pay. annual_income is now
-#       a single variable, and any earnings analysis run on a v2-v4
-#       panel used a doubled annual measure.
-#
-#       NOTE: wscei covers ALL JOBS, not the main job. The multi_job_gap
-#       diagnostic is retained but renamed, since it was never a
-#       multiple-jobs measure.
-#
-#   (j) v5: fy_income_gross (tifefp, individual FY gross regular income)
-#       is the PREFERRED child-penalty outcome. It captures total
-#       individual income, so a mother who moves from wages onto
-#       transfers shows the full income path rather than a drop to zero
-#       that a wages-only measure would record.
-#
-#   (l) v7: SELF-EMPLOYMENT AND BUSINESS INCOME.
-#       Self-employment is a post-birth flexibility margin used
-#       disproportionately by mothers, and the loader has been blind to
-#       it. wsfei/wsfes are wages and salary only, so a mother who moves
-#       from employment into her own business reads as an earnings drop
-#       to zero. fy_income_gross (tifefp) is NOT the substitute: it
-#       includes government transfers, and family payments rise exactly
-#       when the earnings penalty opens, so it understates the penalty.
-#       v7 adds business income and a total-earnings measure that is
-#       wages plus business income and excludes transfers.
-#
-#       DISCOVERY RATHER THAN GUESSWORK. The header above records what
-#       happens when a mnemonic is guessed: `ehtnl` did not exist,
-#       loaded as an all-NA column behind any_of(), and failed silently
-#       for two versions. The two v7 mnemonics are therefore NOT
-#       hard-coded. Set V7_DISCOVER <- TRUE and run once; v7_discover()
-#       reads one wave file for structure only and reports candidates
-#       three ways: by Stata variable LABEL (which haven preserves and
-#       which is stable across releases in a way mnemonics are not), by
-#       the jbm prefix (main-job attributes), and by the es prefix
-#       (employment-status derivations). Paste the confirmed names into
-#       V7_EMPTYPE and V7_BUSINC, set V7_DISCOVER <- FALSE, rerun.
-#
-#   (m) v8: MNEMONICS CONFIRMED BY DISCOVERY, and the business-income
-#       sign convention verified.
-#         jbmmply  C31 Which of these best describes employer/business
-#                  Current MAIN JOB attribute (jbm prefix). The label
-#                  search also returned pjottyp (previous job) and
-#                  ujljtyp (last job); both are retrospective and are
-#                  NOT what the audit needs. jbmmply is a PQ item, not
-#                  a DV, so its category numbering must be read from
-#                  the value labels rather than assumed.
-#         bifip    DV: FY business income, imputed, POSITIVE values
-#         bifin    DV: FY business income, imputed, NEGATIVE values
-#
-#       SIGN CONVENTION. bifin stores MAGNITUDES, not signed values.
-#       At wave 24: 1,172 person-waves have bifip > 0, 118 have
-#       bifin > 0, and NONE has bifin < 0, with a median non-zero bifin
-#       of 7,125. Net business income is therefore the DIFFERENCE,
-#       bifip - bifin. Summing would have recorded a $7,125 loss as
-#       $7,125 of income, inverting the sign for precisely the
-#       self-employed the margin exists to measure.
-#
-#       Losses are RETAINED as negative values rather than floored at
-#       zero. A mother whose business runs at a loss has negative
-#       labour income for that year, and flooring would understate the
-#       penalty. fy_earnings_total can consequently be negative; the
-#       IHS transform is defined on the whole real line and handles
-#       this, which is a further reason it was preferred to the log.
-#
-#       Household equivalents hibifip / hibifin exist and are NOT used.
-#
-#   (n) v9: EMPLOYMENT-TYPE VARIABLE CORRECTED. The v8 candidate was
-#       WRONG and the discovery gate caught it before a panel was built.
-#
-#       REJECTED: jbmmply (C31 "which of these best describes
-#       employer/business"). Its value labels are 1 Private sector for
-#       profit, 2 Government business enterprise, 3 Other commercial,
-#       4 Private sector not for profit, 5 Other governmental, 6 Other
-#       non-commercial. That is SECTOR, not employment type: there is no
-#       employee-versus-self-employed distinction anywhere in it.
-#       EMPTYPE_EMPLOYEE <- c(1) would have classified every government
-#       and not-for-profit EMPLOYEE as self-employed. The label text
-#       ("employer/business") read plausibly; only the value labels
-#       revealed the problem, which is why the gate prints them.
-#
-#       CONFIRMED: esempdt, "DV: Current employment status (detailed)".
-#         1 Employee                                        9,726
-#         2 Employee of own business WITH other employees      363
-#         3 Employee of own business WITHOUT other employees   223
-#         4 Employer/Self-employed WITH employees              188
-#         5 Employer/Self-employed WITHOUT employees           696
-#         6 Unpaid family worker                                19
-#       Among the employed (11,215 non-missing at wave 24) code 1 is
-#       86.7% and codes 2-6 are 13.3%, consistent with Australian
-#       self-employment near 15%. Being a DV it is also more stable
-#       across waves than a raw PQ item.
-#
-#       NOTE esempdt and esempst use DIFFERENT numbering. esempst
-#       collapses to four categories, and its code 3 means
-#       "Employer/Self-employed" where esempdt's code 3 means "Employee
-#       of own business without other employees". This is precisely the
-#       CPQ/PQ divergence the EMPTYPE_EMPLOYEE placeholder warned about,
-#       so if a wave lacks esempdt and falls back to esempst, the
-#       constant must change with it.
-#
-#       THREE DEFINITIONS are carried, because the choice is
-#       substantive rather than technical. Codes 2-3, "employee of own
-#       business", are a LEGAL FORM: someone who incorporates and pays
-#       themselves a salary is an employee of their own company but is
-#       economically self-employed, and their income arrives in
-#       wsfei/wsfes as WAGES rather than in bifip. A
-#       business-income-only definition would miss them entirely. Since
-#       incorporating a consultancy is exactly the post-birth
-#       flexibility margin this variable exists to capture,
-#       is_self_employed uses the ECONOMIC definition (codes 2-6) and
-#       is_selfemp_narrow (codes 4-5) is reported alongside so the
-#       choice is visible rather than buried in the loader.
-#
-#       bifhave (F42, work in own business/farm/silent partner/trust
-#       beneficiary last financial year) is mapped as an INDEPENDENT
-#       cross-check. Two measures of the same thing is what would have
-#       caught the jbmmply error a turn earlier. It is also on a
-#       last-financial-year basis, matching bifip/bifin, where esempdt
-#       is current status.
-#
-#   (o) v10: bifhave coding corrected, and the checkpoint version is now
-#       partly auto-derived.
-#
-#       bifhave (F42, own business last financial year) was read with
-#       the 1=No, 2=Yes convention HILDA uses for many binaries. F42
-#       uses 1=Yes, 2=No. The cross-check exposed its own error: it
-#       reported 83.9% of workers running a business, and put 82.9% of
-#       all employed person-waves in the cell where an EMPLOYEE also
-#       has a business. Both are inverted-binary signatures. The
-#       corrected table has employees-without-a-business dominant and
-#       self-employed-with-a-business as the second diagonal.
-#       NOTHING else depended on it: bifhave is a cross-check on
-#       esempdt, not an input to is_self_employed.
-#
-#       CHECKPOINT_VERSION now appends a short hash of the variable map,
-#       the v7 mnemonic constants and the employment-type codes, so a
-#       change to any of them invalidates the cached wave files
-#       automatically. This was added after three separate fixes were
-#       silently masked by stale checkpoints: the version string is a
-#       manual bump, and it is easiest to forget for exactly the small
-#       fixes that are hardest to spot going missing. The hash does not
-#       cover derived-column logic, so a change to a mutate() body still
-#       needs a manual bump of the tag; see the note at the definition.
-#
-#       A hard resolution check sits immediately after read_dta: a
-#       mnemonic that is NAMED but ABSENT from the wave file stops the
-#       loader rather than producing an NA column. Before discovery has
-#       been run both constants are NA_character_ and safe_numeric
-#       returns NA columns, so the loader still builds. It is a WRONG
-#       name, not a missing one, that halts it.
-#   (f) experience_source flag: records whether experience_years came
-#       from ehtjb or fell back to the Mincer potential proxy, so the
-#       fallback rate can be reported by gender and event time.
-#   (g) Training intensity carried through: total_training_hours is now
-#       constructed explicitly rather than relied on via any_of().
-#   (h) Weekly-vs-annual reconciliation diagnostic (both all-jobs).
-#
-#   (k) v6: hours labels corrected. HILDA labels are
-#         jbhruc   DV: Hours per week usually worked in ALL JOBS
-#         jbmhruc  DV: Hours per week usually worked in MAIN job
-#       The "m" is MAIN, not multiple. v2-v5 had these inverted in the
-#       comments and computed the derived gap as main minus all, the
-#       negative of the second-job margin, which is why it returned
-#       zero. Both variables are DVs in every wave 1-24, so the zero was
-#       not a missing-column artefact.
-#       NO SUBSTANTIVE RESULT IS AFFECTED. hours_worked has always been
-#       jbhruc (all jobs), which is the correct denominator for the
-#       hourly wage (wscei is also all-jobs) and the correct measure for
-#       the specialisation regressor S_ct, the FTB-B labour-supply first
-#       stage, and the within-person hours changes at parenthood.
-#       Only the unused diagnostic was wrong; it is renamed
-#       second_job_hours and given the correct sign here.
-#
-# Waves 12-24 (2012-2024), one pass over the Combined files, writes:
-#   hilda_panel_data_W12_W24_slim.rds  full select, waves 12-24
-#                                      (input to MASTER_hh.R Parts A-F)
-#   hilda_panel_data_extended.rds      same select, waves 15-24
-#                                      (input to MASTER_PART_G / Part H)
-#   hilda_panel_data_training.rds      slim training extract, waves 12-24
-#                                      (input to training_event_study.R)
-# Part G's fallback file hilda_panel_data_W12_W24.rds is no longer
-# needed (extended.rds always exists after this run).
-#
-# Lineage: supersedes HILDA_LOADIND_MASTER.R (W15-24, v5) and
-# LOADIND_HILDA_MAIN_wo_partner.R (W15-24, pre-fix). Carries the v5
-# corrections: NA-propagating potential_experience and employed;
-# biological experience ceiling (age-13); -5 schooling offset;
-# ==1 training indicators; column-restricted reads; versioned wave
-# checkpoints. The W12-W24 slim panel it writes is the CANONICAL
-# rebuild: it is NOT guaranteed byte-identical to the historical slim
-# panel (whose loader is not in the repo), so after the first run,
-# re-verify the MASTER FINAL VERIFICATION counts against the tex.
-# =====================================================================
-
-# ---- v21: build tag ------------------------------------------------
-# Read by every runtime warning and stop in this file, so an archived
-# log names its own build and cannot drift the way the hand-typed v19
-# tags did. Bump this alone; CHECKPOINT_TAG is separate and governs the
-# wave cache.
-#
-# v21.7: bumped, and CHECKPOINT_TAG deliberately NOT bumped. The two
-# tags answer different questions. This one says which build wrote the
-# log and the panel attribute; that one says whether the cached waves
-# are still the right waves. v21.7 changes only what the loader reports
-# about columns it already built, so the cache is valid and a rebuild
-# would be thirteen waves of work for an identical result.
-# v21.32: bumped with CHECKPOINT_TAG, because this batch changes both
-# what is read and what is derived from it.
-# v21.43a. NO CHECKPOINT BUMP. This batch changes one post-combination
-# diagnostic and nothing inside the wave mutate, so every cached wave is
-# still correct and re-extracting thirteen of them to reprint one verdict
-# would teach the reader that the tag moves for nothing.
-# v21.43b. STILL NO CHECKPOINT BUMP. Post-combination diagnostic only.
-# v21.45. STILL NO CHECKPOINT BUMP. This batch adds a switch, a guard and
-# a fingerprint, all outside the wave mutate. The switch below is the
-# supported way to force an extraction; the tag is not.
-# v21.46. STILL NO CHECKPOINT BUMP, and the placement is the reason.
-# firm_size_comparable and firm_size_post22 are both derived from
-# firm_size and the wave, both of which are on the combined frame, so
-# they are built after combination. Two case_when() calls inside the wave
-# mutate would have cost a fourteenth extraction of thirteen waves.
-# v21.48. MOVES WITH CHECKPOINT_TAG, because this batch changes what is
-# read as well as what is derived. v21.47 moved CHECKPOINT_TAG and left
-# this at v21.46, so a v21.47 log named itself v21.46.
-# v21.49. NO CHECKPOINT BUMP. Both fixes run after the waves are
-# combined, so every cached wave is still correct.
+# ---- build tag ----
+# Read by every warning and stop in this file.
 BUILD_TAG <- "v21.49"
 
-# v21.11. DROP THE WAVE-PREFIXED SOURCE COLUMNS AT THE END OF EACH WAVE.
-#
-# Each wave frame retains about 497 columns, of which roughly 200 are the
-# wave-prefixed mnemonics the map read: ledcqen, lhhd0_4 and so on. Every
-# one has already been consumed by the mutates into a derived column by
-# the time the frame is finalised, and every one is dropped at the final
-# select. Between those two points they are carried through the checkpoint
-# write, the thirteen-way combination, both full-panel sweeps, the
-# restriction block and the select itself.
-#
-# The cost is 2,606 of combined_data's 2,927 columns. The two sweeps loop
-# over columns, so they pay it directly; the combination and the
-# checkpoints pay it in memory.
-#
-# Dropping them is exact rather than pattern-matched: unlist(v) IS the set
-# of wave-prefixed names the map asked for, so the drop takes that set
-# minus anything RAW_COLS_KEEP still needs.
-#
-# WHY THIS IS A SWITCH AND NOT SIMPLY DONE. It changes what a checkpoint
-# contains. A directory holding some 497-column checkpoints and some
-# 297-column ones would combine into a frame whose columns depend on when
-# each wave was written, and nothing downstream would notice. So the
-# switch is folded into the checkpoint hash below: turning it on
-# invalidates all thirteen caches automatically and forces a uniform
-# re-extract. That is the whole cost, and it is why the default is FALSE.
-#
-# TURN IT ON when you next rebuild for another reason. The additions in
-# section 8 of PAPER_ATTENTION.md need a rebuild, so that is the batch to
-# join.
-# v21.12: TURNED ON. The switch was written to be enabled with the next
-# rebuild that happens for another reason, and this is that rebuild. It
-# takes combined_data from about 2,927 columns to 295, shrinks every
-# checkpoint by roughly 40%, and takes the constant sweep from 12 s to
-# under 1 s. The map has changed anyway, so the hash was invalidating
-# regardless and this costs nothing extra.
+# DROP THE WAVE-PREFIXED SOURCE COLUMNS AT THE END OF EACH WAVE.
 DROP_WAVE_PREFIXED_RAWS <- TRUE
 
-# v21.45. FORCE A FULL RE-EXTRACTION WITHOUT TOUCHING PROVENANCE.
-#
-# WHY THIS IS NOT CHECKPOINT_TAG. The tag means "the derived-column logic
-# inside the wave mutate changed". Bumping it to force an extraction for
-# any other reason writes a claim into thirteen filenames that is not
-# true, and a tag that moves when nothing changed is a tag nobody reads.
-# The two reasons to force an extraction that are NOT logic changes:
-#
-#   1. The presence table and the absence audit are built DURING
-#      extraction. A cached run leaves them empty, and the log then says
-#      so rather than pretending otherwise, but the audit still has to be
-#      run somehow.
-#   2. Validating the cache. Nothing has changed, so a re-extract must
-#      reproduce the panel exactly. If it does not, an edit was masked.
-#
-# WHY THIS IS NOT IN THE HASH EITHER. DROP_WAVE_PREFIXED_RAWS is in the
-# hash because it changes what a checkpoint HOLDS; two runs with
-# different values must not share a cache. This switch changes nothing
-# about the contents, only whether the cache is consulted, so folding it
-# in would force a re-extract every time it was flipped back off.
-#
-# WHAT IT DOES. Renames the checkpoint directory to
-# wave_checkpoints_retired_<version>_<timestamp> and lets the ordinary
-# loop find an empty directory. Nothing is deleted, so the previous
-# build is recoverable and comparable. It is all-or-nothing by
-# construction, which the absence audit requires: a partial re-extract
-# produces a misleading audit rather than a partial one.
-#
-# TURN IT OFF AGAIN AFTERWARDS. Leaving it on re-extracts thirteen waves
-# on every run. That is the one respect in which it is worse than a tag
-# bump, which forces exactly one re-extraction and then stops on its own.
-#
-# v21.45 USED THE TAG, NOT THIS SWITCH, and this stays FALSE. The two are
-# alternatives and doing both would be worse than either: the bump makes
-# the old checkpoints non-matching and the loop reports them as IGNORED,
-# while the switch would move them out of the directory first and the
-# report would be silent. Use this one when the re-extraction is routine
-# and the tag when it is an event worth recording.
+# FORCE A FULL RE-EXTRACTION WITHOUT TOUCHING PROVENANCE.
 FORCE_REEXTRACT <- FALSE
 
-# v21.11. THE CONTRACT THAT CLOSES THE SILENT EDIT SITES.
-#
-# 01discovery_extended.R Part 0c documents six edit sites for one added
-# variable, of which the checkpoint hash covers only the first. Sites 2 to
-# 6 are silent: a mnemonic added to the map and omitted from the final
-# select() triggers a full thirteen-wave rebuild and then does not appear
-# in the panel, with no error, because any_of() tolerates the absence. The
-# loader's own header records this having happened.
-#
-# Name the columns you expect here when you add variables. The check runs
-# on analysis_sample AFTER the select and stops on anything absent or
-# all-NA, which is one edit covering sites 3, 4 and 5 as a class. An
-# all-NA column counts as a failure because that is what a mnemonic
-# absent from the release produces, and it is the failure the degenerate
-# sweep finds hundreds of lines later rather than at the mistake.
-#
-# Leave it empty between builds. It is a checklist for the build in
-# progress; the permanent register is v2_expected.
+# Columns a new build is expected to add, checked on arrival. Empty when none
+# are due.
 EXPECTED_NEW_COLUMNS <- character(0)
-# v21.49a: CLEARED. The v21.49 batch arrived on the 5 October run and
-# the contract passed on both: ever_parent_ref and educ_years_ref, the
-# per-wave values the two fixes replace. v2_expected is the permanent
-# register.
-#
-# v21.48a: CLEARED. The v21.48 batch arrived on the 1 October run and the
-# contract passed on all three: total_training_days_z, total_courses_z
-# and training_aim_nonresponse. v2_expected is the permanent register.
-#
-# v21.48: the v21.32 non-cash declaration was cleared at the same time.
-# That batch landed at v21.32, and all eight names are in v2_expected.
-# The note below records why five were left out at the time.
-#
-# v21.32. THE FIVE LEFT OUT, DELIBERATELY. noncash_any depends on nbcmany
-# resolving, noncash_other_jobs_weekly on nbcoi, and the three childcare
-# columns are conditional on receiving employer child care at all, which
-# is a small share of a small share. The contract stops on all-NA, so
-# declaring any of them would turn "this release does not carry it" into
-# a build failure and invite the reader to delete the name rather than
-# read it. The per-wave presence report and the absence audit are where
-# those five are checked.
-#
-# v21.30a: CLEARED. The v21.29 aim batch arrived and the contract passed
-# on all seven. v2_expected (83 columns) and training_vars (133) are the
-# permanent registers for them now.
-#
-# Leaving a landed declaration in place is the failure mode at this
-# point: it stops the next unrelated build on columns it was never about,
-# and the natural response to that is to delete the offending name rather
-# than read it, which trains the reader to disarm the check.
 
 
-# v21.21a: CLEARED. The v21.21 batch arrived and the contract passed on
-# all five, including the two the select had been advertising and not
-# constructing. v2_expected is the permanent register for them now.
-
-# v21.14d: CLEARED. The v21.12 to v21.14 batch has arrived and been
-# verified, so the checklist has done its work and v2_expected is the
-# permanent register for those nineteen columns.
-#
-# It earned its place on this batch: it caught training_gate_regime
-# written onto panel_full and left out of the final select, which is edit
-# site 3 of the six and would otherwise have produced a panel silently
-# missing the column.
-#
-# LEAVING IT POPULATED IS THE FAILURE MODE NOW. A stale declaration stops
-# the next unrelated build on columns it was never about, and the natural
-# response to that is to delete the offending name rather than read it,
-# which trains the reader to disarm the check. Fill it when adding
-# columns; clear it when they arrive.
-
-# v21.48. THE COLUMNS THIS BUILD MEANS TO CHANGE, for the fingerprint.
-#
-# The fingerprint at the end of the file compares this panel with the
-# previous build's. On a full re-extract its verdict assumed nothing in
-# the wave mutate had changed, so it read every difference as a stale
-# cache. That holds for a cache validation. It is wrong for a build that
-# edits the mutate on purpose, and it would have fired on this one.
-#
-# So name here the columns the build adds or changes. The verdict then
-# reports those as expected and keeps the stale-cache warning for any
-# difference outside the list. Same discipline as EXPECTED_NEW_COLUMNS:
-# fill it when a build means to change the panel, and clear it once the
-# build passes. A stale list lets a later build change these columns
-# without comment.
+# THE COLUMNS THIS BUILD MEANS TO CHANGE, for the fingerprint.
 EXPECTED_PANEL_CHANGES <- character(0)
-# v21.49a: CLEARED. The 5 October run restored every wave from cache,
-# so the fingerprint drew no verdict. It listed 2 columns added,
-# ever_parent_ref and educ_years_ref, and 23 changed, all of them
-# declared. The declared status, group and education-level columns did
-# not appear, because the fingerprint counts distinct values for text
-# columns; their tables in the log moved as expected. Fill it again
-# when a build means to change the panel.
-#
-# v21.48a: CLEARED. On the 1 October run the full re-extract changed
-# exactly the 19 columns v21.48 declared and nothing else: 3 added, and
-# 16 aim columns with 4 more missing values each, the four trainees who
-# answered don't know. Fill it again when a build means to change the
-# panel.
 
 WAVES <- 12:24   # full analysis window; wave 12 = 2012
 
-# ---- v2: Tier 1 age window ----------------------------------------
-# Kept deliberately wide. The loader should not decide the estimation
-# window; the analysis stage subsets using the in_age_* flags written
-# into the panel. Widening from the previous 21-52 recovers post-birth
-# horizons for late first births and pre-birth trajectories for early
-# ones, both of which the old window silently truncated.
+# ---- Tier 1 age window ----
+# Kept wide: the estimation stages, not the loader, choose the analysis window.
 AGE_MIN <- 20
 AGE_MAX <- 55
 
-# ---- v7: self-employment and business income ----------------------
-# These two mnemonics are DELIBERATELY not guessed. Run the discovery
-# mode below, read the output, and paste the confirmed names here.
-#
-# Workflow:
-#   1. V7_DISCOVER <- TRUE, source this file. It prints candidates and
-#      stops before any wave is processed.
-#   2. Read the three listings. Confirm which variable is the CURRENT
-#      MAIN JOB employment type, not a previous or last job, and which
-#      carries financial-year business income.
-#   3. Paste the names below WITHOUT the wave-letter prefix, e.g.
-#      V7_EMPTYPE <- "jbmo62" if wave 24 shows xjbmo62.
-#   4. V7_DISCOVER <- FALSE, rerun, bump CHECKPOINT_VERSION.
-#
-# Leaving these NA is safe: the columns build as NA and the derived
-# self-employment variables are NA throughout, which is visible in the
-# verification block rather than silent.
-# CONFIRMED by two discovery runs on wave 24. See header notes (m), (n).
-#
-# Discovery is now COMPLETE: both mnemonics are resolved and the
-# employment-status coding has been read from the value labels rather
-# than assumed. Set V7_DISCOVER back to TRUE only to re-run discovery
-# against a new HILDA release.
+# ---- Self-employment and business income ----
+# These two mnemonics are not guessed: v7_discover() reads them off a wave
+# file.
 V7_DISCOVER <- FALSE           # discovery complete; see header (n)
 V7_EMPTYPE  <- "esempdt"       # DV: Current employment status (DETAILED)
 V7_BUSINC   <- c("bifip", "bifin")   # FY business income: POSITIVE, NEGATIVE
 
 # Which categories of V7_EMPTYPE denote an EMPLOYEE.
-# CONFIRM THIS ON THE DISCOVERY RUN. The default c(1) is a PLACEHOLDER.
-# The CPQ and PQ versions of the employment-type question number their
-# categories differently, so print the value labels before setting it:
-#   attr(d[[paste0("x", V7_EMPTYPE)]], "labels")
-# v7_discover() does this automatically when V7_EMPTYPE is not NA.
-#
-# CONFIRMED from the esempdt value labels (see header note (n)):
-#   1 Employee                                      <- EMPLOYEE
-#   2 Employee of own business WITH other employees
-#   3 Employee of own business WITHOUT other employees
-#   4 Employer/Self-employed WITH employees
-#   5 Employer/Self-employed WITHOUT employees
-#   6 Unpaid family worker
-# Only code 1 is an employee proper. Codes 2-3 are a legal form rather
-# than an economic category and are treated as self-employed; see the
-# is_selfemp_narrow alternative constructed below.
-#
-# WARNING: this constant is specific to esempdt's SIX-category coding.
-# esempst uses FOUR categories with different meanings (its code 3 is
-# "Employer/Self-employed", esempdt's code 3 is "Employee of own
-# business without other employees"). If a wave lacks esempdt and the
-# fallback is used, this must change with it.
 EMPTYPE_EMPLOYEE <- c(1)
 
 # Codes treated as SELF-EMPLOYED under the narrow, employer/own-account
@@ -2121,25 +115,7 @@ data_dir <- if (nzchar(Sys.getenv("HILDA_DATA_DIR"))) Sys.getenv("HILDA_DATA_DIR
   file.path(project_dir, "dta_files")
 
 # =====================================================================
-# LOG  (v21.41)
-# =====================================================================
-# The loader was the only script writing nothing to run_logs/. When a
-# downstream script reported a missing column there was no record of what
-# the loader had actually built, only of what the script failed to find.
-#
-# "run_logs" RELATIVE TO getwd(), matching 00_contract.R's LOG_DIR. The
-# first version of this block used file.path(project_dir, "run_logs"), so on
-# any machine where getwd() is not project_dir the log landed in a second
-# directory nobody was looking in, which reads exactly like no log at all.
-#
-# SELF-CONTAINED, not td_log_open(). The contract resolves a shared frame
-# from the artefacts this file WRITES, so a loader that sourced it would
-# resolve the previous build's panel while replacing it.
-#
-# reg.finalizer, NOT on.exit. on.exit registers on the current function
-# frame and a script has none at top level; called through do.call the
-# handler fires against do.call's own frame and runs at once. The first
-# attempt printed the CLOSING banner before the opening one.
+# LOG: the loader writes its own log to run_logs/.
 .ld_t0  <- Sys.time()
 .ld_dir <- "run_logs"
 if (!dir.create(.ld_dir, showWarnings = FALSE, recursive = TRUE) &&
@@ -2151,12 +127,6 @@ if (!dir.create(.ld_dir, showWarnings = FALSE, recursive = TRUE) &&
                                        format(.ld_t0, "%Y%m%d_%H%M%S")))
 .ld_con <- file(.ld_file, open = "wt")
 .ld_sk_out <- sink.number(); .ld_sk_msg <- sink.number(type = "message")
-# v21.47. Say it in the log rather than leaving it to be worked out from
-# two files with the same modification time. split = TRUE passes output
-# down to whatever stream is already active, so an inherited sink means
-# this run appears in someone else's transcript as well as its own. That
-# is correct when a driver wants it and a symptom when a script errored
-# before closing its own.
 if (.ld_sk_out > 0L)
   cat("NOTE: ", .ld_sk_out, " output sink(s) already open. This run will be\n",
       "  written into the log below AND into whatever is already recording.\n",
@@ -2237,11 +207,6 @@ if (!WPI_12_14_VERIFIED)
           "ABS A2705194A and set WPI_12_14_VERIFIED <- TRUE.", call. = FALSE)
 # =====================================================================
 # WAVE FILE LOCATION (shared by the processor and v7_discover)
-# =====================================================================
-# HILDA names embed the RELEASE, not the wave:
-# Combined_<waveletter><release>0c.dta (wave 12 in Release 24 is
-# Combined_l240c.dta). Match any release for this wave letter and take
-# the most recent if several releases coexist in the folder.
 find_wave_file <- function(wave_letter, wave_num = NULL) {
   cand <- list.files(data_dir,
                      pattern = paste0("^Combined_", wave_letter,
@@ -2251,18 +216,8 @@ find_wave_file <- function(wave_letter, wave_num = NULL) {
 }
 
 # =====================================================================
-# v7 DISCOVERY: FIND THE SELF-EMPLOYMENT AND BUSINESS-INCOME MNEMONICS
-# =====================================================================
-# Reads ONE wave file for structure only (n_max = 0), so it is fast and
-# holds no data in memory. Reports candidates three ways because the
-# label search alone proved insufficient: searching for "employment
-# type", "self-employ", "employer", "own business" and "unpaid family
-# worker" returned only RETROSPECTIVE items (previous job, last job),
-# none of which is the current main job the audit needs. The current-job
-# variable therefore carries a differently phrased label, so modes 2 and
-# 3 enumerate by PREFIX instead: jbm for main-job attributes and es for
-# employment-status derivations. Both sets are small enough to read in
-# full.
+# Discovery: find the self-employment and business-income mnemonics, reading
+# one wave file for its structure only.
 v7_discover <- function(wave_letter = "x", wave_num = 24) {
   
   cat("\n=====================================================================\n")
@@ -2393,14 +348,10 @@ safe_numeric <- function(data, varname) {
   }
 }
 
-# Function 1b: dates. safe_numeric() would destroy one, because a Stata
-# date arrives either as a Date, as a numeric count of days from
-# 1960-01-01, or as a character, and as.numeric() on the third gives NA
-# while on the second it gives a plausible-looking integer that is not a
-# year. So the type is established first and converted second.
-#
-# The HILDA missing codes are negative and a real interview date is not,
-# so the same -10..-1 rule applies before conversion.
+# Function 1b: dates. safe_numeric() would destroy one, because a Stata date
+# arrives either as a Date, as a numeric count of days from 1960-01-01, or as a
+# character, and as.numeric() on the third gives NA while on the second it
+# gives a plausible-looking integer that is not a year.
 safe_date <- function(data, varname) {
   if (!varname %in% names(data)) return(rep(as.Date(NA), nrow(data)))
   x <- data[[varname]]
@@ -2424,20 +375,7 @@ safe_date <- function(data, varname) {
   as.Date(rep(NA, length(ch)))
 }
 
-# v21.14a. The date PARTS, extracted defensively.
-#
-# The v21.14 run failed here with format.default() receiving "%Y" as its
-# trim argument, which means interview_date was not carrying the Date
-# class at the point the next mutate argument read it. Every branch of
-# safe_date() returns a Date when tested in isolation, and format is not
-# masked anywhere in this file, so I cannot reproduce the cause and will
-# not guess at it in code that has to run.
-#
-# So the dispatch is removed rather than relied on: this coerces first and
-# formats second, and the callers below re-derive from the RAW column
-# rather than from the intermediate. Five cheap passes over 23,000 rows
-# instead of one, in exchange for not depending on what an intermediate
-# mutate column carries.
+# The date PARTS, extracted defensively.
 .date_part <- function(d, fmt) {
   if (!inherits(d, "Date"))
     d <- suppressWarnings(as.Date(d, origin = "1970-01-01"))
@@ -2474,16 +412,6 @@ safe_numeric_zero <- function(data, varname) {
 }
 
 # Function 3 (v19): NA-PRESERVING "any of these flags is set".
-# The v18 field-of-study indicators were built as
-#   coalesce(edqobc_raw == 1, FALSE)
-# which returns FALSE for every row when the source mnemonic is ABSENT
-# from the release, because safe_numeric hands back an all-NA column.
-# has_business_any therefore read 0 across all 134,131 person-waves and
-# looked like a substantive finding rather than a missing variable, the
-# same silent-NA failure as `ehtnl`. This helper returns NA where NO
-# component is observed and 0/1 where at least one is, so an absent item
-# is visible as missingness and is caught by the degenerate-column audit
-# after combination.
 flag_any_set <- function(..., set_code = 1) {
   m <- cbind(...)
   if (is.null(dim(m)) || ncol(m) == 0L) return(NA_real_)
@@ -2492,13 +420,9 @@ flag_any_set <- function(..., set_code = 1) {
   ifelse(observed, as.numeric(hit), NA_real_)
 }
 
-# Function 4 (v21.48): one E12 aim item as 0/1. NA where the item itself
-# is missing, and NA where the trainee answered don't know or refused to
-# the whole battery. Before v21.48 those trainees scored 0 on every aim,
-# which reads as "trained for none of these reasons" when the truth is
-# "did not say". nonresponse is NA for anyone not put the battery, and
-# coalesce() turns that NA into FALSE, so it never blanks an observed
-# item. The == 1 rule is the one every other aim item uses.
+# Function 4 (v21.48): one E12 aim item as 0/1. NA where the item itself is
+# missing, and NA where the trainee answered don't know or refused to the whole
+# battery.
 aim_item <- function(raw, nonresponse) {
   ifelse(is.na(raw) | dplyr::coalesce(nonresponse == 1, FALSE),
          NA_real_, as.numeric(raw == 1))
@@ -2506,25 +430,7 @@ aim_item <- function(raw, nonresponse) {
 # =====================================================================
 
 # =====================================================================
-# v17: NEW-VARIABLE REGISTRY, PRESENCE REPORTING, DEPRECATIONS
-# =====================================================================
-# Three things live here, all of them consequences of the same lesson:
-# any_of() tolerates an absent name and hands back a silent all-NA
-# column, which is how `ehtnl` survived two versions unnoticed. Every
-# name added in v17 is therefore declared, checked per wave, and
-# reported by name whether it lands or not.
-#
-#   1. V17_REPORT_STEMS  the names checked and printed for every wave.
-#   2. *_STEMS candidate sets for items whose mnemonic is not verified
-#      against this release. The FIRST stem that resolves is used and
-#      the choice is printed; if none resolve the derived column is NA
-#      and the presence table says so.
-#   3. DEPRECATED_V17     old column names removed by the lebth fix.
-#
-# The wealth and time-use stems below are CANDIDATES, not confirmed.
-# Run one wave, read the presence table, then narrow these vectors to
-# the names that actually resolved. Do not let an unresolved candidate
-# reach an estimate.
+# NEW-VARIABLE REGISTRY, PRESENCE REPORTING, DEPRECATIONS
 
 # --- Confirmed present in all 13 waves by 01_discovery_extended.R -----
 V17_CONFIRMED_STEMS <- c(
@@ -2540,20 +446,6 @@ V17_CONFIRMED_STEMS <- c(
 )
 
 # --- Candidate sets: mnemonic UNVERIFIED against this release --------
-# v18: narrowed to the stems that resolved against the 240c release.
-# lshrcod, lshrpc, lshrcare, lshrcnr, lshrelc, lshrodj, lshrgdn,
-# pwsupei, pwsuppi, hwsuppi, hwtwi, hwdebi and hwtdti are absent from
-# all thirteen waves. They are dropped rather than left in a candidate
-# list where they resolve to nothing and leave a named all-NA column.
-# Care for a disabled or elderly relative and outdoor tasks are simply
-# not in this release, so no column claims to measure them.
-#
-# TWO time-use items resolved, lshrcar and lshrchd, and nothing in the
-# release says which is own-child care. v18 takes lshrcar first purely
-# because it came first in a vector, which is the assumed-coding
-# failure this patch family exists to prevent. Both are now carried
-# under their own mnemonic and the labelling is decided from the data
-# after combination.
 TIME_USE_STEMS   <- c("lshrcar", "lshrchd")
 COMMUTE_STEMS    <- c("lshrcom")
 VOLUNTEER_STEMS  <- c("lshrvol")
@@ -2567,19 +459,7 @@ JOBEXIT_STEMS <- c("jbmplej", "jbmploj", "jbmpgj", "capj", "alup")
 NETWORTH_POS_STEMS <- c("hwnwip")
 NETWORTH_NEG_STEMS <- c("hwnwin")
 
-# v21.32. THE NON-CASH STEMS ARE CANDIDATES UNTIL A WAVE HAS BEEN READ.
-# Table 4.24 of the Release 24 manual gives the main-job trio nbcm /
-# nbcmi / nbcmf and the other-jobs trio nbco / nbcoi / nbcof, so those
-# six are documented. nbcmany, nbcmcca and nbcmccr are named in
-# REVISION_PLAN Stage 6 and are NOT in that table, so they are asserted
-# and not yet verified against this release. Putting all nine in the
-# presence report means the first run says which resolved, per wave,
-# before anything downstream rests on one.
-#
-# This is the alop lesson applied in advance. alop was read as "days of
-# paid parental leave", turned out to aggregate five leave types, and
-# cost a rename at v21.24. A stem whose LABEL has not been read is a
-# candidate whatever the plan calls it.
+# THE NON-CASH STEMS ARE CANDIDATES UNTIL A WAVE HAS BEEN READ.
 NONCASH_STEMS <- c("nbcm", "nbcmi", "nbcmf", "nbcmany",
                    "nbco", "nbcoi", "nbcof",
                    "nbcmcca", "nbcmccr")
@@ -2593,89 +473,18 @@ NLF_FEMALE_MIN <- 0.90
 NLF_MIN_N      <- 50
 
 # --- Firm-size instrument break (v19, diagnosed v20) -----------------
-# HILDA swaps jbmemsz for jbmems2 at wave 22. The value labels printed
-# by the W12-W24 run resolve the two frames completely:
-#
-#   jbmems2 1-4  (self, 2-4, 5-9, 10-19)  <->  jbmemsz 1  (under 20)
-#   jbmems2 5-10 (20-99 ... 20,000+)      <->  jbmemsz 2-7
-#   jbmems2 12,13 (DK <100, DK 100+)      <->  jbmemsz 8,9
-#   jbmems2 11   (DK fewer than 20)       <->  no old counterpart
-#
-# The category ASSIGNMENTS in Step 4 are consistent across the break on
-# this crosswalk. The break is therefore NOT a mapping error, which is
-# what v19 assumed. It is COVERAGE. Wave 21 classifies 6,468 of 10,500
-# employed; wave 22 classifies 10,335 of 10,426. On the harmonised
-# frame, under-20 is 28.5% at wave 22 against 5.1% at wave 21, and
-# still 20.8% after excluding the one-person category the old item
-# never captured. A four-fold gap after the frames are aligned is not
-# something a recode can repair.
-#
-# v21.28, FROM THE DICTIONARY. The instruction below is DISCHARGED and the
-# inference was right. jbmemsz is labelled "Number of people employed at
-# LOCATIONS THROUGHOUT AUSTRALIA", so it is a multi-site organisation size,
-# and a respondent only reaches it after indicating the employer HAS
-# multiple locations. Single-site employers, which is most small firms,
-# never see the item. That is why the under-20 band is nearly empty before
-# wave 22 and why no recode repairs it: the missing 40% are not missing at
-# random, they are disproportionately the small firms.
-#
-# The dictionary also shows jbmemsz running W1-W21 and STOPPING. It does
-# not become sparse at wave 22, it ends and jbmems2 begins. Saying so is
-# cleaner than calling it a coverage break and makes the regime split
-# unambiguous.
-#
-# What remains open is narrower than the note below: look for a WORKPLACE
-# size item ("number employed at this location") asked of everyone rather
-# than only multi-site employers. If none exists, firm size is a
-# wave-22-onward variable and firm_size_comparable stays NA for good.
-#
-# The signature, 60% coverage of the employed with 70% of the
-# classified in the largest bands, is a filtered question over-sampling
-# multi-site organisations.
-# v21.13. THE TRAINING GATE MOVES QUESTION POSITION AT WAVE 20.
-#
-# jttrwrk, the item every training column in this panel is gated on, is
-# asked as PQ E1 in waves 7 to 19 and as PQ E6 in waves 20 to 24. It goes
-# from being the FIRST item of module E to the sixth. This file has called
-# it "the E6 module gate" since v21.6, which is true for five of the
-# thirteen waves in the window.
-#
-# v21.48. NOT THE GATE ALONE. The Release 24 dictionary shows the whole
-# module moving five questions later at wave 20, from E1-E7 to E6-E12,
-# with jttrnsk added after the aims. So every training item changes
-# position, and the five items now ahead of the module are not part of
-# it. The context argument below applies to every training column.
-#
-# WHY IT MATTERS, and why it is not the same as the firm-size break. The
-# population reaching the item does NOT change: training_module_asked runs
-# 86.5% at wave 12 to 88.9% at wave 24 with no step at 20, so E1 to E5 are
-# not routing anyone away. What changes is the CONTEXT. An item asked
-# first is a different stimulus from the same item asked after five
-# other items, and the answer can move without the routing moving.
-#
-# AND IT IS CONFOUNDED WITH THE PANDEMIC. Wave 20 is 2020. The stability
-# audit in 04 flags six variables stepping at wave 20 and the natural
-# reading was COVID. A questionnaire renumbering in the same wave is an
-# alternative reading and this design cannot separate them: there is one
-# wave-20 and both things happened in it.
-#
-# Declared rather than corrected, because there is nothing to correct. The
-# flag lets a specification interact the training outcome with the regime,
-# or restrict to one side, and forces the choice to be made rather than
-# inherited.
+# HILDA swaps jbmemsz for jbmems2 at wave 22.
 TRAINING_GATE_POSITION_BREAK_WAVE <- 20L
 
-# v21.14b. THE ORIGIN-OCCUPATION COVERAGE BREAK, at the same wave.
-# pjoo62 and pjoo6s, the job-change route into occ2_origin, are absent
-# from waves 20 to 24. Coverage of the coalesced column falls from about
-# 6.8% of person-waves to about 3.1%, so the variable is observed for a
-# materially different population either side. Declared as a regime rather
-# than repaired, because there is nothing to repair: the item stops being
-# collected.
+# THE ORIGIN-OCCUPATION COVERAGE BREAK, at the same wave. pjoo62 and pjoo6s,
+# the job-change route into occ2_origin, are absent from waves 20 to 24.
+# Coverage of the coalesced column falls from about 6.8% of person-waves to
+# about 3.1%, so the variable is observed for a materially different population
+# either side.
 OCC_ORIGIN_BREAK_WAVE <- 20L
 
 FIRM_SIZE_BREAK_WAVE <- 22L
-# v21: the single switch is split. Under v20 one flag stood for two
+# the single switch is split. Under v20 one flag stood for two
 # separate questions and reading the value labels was enough to look
 # like grounds for setting it, which would have opened
 # firm_size_comparable on a series whose coverage still breaks. The
@@ -2687,15 +496,7 @@ FIRM_SIZE_VERIFIED <- FIRM_SIZE_FRAMES_VERIFIED && FIRM_SIZE_COVERAGE_COMPARABLE
 FIRM_SIZE_SHARE_TOL  <- 0.05
 
 # --- v21 analysis-stage restrictions ---------------------------------
-# Constants for the four remaining restrictions. They are declared here,
-# beside the firm-size ones, so the whole set is visible in one place and
-# 00_compat_v21.R can hold the same values without either copy being the
-# original. The panel carries them as an attribute at save time.
-#
-# STUDY_ITEM_BREAK_WAVE. edcqen and edfts are on a different instrument
-# at wave 24 and observed coverage goes from 3.6% to 12.3%, at the same
-# time as a sample refresh. Wave 24 is therefore not on the same series
-# as waves 12-23 for those two items, whatever the level does.
+# Constants for the four remaining restrictions.
 STUDY_ITEM_BREAK_WAVE        <- 24L
 # Waves whose education COMPOSITION is a break rather than a trend.
 EDUC_COMPOSITION_BREAK_WAVES <- 24L
@@ -2712,7 +513,7 @@ OLF_LEVEL_COMPARABLE         <- FALSE
 # assumed; the partner-identical share is printed after combination and
 # recorded in .v21_facts.
 SUPER_IS_HOUSEHOLD           <- TRUE
-# v21.31. Minimum observed components before precarious_score is defined.
+# Minimum observed components before precarious_score is defined.
 # Three of five keeps the employed with an item non-response and excludes
 # the non-employed, for whom none of the five is defined.
 PRECARIOUS_MIN_COMPONENTS    <- 3L
@@ -2731,24 +532,8 @@ ENTRANT_TEST_COLS <- c("enrolled_in_course",
                        "has_teaching_any",
                        "has_trade_any", "has_technical_any",
                        "years_npq_total",
-                       # v21.14f. 01's routing table classifies ujljo62 as
-                       # "DV via NPQ" and pjoto62/pjoo62 as "DV via CPQ".
-                       # The NPQ is the NEW PERSON questionnaire, so the
-                       # not-in-paid-work origin route is very likely
-                       # entrant-routed while the other two are not, and
-                       # occ2_origin coalesces all three.
-                       #
-                       # The wave-24 signature already fits: NPQ origins
-                       # jump to 193 against 47-82 in waves 20-23, which is
-                       # the refresher intake. That is the shape an
-                       # entrant-routed item makes and I read it as a
-                       # curiosity rather than a diagnosis.
-                       #
-                       # Tested rather than asserted. If the NPQ source is
-                       # entrant-only, occ2_origin mixes an entrant column
-                       # with two continuing ones and its per-wave counts
-                       # are not comparable; occ_origin_source is what
-                       # separates them.
+                       # 01's routing table classifies ujljo62 as "DV via NPQ"
+                       # and pjoto62/pjoo62 as "DV via CPQ".
                        "occ2_origin_nonemp", "occstat_origin_nonemp",
                        "occ2_origin_unemp", "occ2_origin_jobchange",
                        "occ2_origin")
@@ -2757,25 +542,10 @@ ENTRANT_TEST_COLS <- c("enrolled_in_course",
 ENTRANT_ROUTED_MAX_CONTINUING <- 10
 ENTRANT_ROUTED_MIN_RATIO      <- 5
 
-# v21.14g. A COALESCED COLUMN INHERITS ITS COMPONENTS' ROUTING, and the
-# ratio test alone will not see it.
-#
-# occ2_origin came back "not routed" at ratio 4.4 against a threshold of
-# 5, while occ2_origin_nonemp, one of the three sources it coalesces, is
-# ENTRANT-ONLY at 12.5% against 0.0%. The parent is 4.4x more observed for
-# entrants and missed the verdict by 0.6, because a mixture of one routed
-# and two unrouted sources sits between the two answers and a binary test
-# at a hard threshold picks a side.
-#
-# That is the same defect as the |z| < 1.96 cut in 04's sex-split block:
-# a categorical verdict read off a continuous statistic at a boundary. The
-# fix there was an indeterminate band. The fix here is better, because the
-# STRUCTURE is known: declare which columns are coalesces of which, and a
-# parent whose component is routed inherits the restriction whatever its
-# own ratio says.
-#
-# Add a row when you add a coalesce. The check is only as complete as this
-# list, which is why it prints what it checked as well as what it found.
+# A COALESCED COLUMN INHERITS ITS COMPONENTS' ROUTING, and the ratio test alone
+# will not see it. occ2_origin came back "not routed" at ratio 4.4 against a
+# threshold of 5, while occ2_origin_nonemp, one of the three sources it
+# coalesces, is ENTRANT-ONLY at 12.5% against 0.0%.
 COALESCED_PARENTS <- list(
   occ2_origin    = c("occ2_origin_unemp", "occ2_origin_nonemp",
                      "occ2_origin_jobchange"),
@@ -2796,22 +566,10 @@ KNOWN_WAVE_SHAPES <- list(
   "3-yearly (16/20/24)"  = c(16L, 20L, 24L),
   "pre-break only"       = 12:21,
   "post-break only"      = 22:24,
-  # v21.7 NOTE. These two counted 202 and 205 columns on the v21.6 run
-  # and will now count a handful or none. That is not a regression. They
-  # were absorbing the wave-24 and wave-23 RAW SOURCE columns, which are
-  # single-wave because they carry that wave's letter, and the source
-  # classifier in the sweep now removes those before the shape match
-  # runs. What is left here is a DERIVED column genuinely confined to
-  # one wave, which is the thing the entry was meant to name.
   "wave 24 only"         = 24L,
   "wave 23 only"         = 23L,
-  # v21.14c. pjoo62 and pjoo6s are collected in waves 12 to 19 and not
-  # after, so every column resting on them carries this profile. Naming it
-  # moves three columns out of the wave-hole sweep's unexplained list,
-  # where they were correct findings the first time and noise thereafter.
-  # occstat_change is here for a second reason as well: it needs an origin
-  # AND a current occupation on one row, which only the job-change route
-  # supplies, so it could not span thirteen waves even if pjoo* did.
+  # pjoo62 and pjoo6s are collected in waves 12 to 19 and not after, so every
+  # column resting on them carries this profile.
   "job-change route (12-19)" = 12:19
 )
 # Printed cap for the unexplained list. The explained ones are counted
@@ -2819,47 +577,30 @@ KNOWN_WAVE_SHAPES <- list(
 WAVE_HOLE_PRINT_N <- 40L
 
 # --- Columns that are EMPTY BY CONSTRUCTION (v21.1) ------------------
-# An all-NA column is normally a missing variable. These are the
-# exceptions: firm_size_comparable is empty on purpose, because the
-# wave-22 coverage break cannot be recoded away, and counting it as a
-# surprise in the degenerate warning dilutes the ones that are.
-# has_business_any joins the list in v21.5: ASCED has no business field
-# in the edqo* battery, so the column is empty because the CATEGORY does
-# not exist, which is a different thing from a mnemonic that failed to
-# resolve and should not be reported as one.
-# v21.46b. firm_size_comparable STAYS ON THIS LIST, and the first attempt
-# to remove it was wrong about WHEN the sweep runs. The sweep reads
-# combined_data, which is upstream of the analysis-stage restrictions
-# block where the column is filled, so at sweep time it is legitimately
-# all-NA and always will be. Removing the exemption did not add a check;
-# it added a false alarm on every run, which is the thing the exemption
-# list exists to prevent.
-#
-# THE CHECK THAT WAS WANTED LIVES WHERE THE FILL DOES. An assertion
-# immediately after the fill stops the build if the column is still empty
-# there, which is the only place the question has a meaningful answer.
+# An all-NA column is normally a missing variable. These are the exceptions:
+# firm_size_comparable is empty on purpose, because the wave-22 coverage break
+# cannot be recoded away, and counting it as a surprise in the degenerate
+# warning dilutes the ones that are. has_business_any joins the list in v21.5:
+# ASCED has no business field in the edqo* battery, so the column is empty
+# because the CATEGORY does not exist, which is a different thing from a
+# mnemonic that failed to resolve and should not be reported as one.
+# firm_size_comparable STAYS ON THIS LIST, and the first attempt to remove it
+# was wrong about WHEN the sweep runs.
 EXPECTED_EMPTY_COLS <- c(
-  # v21.14c: bncpplh is absent from this release, so its derived column
+  # bncpplh is absent from this release, so its derived column
   # cannot be anything but empty. Exempted so the sweep's warning counts
   # only columns whose emptiness is a surprise.
   "ppl_howanswered_cur", "firm_size_comparable", "has_business_any")
-# v21.32. THE NON-CASH CONDITIONALS ARE NOT EXEMPTED HERE, and that is
-# the choice rather than an omission. noncash_any, employer_childcare*
-# and the other-jobs trio may legitimately be empty if nbcmany, nbcmcca,
-# nbcmccr or nbco fail to resolve, so exempting them would be defensible.
-# But this is their FIRST build: an all-NA column here is exactly the
-# information the build is being run to obtain, and the sweep's warning
-# is the fastest way to see it. Move any of them into this vector on the
-# NEXT build, once the presence report has said which are genuinely
-# absent from the release; leaving the exemption in place before that
-# would suppress the finding on the one run that can produce it.
+# THE NON-CASH CONDITIONALS ARE NOT EXEMPTED HERE, and that is the choice
+# rather than an omission. noncash_any, employer_childcare* and the other-jobs
+# trio may legitimately be empty if nbcmany, nbcmcca, nbcmccr or nbco fail to
+# resolve, so exempting them would be defensible.
 
 # --- Degenerate-column audit (v19) -----------------------------------
-# Any derived indicator that is constant across the whole panel is
-# almost always an absent mnemonic rather than a finding:
-# has_business_any read exactly 0 across 134,131 person-waves because
-# edqobc resolves to nothing and coalesce(NA == 1, FALSE) is FALSE.
-# These columns are checked after combination and reported by name.
+# Any derived indicator that is constant across the whole panel is almost
+# always an absent mnemonic rather than a finding: has_business_any read
+# exactly 0 across 134,131 person-waves because edqobc resolves to nothing and
+# coalesce(NA == 1, FALSE) is FALSE.
 DEGENERATE_CHECK_COLS <- c(
   "has_nursing_any", "has_nursing_strict",
   "has_teaching_any", "has_business_any",
@@ -2868,91 +609,41 @@ DEGENERATE_CHECK_COLS <- c(
   "training_self_funded", "training_self_funded_z",
   "training_aim_general", "training_aim_current",
   "training_aim_future", "in_wealth_module",
-  # v21.48. Constant 0 here would mean jttrdk and jttrrf resolved and never
+  # Constant 0 here would mean jttrdk and jttrrf resolved and never
   # fired over thirteen waves, which is likelier a coding problem than a
   # population that always knew why it trained.
   "training_aim_nonresponse",
-  # v21.6. jttpewt_any and jttpeot_any cannot be all-NA by construction,
+  # jttpewt_any and jttpeot_any cannot be all-NA by construction,
   # so a mnemonic that fails to resolve shows up here as a constant zero
   # and nowhere else. training_module_asked constant at 1 means the gate
   # collapsed to its fallback and is not gating anything.
   "training_module_asked", "training_any_reported",
   "jttpewt_any", "jttpeot_any", "jttpewt_obs", "jttpeot_obs",
   "birth_undated", "preg_undated",
-  # v21.32. Same reasoning as jttpewt_any: noncash_any_value cannot be
+  # Same reasoning as jttpewt_any: noncash_any_value cannot be
   # all-NA by construction, so a failure of nbcmi to resolve shows up as
   # a constant 0 and nowhere else. employer_childcare is on the list
   # because a constant here means the receipt item collapsed, and a
   # constant 0 on a rare item looks like a substantive finding.
   "noncash_any_value", "noncash_any", "employer_childcare",
-  # v21.34. THE GATE ITSELF, for the reason training_module_asked is two
-  # entries above: a gate cannot be all-NA, so its failure mode is a
-  # CONSTANT and nothing else. If nbcmany does not resolve,
-  # noncash_any_raw is empty, this column is 0 everywhere, and all three
-  # _z twins below go all-NA together. None of the four is in
-  # EXPECTED_NEW_COLUMNS, so the arrival contract would not stop either.
-  # Constant at 1 is the opposite failure and equally worth the name:
-  # it means the gate is admitting everyone and gating nothing, which
-  # leaves the _z columns identical to the ungated ones under a name
-  # that says they are not.
   "noncash_module_asked",
   "birth_quarter_orphan", "preg_quarter_orphan",
-  # v21.9: renamed to earnings_total_includes_business and kept on the
-  # watch list under the new name. It is constant at 1 BY CONSTRUCTION
-  # and belongs in EXPECTED_CONSTANT_COLS below, not in a defect list;
-  # it is watched here only so that a wave where the business mnemonic
-  # FAILS to resolve reports by name instead of moving the constant
-  # quietly to 0.98.
   "earnings_total_includes_business", "fy_business_income_nonzero",
   "fy_benefits", "real_fy_benefits", "total_unpaid_hours_capped"
 )
 
-# v21.9. THE SAME IDEA FOR CONSTANTS. EXPECTED_EMPTY_COLS exempts the
-# columns that are all-NA by design; nothing exempted the columns that
-# are CONSTANT by design, so all four of them arrived in the v21.8
-# warning as defects. Every one is a provenance or reconciliation flag
-# whose constant value is the result it exists to report:
-#
-#   earnings_total_includes_business  1 everywhere because the business
-#       mnemonic resolves in every wave on this window, so
-#       fy_earnings_total never fell back to wages alone. A 0 anywhere
-#       here would be the finding.
-#   earnings_source_flag  inc_salary_sacrifice everywhere because wsfes
-#       exists from wave 10 and this panel starts at 12. Any other value
-#       would mean a wave lost the salary-sacrifice-inclusive measure.
-#   birth_q_declined_dated / preg_q_declined_dated  0 everywhere because
-#       no person-wave both ticks the cannot-say box AND carries a
-#       quarter. That is the v18 double-coding bug, and 0 is the proof it
-#       is fixed. Non-zero here would reopen it.
-#
-# These are still SCANNED and still PRINTED; they are excluded from the
-# warning count only. A constant that is expected is a passed test, and a
-# passed test reported as a defect is how a warning stops being read.
-# What is NOT on this list: anything whose constant value would be a
-# surprise. Add a name here only with the reason it cannot vary.
+# Columns that are constant by construction, exempt from the degenerate-column
+# audit.
 EXPECTED_CONSTANT_COLS <- c(
   "earnings_total_includes_business", "earnings_source_flag",
   "birth_q_declined_dated", "preg_q_declined_dated",
-  # v21.48a. The one entry that CAN vary, so it bends the rule above. On
-  # the 1 October run no trainee refused the aim battery in 36,648
-  # person-waves, and the flag is present in all thirteen waves, so its
-  # 0 is a measured zero and the finding the column exists to report.
-  # The defect the sweep exists to catch, an absent mnemonic, would show
-  # as all-NA, which this list does not exempt.
+  # The one entry that CAN vary, so it bends the rule above.
   "training_aim_refused_raw"
 )
 
 # --- E6 against the place items (v21.7) ------------------------------
 # jttrwrk is the gate question and the four place-and-time items are the
 # follow-ups, so a mention of any follow-up implies a yes on the gate.
-# The reverse does not hold: training can be reported at the gate and
-# then placed nowhere the four items cover, which is a real answer and
-# not a contradiction.
-#
-# The check reads the _raw columns, not the derived _any pair. The
-# derived pair coalesces a missing follow-up to zero, which would turn
-# every unanswered follow-up into apparent agreement and leave the check
-# unable to fail.
 TRAINING_GATE_RAW  <- "jttrwrk_raw"
 TRAINING_PLACE_RAW <- c("jttpewt_raw", "jttpeot_raw",
                         "jttopwt_raw", "jttopot_raw")
@@ -2964,18 +655,14 @@ TRAINING_E6_CONTRADICTION_MAX <- 0.005
 
 # Above this observed rate among the NON-EMPLOYED WHO WERE ASKED, the
 # structural zero stops being a true zero and becomes a downward-biased
-# imputation. jttpewt is a past-twelve-months item and employment is a
-# status at interview, so a non-employed person-wave CAN legitimately
-# carry workplace training; the question is how often, and it has to be
-# measured rather than assumed.
+# imputation. jttpewt is a past-twelve-months item and employment is a status
+# at interview, so a non-employed person-wave CAN legitimately carry workplace
+# training; the question is how often, and it has to be measured rather than
+# assumed.
 TRAINING_STRUCTURAL_ZERO_MAX <- 0.01
 
-# v21.48. Ceiling on the share of person-waves, among those where the aim
-# battery's don't-know and refused flags are observed, that mention
-# either. Not knowing or refusing to say what the training was for should
-# be rare. A share near the whole battery means the == 1 rule is reading
-# "not mentioned" as "mentioned", and the aim fix would then blank the
-# aims for almost every trainee. The build stops above this.
+# Ceiling on the share of person-waves, among those where the aim battery's
+# don't-know and refused flags are observed, that mention either.
 TRAINING_AIM_NONRESPONSE_MAX <- 0.05
 
 JOBEXIT_STEMS <- c("jbmplej", "jbmploj", "jbmpgj")   # v21.47: % chance items, C25-C27
@@ -3001,20 +688,20 @@ DEPRECATED_V17 <- c(
   had_birth_this_wave = "had_pregnancy_this_wave or had_child_this_wave"
 )
 
-# v21: hwsupei is a household aggregate, so a column called
+# hwsupei is a household aggregate, so a column called
 # super_balance sitting beside person_id invites exactly the individual
 # comparison the data cannot support. Renamed rather than annotated.
 DEPRECATED_V21 <- c(
   super_balance = paste("hh_super_balance (hwsupei is a HOUSEHOLD aggregate;",
                         "there is no individual superannuation comparison)"),
-  # v21.5: removed rather than repaired. ujljryr is absent from the
+  # removed rather than repaired. ujljryr is absent from the
   # release, the nearest real item is NPQ and so entrant-only, and the
   # quantity is already in years_unemployed for about 95% of
   # person-waves.
   years_unemp_since_school = "years_unemployed (from the ehtuj History DV)"
 )
 
-# v21.9: the column is constant at 1 by construction and correctly so,
+# the column is constant at 1 by construction and correctly so,
 # but "has_business" reads as a fact about the person and records a fact
 # about the measure. Renamed rather than annotated, for the same reason
 # super_balance was: a misleading name sitting next to person_id gets
@@ -3028,28 +715,17 @@ DEPRECATED_V219 <- c(
     "the old name was ambiguous between them.")
 )
 
-# v21.24. The alop rename. paid_family_leave_days named a quantity the
-# dictionary does not describe: alop aggregates maternity, paternity,
-# bereavement, family AND carers leave, so four of its five components
-# have nothing to do with a birth. Registered so a downstream script
-# still asking for the old name is stopped rather than silently given
-# NA by any_of().
+# Deprecated names: paid_family_leave_days is now paid_nonannual_leave_days,
+# because alop counts all paid non-annual leave.
 DEPRECATED_V2124 <- c(paid_family_leave_days = "paid_nonannual_leave_days")
 
 DEPRECATED_NAMES <- c(DEPRECATED_V17, DEPRECATED_V21, DEPRECATED_V219,
                       DEPRECATED_V2124)
 
-# v20: the hard-coded call-site list is REMOVED. Every line number in
-# it had drifted by three to five lines by the v19 rebuild, and it
-# missed pre_analysis_diagnostics.R entirely (four sites). A list of
-# line numbers maintained by hand alongside a grep that computes the
-# same thing is a second source of truth that can only rot. The live
-# scan at the end of this file is now the record.
-
 check_deprecated_usage <- function(paths,
                                    deprecated = names(DEPRECATED_NAMES),
                                    halt = TRUE, roots = NULL) {
-  # v21.1: report a path relative to the scan root rather than a
+  # report a path relative to the scan root rather than a
   # basename. The v21 log listed 00_load_hilda.R three times with three
   # sets of line numbers, because three directories hold a copy and
   # basename() collapsed them into one apparently self-contradictory row.
@@ -3064,12 +740,6 @@ check_deprecated_usage <- function(paths,
   }
   paths <- paths[file.exists(paths)]
   hits <- list()
-  # v21: matching on a fixed string was safe while every deprecated name
-  # was replaced by something that did not contain it. super_balance ->
-  # hh_super_balance is not, and a fixed-string grep reports every
-  # correct use of the new name as a violation. R identifiers are
-  # letters, digits, dot and underscore, so those characters bound the
-  # match on either side.
   .bound <- function(d)
     paste0("(^|[^A-Za-z0-9._])", gsub("([.\\\\])", "\\\\\\1", d),
            "($|[^A-Za-z0-9._])")
@@ -3104,21 +774,16 @@ check_deprecated_usage <- function(paths,
 .v17_presence$qcode <- list()
 
 # --- v21: facts determined inside process_all_waves and needed after it
-# The superannuation household-versus-individual determination is made
-# from the data in the post-combination diagnostics, which run inside
-# the function. The restriction block outside it needs the answer, and
-# an environment is the honest way to carry it rather than recomputing
-# the same join twice and risking the two disagreeing.
 .v21_facts <- new.env(parent = emptyenv())
 .v21_facts$super_partner_identical <- NA_real_
 .v21_facts$super_couple_waves      <- NA_integer_
-# v21.1: which waves actually ran this session. Every per-wave audit is
+# which waves actually ran this session. Every per-wave audit is
 # written by process_wave_complete(), and a wave restored from checkpoint
 # never calls it, so without this the audits cannot tell "absent from the
 # release" from "not looked at today".
 .v21_facts$waves_processed          <- integer(0)
 .v21_facts$waves_cached             <- integer(0)
-# v21.45: set inside process_all_waves so the fingerprint block can name
+# set inside process_all_waves so the fingerprint block can name
 # the cache state the panel was built under without re-deriving it.
 .v21_facts$force_reextract          <- NA
 .v21_facts$checkpoint_version       <- NA_character_
@@ -3141,12 +806,6 @@ pick_first_numeric <- function(data, v, stems, zero_valid = TRUE,
 }
 
 # VARIABLE MAP (shared by the processor and the checkpoint hash)
-# =====================================================================
-# v10: extracted from process_wave_complete(). It is now defined ONCE
-# and used in two places, so the map the loader reads and the map the
-# checkpoint hash fingerprints cannot drift apart. Anything that
-# changes WHICH variables are read therefore invalidates the cache
-# automatically.
 get_wave_vars <- function(wave_letter) {
   
   v <- list(
@@ -3161,64 +820,13 @@ get_wave_vars <- function(wave_letter) {
     # Employment
     esdtl = paste0(wave_letter, "esdtl"),
     wscei = paste0(wave_letter, "wscei"),
-    # v21.23. THE SALARY-SACRIFICE ASYMMETRY, and it runs the wrong way
-    # for this paper.
-    #
-    # The loader reads wsfes for the FINANCIAL-YEAR measure, which
-    # INCLUDES salary sacrifice, and wscei for the CURRENT one, which
-    # does not. The hourly wage - the paper's main outcome - is built on
-    # the current measure. So the two earnings concepts in this panel
-    # disagree about whether sacrificed income is income.
-    #
-    # WHY IT IS NOT NEUTRAL HERE. Salary sacrifice is overwhelmingly
-    # superannuation, concentrated in higher-paying and public-sector
-    # jobs, and it is a CHOICE that households commonly stop making when
-    # income falls. A mother who stops sacrificing at k = 0 shows a RISE
-    # in wscei with no change in total compensation, so the birth-wave
-    # coefficient is biased toward zero. That is a mechanical bias in the
-    # direction that UNDERSTATES the penalty, which is the direction a
-    # referee will not forgive.
-    #
-    # wsces is the same variable including sacrifice, waves 10-24, so it
-    # spans this window entirely. Read as a SECOND column rather than a
-    # replacement: the difference between them is the sacrificed amount,
-    # which is itself measurable and worth reporting, and the published
-    # series stays on wscei.
+    # THE SALARY-SACRIFICE ASYMMETRY, and it runs the wrong way for this paper.
     wsces = paste0(wave_letter, "wsces"),   # current, all jobs, INC sacrifice
-    #
-    # And the imputation flags. The loader carries bnfpplh for parental
-    # leave and has nothing equivalent for the MAIN OUTCOME. wscef flags
-    # the base measure, wscsf the sacrifice-inclusive one, wsfef the
-    # financial-year one. HILDA imputes a material share of wage values
-    # and a design cannot report robustness to imputation without them.
+    # Imputation flags for the main outcome.
     wscef = paste0(wave_letter, "wscef"),   # imputation flag, wscei
     wscsf = paste0(wave_letter, "wscsf"),   # imputation flag, wsces
     wsfef = paste0(wave_letter, "wsfef"),   # imputation flag, wsfei
-    #
-    # v21.32. THE THIRD COMPONENT OF COMPENSATION, and the only one this
-    # loader had never read.
-    #
-    # Three things sit outside wscei. Business income is documented and
-    # carried (5.20% of men's and 3.39% of women's person-waves have it
-    # with zero wages). Salary sacrifice was fixed at v21.23. Employer
-    # non-cash benefits were read nowhere, and the omission survived
-    # three separate audits because nothing on the panel referred to
-    # them, which is the failure mode a missing variable has and a wrong
-    # one does not.
-    #
-    # nbcm is the DV weekly value of non-cash benefits in the CURRENT
-    # MAIN JOB: motor vehicle, telephone, computer, car park,
-    # low-interest loans, shares, superannuation, housing rent and child
-    # care. nbcmi is the imputed version and nbcmf the flag, exactly the
-    # pre/post/flag structure of Table 4.24, and all three run waves 10
-    # to 24, so W12-W24 is covered end to end.
-    #
-    # WHY THE DIRECTION MATTERS. Motor vehicle, car park, telephone and
-    # computer concentrate in higher-status jobs, which is where fathers
-    # are. Omitting them plausibly UNDERSTATES the father-mother gap,
-    # the same direction as the sacrifice bias v21.23 corrected. The
-    # magnitude is unknown and could be small; until this build nothing
-    # measured it, which is the part that is not defensible.
+    # THE THIRD COMPONENT OF COMPENSATION: employer non-cash benefits.
     nbcm    = paste0(wave_letter, "nbcm"),    # weekly value, main job, pre-imp
     nbcmi   = paste0(wave_letter, "nbcmi"),   # same, imputed
     nbcmf   = paste0(wave_letter, "nbcmf"),   # imputation flag
@@ -3227,33 +835,17 @@ get_wave_vars <- function(wave_letter) {
     # verified; noncash_any_value below derives the same margin from the
     # DV and does not depend on it resolving.
     nbcmany = paste0(wave_letter, "nbcmany"), # has any non-cash benefit
-    #
-    # THE BASE MISMATCH, which the Stage 6 list does not close. wscei is
-    # ALL JOBS and nbcm is the MAIN JOB, so wscei + nbcmi is a numerator
-    # assembled from two different bases. That is the same class of
-    # error as reading tifditp without tifditn: not censoring, a wrong
-    # value. nbco is the other-jobs counterpart with the same trio, so
-    # the three are read and weekly_compensation uses the sum.
-    #
-    # It is a SMALL correction - a second job with non-cash benefits is
-    # rare - and it is read anyway, because the alternative is a column
-    # called compensation that quietly is not one.
+    # THE BASE MISMATCH, which the Stage 6 list does not close. wscei is ALL
+    # JOBS and nbcm is the MAIN JOB, so wscei + nbcmi is a numerator assembled
+    # from two different bases. That is the same class of error as reading
+    # tifditp without tifditn: not censoring, a wrong value. nbco is the
+    # other-jobs counterpart with the same trio, so the three are read and
+    # weekly_compensation uses the sum.
     nbco    = paste0(wave_letter, "nbco"),    # weekly value, other jobs
     nbcoi   = paste0(wave_letter, "nbcoi"),   # same, imputed
     nbcof   = paste0(wave_letter, "nbcof"),   # imputation flag
-    #
-    # EMPLOYER CHILD CARE: the one item in this batch that is directly on
-    # topic rather than a compensation correction. Amount and receipt, a
-    # labour-supply constraint measured at the individual level, and the
-    # thing that should move around a birth if anything here does.
-    #
-    # Its cash value is also where the valuation is weakest. A dollar of
-    # employer child care relaxes the recipient's constraint set by more
-    # than a dollar of wages does, so the amount is a LOWER BOUND on the
-    # effect and the receipt indicator is the cleaner object. State that
-    # as a limitation; do not try to correct it with an equivalence
-    # scale, which is a household-poverty instrument and has no place in
-    # an individual wage differential.
+    # EMPLOYER CHILD CARE: the one item in this batch that is directly on topic
+    # rather than a compensation correction.
     nbcmcca = paste0(wave_letter, "nbcmcca"), # employer child care, amount
     nbcmccr = paste0(wave_letter, "nbcmccr"), # employer child care, receipt
     jbhruc = paste0(wave_letter, "jbhruc"),  # Hours/week usually worked, ALL JOBS
@@ -3272,79 +864,31 @@ get_wave_vars <- function(wave_letter) {
     # primary/secondary income test, which is on total income and not
     # on wages alone.
     bnfip   = paste0(wave_letter, "bnfip"),   # FY Australian public transfers
-    # v21.26. THE p/n PAIR RULE, WHICH THIS LOADER ALREADY APPLIES TO
-    # BUSINESS INCOME AND DID NOT APPLY HERE.
-    #
-    # HILDA User Training 2025, slide 46, and the manual section 3.11:
-    # variables that can legitimately go negative are supplied as TWO
-    # columns, a positive one and a negative one holding the ABSOLUTE
-    # value, and the true figure is p MINUS n. The manual's Figure 4.7
-    # states it for exactly these: "FY disposable total income
-    # (=_tifditp - _tifditn)", "FY gross regular income (= _tifefp -
-    # _tifefn)".
-    #
-    # This file gets it right for bifip/bifin and says so at length in
-    # its own header: summing would record a $7,125 loss as +$7,125. It
-    # then read tifditp, tifefp and hifditp alone.
-    #
-    # THE CONSEQUENCE IS NOT CENSORING, IT IS A WRONG VALUE. A person
-    # with -$20,000 disposable income has tifditp = 0 and tifditn =
-    # 20000, and the loader recorded zero. I wrote in v21.25 that these
-    # were "positive values only" and therefore censored; the dictionary
-    # label says "Positive values" because it is the positive HALF of a
-    # pair, not because negatives were dropped. The true value is
-    # recoverable from a column sitting next to it.
-    #
-    # This matters here specifically: self-employment among mothers
-    # trebles after the birth, and a loss-making business is precisely
-    # the case that goes negative.
+    # THE p/n PAIR RULE: the positive and negative halves are read together, as
+    # for business income.
     tifditn = paste0(wave_letter, "tifditn"),
     tifefn  = paste0(wave_letter, "tifefn"),
     hifditn = paste0(wave_letter, "hifditn"),
     tifditp = paste0(wave_letter, "tifditp"), # FY total income, disposable, +ve
     tifefp  = paste0(wave_letter, "tifefp"),  # FY total income, gross, +ve
     hifditp = paste0(wave_letter, "hifditp"), # HH FY disposable income, +ve
-    # v21.27. THE FOURTH ONE. hifefp is the household counterpart of
-    # tifefp and its own comment said "+ve", which is the reading the
-    # training deck rules out: it is the positive HALF of a pair, and
-    # Figure 4.7 gives the household model the same p/n structure as the
-    # person-level one. An audit of every p-suffix mnemonic the loader
-    # maps found this as the only remaining case with an unread twin
-    # among the genuine pairs; the other p endings in the map (alop,
-    # lesep, hhwtrp and so on) are coincidental letters, not suffixes.
     hifefn  = paste0(wave_letter, "hifefn"),
     hifefp  = paste0(wave_letter, "hifefp"),  # HH FY gross regular, p half
     
     # ---- v3: employment-history decomposition ----
-    # HILDA's history stocks partition time since leaving full-time
-    # education:
-    #   ehtse  time since leaving FT education   [THE DENOMINATOR]
-    #   ehtjb  time in paid work                 (already mapped above)
-    #   ehtuj  time unemployed AND looking for work
-    #   ehto   time not working and NOT looking (the OLF component)
-    #   ehttot NPQ:A28 manual total, cross-check only
-    # Identity: ehtse ~ ehtjb + ehtuj + ehto. ehtse is NOT a
-    # self-employment stock; the "se" is "since education". There is no
-    # self-employment variable in this family.
-    # ehto is the margin that matters for mothers: their interruption is
-    # overwhelmingly out-of-labour-force time, not unemployment. Using
-    # ehtuj alone measures unemployment, which is only weakly gendered
-    # and produced a misleadingly ungendered interruption rate in v2.
-    #
-    # Provenance caveat: the source items are NPQ (A14c1/A14c2, with
-    # D3c1/D3c2 at wave 1 and A26/A28 at the wave 11, 19 and 24
-    # refreshers), i.e. a retrospective self-report taken at panel entry
-    # and then rolled forward as a History variable. Recall error in the
-    # base stock is a person-level constant, absorbed by person fixed
-    # effects, but it does contaminate cross-person LEVEL comparisons and
-    # differs by entry cohort. Prefer the within-person year-on-year
-    # CHANGES built below (d_olf_years etc.) over the levels.
+    # HILDA's history stocks partition time since leaving full-time education:
+    # ehtse time since leaving FT education [THE DENOMINATOR] ehtjb time in
+    # paid work (already mapped above) ehtuj time unemployed AND looking for
+    # work ehto time not working and NOT looking (the OLF component) ehttot
+    # NPQ:A28 manual total, cross-check only Identity: ehtse ~ ehtjb + ehtuj +
+    # ehto. ehtse is NOT a self-employment stock; the "se" is "since
+    # education".
     ehtse   = paste0(wave_letter, "ehtse"),   # Time since FT education (DENOM)
     ehtuj   = paste0(wave_letter, "ehtuj"),   # Total years unemployed, looking
     ehto    = paste0(wave_letter, "ehto"),    # Total years not working, not looking
     ehttot  = paste0(wave_letter, "ehttot"),  # Total years since leaving FT education
     alup    = paste0(wave_letter, "alup"),    # Days of unpaid leave, last 12 months (W5+)
-    # v21.5: ujljryr removed. Absent from the release, and the quantity
+    # ujljryr removed. Absent from the release, and the quantity
     # is already in years_unemployed from the ehtuj History DV.
     
     # ---- v6: main-job hours (all-jobs hours is jbhruc, mapped above) ----
@@ -3397,7 +941,7 @@ get_wave_vars <- function(wave_letter) {
     edqotc = paste0(wave_letter, "edqotc"),   # Technical certificate obtained
     edqonq = paste0(wave_letter, "edqonq"),   # Nursing qualification obtained
     edqotq = paste0(wave_letter, "edqotq"),   # Teaching qualification obtained
-    # v21.5: edqobc removed. ASCED has no business field in the edqo*
+    # edqobc removed. ASCED has no business field in the edqo*
     # battery, so this was never going to resolve. See the header.
     edqosh = paste0(wave_letter, "edqosh"),   # Secondary school highest obtained
     edqosl = paste0(wave_letter, "edqosl"),   # Secondary school lower obtained 
@@ -3433,7 +977,7 @@ get_wave_vars <- function(wave_letter) {
     jttopwt  = paste0(wave_letter, "jttopwt"),   # Job-related training at some other place - during paid work time
     jttpeot  = paste0(wave_letter, "jttpeot"),   # Job-related training at place of employment - in your own time
     jttpewt  = paste0(wave_letter, "jttpewt"),    # Job-related training at place of employment - during paid work time
-    # v21.6. E6, the gate the whole module hangs off. Everything above is
+    # E6, the gate the whole module hangs off. Everything above is
     # asked only of respondents who answer this one, so its missingness
     # is the difference between "did not train" and "was never asked",
     # and without it the seven items above cannot tell the two apart.
@@ -3493,7 +1037,7 @@ get_wave_vars <- function(wave_letter) {
     tcr25   = paste0(wave_letter, "tcr25"),      # Same, aged 25+
     
     # Own non-resident children by age group (DV — all waves)
-    # v21.5: tcn*, not tcnr*. The total IS tcnr, above, but HILDA drops
+    # tcn*, not tcnr*. The total IS tcnr, above, but HILDA drops
     # the r for the age bands. All four are thirteen waves at 74.9%.
     tcn04   = paste0(wave_letter, "tcn04"),      # Non-resident own children aged 0-4
     tcn514  = paste0(wave_letter, "tcn514"),     # Same, aged 5-14
@@ -3531,7 +1075,7 @@ get_wave_vars <- function(wave_letter) {
     hhpxid  = paste0(wave_letter, "hhpxid"),     # Partner's cross-wave person ID (direct link)
     
     # ---- NEW: Job satisfaction & workplace quality ----
-    # v21.5: jbmsall, not josat. "C33f Overall job satisfaction",
+    # jbmsall, not josat. "C33f Overall job satisfaction",
     # thirteen waves, asked of the employed.
     jbmsall = paste0(wave_letter, "jbmsall"),     # Overall job satisfaction
     jompf   = paste0(wave_letter, "jompf"),       # "I get paid fairly for things I do"
@@ -3589,70 +1133,6 @@ get_wave_vars <- function(wave_letter) {
     # -----------------------------------------------------------------
     # CANDIDATES FOR THE NEXT REBUILD (v21.2). Confirmed present in all
     # thirteen waves by 01_discovery_extended.R revision 3 unless noted.
-    # Adding any one of them re-reads every wave, so they go in TOGETHER
-    # or not at all. Nothing here is in the map yet.
-    #
-    #   edccenr  CPQ:A17b currently enrolled. The continuing-person
-    #            counterpart to edcqen below; see the routing test in
-    #            the restriction block. Read these two together or the
-    #            enrolment series describes new entrants only.
-    #   edcqtyp  CPQ:A17c/NPQ:A22 studying full or part time.
-    #   wscplre  whether paid parental leave was included in the wages
-    #   wsfplre  already reported, and in FY income. These two resolve
-    #            an ambiguity INSIDE the existing outcome rather than
-    #            adding a covariate, which makes them the highest value
-    #            of the set for the earnings design.
-    #   jowppml  workplace entitlement: paid maternity leave
-    #   jowpppl  workplace entitlement: paid paternity leave
-    #   bncppl   PPL received, latest payment amount, and
-    #   bncpplw  weeks covered; bnfppl and bnfpplw are the FY versions.
-    #   alop     DV: days of paid family leave in the last 12 months.
-    #   jttrhgs  the six E12 training-aim branches not yet read:
-    #   jttrmps  get started in the job, maintain professional status,
-    #   jttrhsc  health and safety, other, don't know, refused.
-    #   jttros
-    #   lfmew*   weeks and months employed per financial year, 2000/01
-    #   lfmem*   to 2012/13, eleven waves, with lfneh* the unemployment
-    #            arm. The only part-year history in the release, and a
-    #            BASE STOCK item: the battery ENDS at 2012/13, which is
-    #            wave 13 of this window, so it cannot touch the FTE
-    #            weight for waves 14 to 24. CPQ-routed, so missing for
-    #            entrants, and its labels carry three variants each;
-    #            confirm the financial YEAR does not move across them
-    #            before pooling anything.
-    #
-    # Added after the revision 5 and 6 discovery runs. Comments only, so
-    # the map hash is untouched and no rebuild is triggered by reading
-    # this.
-    #
-    #   ehtseha  NPQ:A27a how the time since leaving education was
-    #            answered, in years or in months. The provenance flag for
-    #            years_since_education, which is the denominator of
-    #            olf_share. The experience path already reports
-    #            pct_mincer_proxy by sex and parenthood on exactly this
-    #            logic; the denominator has no equivalent, and a
-    #            systematic difference in how men and recent leavers
-    #            answer is measurement sitting inside a ratio the design
-    #            leans on. NPQ-routed, which for a base-stock provenance
-    #            flag is the right shape: one observation, in the wave
-    #            the stock was reported.
-    #   jowpptw  SCQ:D3c workplace entitlement, permanent part-time. The
-    #            third item of the D3 battery whose other two are already
-    #            listed above. Availability rather than take-up, so it
-    #            speaks to the hours margin rather than to leave.
-    #
-    #   THE ORIGIN OCCUPATION OF A MOVE. jbmo62 and jbmo6s are already
-    #   read and give the CURRENT job at two digits and on AUSEI06. What
-    #   the panel cannot see is where a mover came FROM, which is the
-    #   quantity the occupational-downgrade claim is about. Both are
-    #   conditional on a transition, so the sample is not the panel, and
-    #   the A6 coding shift still forces a wave interaction.
-    #
-    #   pjoo62   CPQ:C52 previous job where the job changed, two digits
-    #   pjoo6s   and AUSEI06. Eight waves.
-    #   ujljo62  NPQ:D29 last job where not currently in paid work, two
-    #   ujljo6s  digits and AUSEI06. Thirteen waves, but DV-via-NPQ, so
-    #            check the routing before treating it as a full series.
     # -----------------------------------------------------------------
     edcqen   = paste0(wave_letter, "edcqen"),    # currently enrolled in a course
     edfts    = paste0(wave_letter, "edfts"),     # DV: full-time student
@@ -3660,14 +1140,14 @@ get_wave_vars <- function(wave_letter) {
     jttrdsg  = paste0(wave_letter, "jttrdsg"),   # aim: develop skills generally
     jttrisc  = paste0(wave_letter, "jttrisc"),   # aim: improve skills, current job
     jttrpfj  = paste0(wave_letter, "jttrpfj"),   # aim: prepare for a future job
-    # v21.21. THE REST OF THE E12 AIM BATTERY. 01's discovery run found
+    # THE REST OF THE E12 AIM BATTERY. 01's discovery run found
     # six further branches present in all thirteen waves and the loader
     # read four. The three substantive ones are added here; jttros,
     # jttrdk and jttrrf are other/don't-know/refused and carry no aim.
     jttrhgs  = paste0(wave_letter, "jttrhgs"),   # aim: help getting started
     jttrmps  = paste0(wave_letter, "jttrmps"),   # aim: maintain professional status
     jttrhsc  = paste0(wave_letter, "jttrhsc"),   # aim: health and safety
-    # v21.48. Don't know and refused on the same battery, read so that a
+    # Don't know and refused on the same battery, read so that a
     # trainee who could not say what the training was for is missing on
     # the aims rather than zero on all six. jttros, "other", stays unread:
     # a zero on a listed aim is correct for a trainee whose aim was
@@ -3682,60 +1162,16 @@ get_wave_vars <- function(wave_letter) {
     jbmo6s   = paste0(wave_letter, "jbmo6s"),
     
     # ---- v21.12 BATCH ONE: the section-8 additions -------------------
-    # Added together, in ONE rebuild, because the cache invalidates on the
-    # map and a second pass would cost thirteen more waves. Every column
-    # they produce is declared in EXPECTED_NEW_COLUMNS, so an omission at
-    # any of the five silent edit sites stops the build by name.
-    #
-    # NOTHING HERE IS RECODED ON FAITH. The binary items arrive as _raw
-    # and a coding audit after combination reports their code sets per
-    # wave, the way the training items are handled. Read that block before
-    # any of these enters a specification.
-    #
-    # (a) IS PAID PARENTAL LEAVE ALREADY INSIDE THE EARNINGS MEASURE?
-    #     The highest-value pair in the whole discovery output, because it
-    #     resolves an ambiguity INSIDE the outcome rather than adding a
-    #     covariate. If PPL sits inside wscei or wsfes for some mothers
-    #     and outside for others, earnings at k = 0 is not one quantity
-    #     across mothers and part of the birth-wave coefficient is a
-    #     reporting convention.
     wscplre  = paste0(wave_letter, "wscplre"),   # F30d PPL inside current wages
     wsfplre  = paste0(wave_letter, "wsfplre"),   # F61e PPL inside FY income
-    #
-    # v21.15. THE MANUAL SAYS I MAPPED THE WRONG HALF OF THIS FAMILY.
-    #
-    # HILDA-User-Manual-Release-24.0, Table 4.24 and the salary-sacrifice
-    # table, gives the convention for exactly this kind of indicator:
-    #   _sscmrei, _sscmref   salary sacrifice reported earlier, current
-    #                        main job [imputed] (post-imputed, flag)
-    #   _ssfarei, _ssfaref   the same, financial year
-    # and the imputation section states it outright: "The Nearest
-    # Neighbour Regression method (using logistic regression) was then
-    # used to impute WHETHER SOMEONE INCLUDED THESE AMOUNTS in their
-    # reporting of wages and salaries."
-    #
-    # So the "reported earlier" family runs base / base+i / base+f, and
-    # wscplre and wsfplre are the PRE-IMPUTED members. That is why they
-    # came back observed on 0.1-0.2% and 0.7-1.5% of person-waves: the
-    # pre-imputed version is non-missing only where the respondent
-    # actually answered, and HILDA imputes the rest precisely because
-    # the raw item is so sparse.
-    #
-    # The post-imputed versions are what a design should read, with the
-    # flag beside them so imputed cases can be excluded or split. This is
-    # the item I called the reason not to defer the batch, and I mapped
-    # the sparse half of it.
+    # Post-imputed versions, per Table 4.24 of the Release 24 manual.
     wscplrei = paste0(wave_letter, "wscplrei"),  # post-imputed
     wscplref = paste0(wave_letter, "wscplref"),  # imputation flag
     wsfplrei = paste0(wave_letter, "wsfplrei"),
     wsfplref = paste0(wave_letter, "wsfplref"),
-    #
-    # (b) LEAVE AGAINST SEPARATION AT THE BIRTH WAVE. A mother on paid
-    #     leave and still attached to her employer is a different
-    #     observation from one who separated, and the panel cannot
-    #     currently tell them apart. This is what turns the
-    #     employed-or-on-leave estimand from a proxy on
-    #     nlf_reason_maternity into a measured one.
+    # (b) LEAVE AGAINST SEPARATION AT THE BIRTH WAVE. A mother on paid leave
+    # and still attached to her employer is a different observation from one
+    # who separated, and the panel cannot currently tell them apart.
     jowppml  = paste0(wave_letter, "jowppml"),   # SCQ:D3a paid maternity entitlement
     jowpppl  = paste0(wave_letter, "jowpppl"),   # SCQ:D3b paid paternity entitlement
     bncppl   = paste0(wave_letter, "bncppl"),    # F30a PPL received, current
@@ -3743,61 +1179,16 @@ get_wave_vars <- function(wave_letter) {
     bncpplw  = paste0(wave_letter, "bncpplw"),   # F30c weeks that payment covered
     bnfppl   = paste0(wave_letter, "bnfppl"),    # F61a PPL received, financial year
     bnfppla  = paste0(wave_letter, "bnfppla"),   # F61c annual amount
-    # v21.13. THE HOW-ANSWERED FLAG, and it should have been in the first
-    # batch. HILDA's income block carries a companion for each receipt
-    # item recording whether the value was SELF-REPORTED, imputed, or
-    # derived. ppl_received_fy landed on 13.3% of person-waves, roughly
-    # ten times what the birth rate supports, and an imputation-inclusive
-    # receipt flag is the likeliest explanation. Without this column the
-    # rate cannot be diagnosed, only doubted.
+    # THE HOW-ANSWERED FLAG for each receipt item.
     bnfpplh  = paste0(wave_letter, "bnfpplh"),   # F61cd how answered, FY
-    # v21.14. THE INTERVIEW DATE, and it does more than date a birth.
-    #
-    # Every reference-period item in this panel is anchored on it. The
-    # training module asks about "the past 12 months", so two respondents
-    # in the same wave interviewed five months apart are answering about
-    # windows that overlap by seven months and differ by five. That has
-    # been invisible.
-    #
-    # It also bears on wave 20. The E1-to-E6 move and the pandemic are
-    # confounded there, and this adds a third thing that can be MEASURED
-    # rather than argued: if wave-20 fieldwork ran later or longer than
-    # usual, then the twelve-month window it asks about covers a
-    # different period, and part of the wave-20 step is neither the
-    # questionnaire nor behaviour but the calendar.
+    # THE INTERVIEW DATE, and it does more than date a birth. Every
+    # reference-period item in this panel is anchored on it.
     hhhqivw  = paste0(wave_letter, "hhhqivw"),   # HQ date of interview
     bncpplh  = paste0(wave_letter, "bncpplh"),   # how answered, current
     bnfpplw  = paste0(wave_letter, "bnfpplw"),   # F61b weeks received
-    # v21.24. alop IS NOT PARENTAL LEAVE. The dictionary reads:
-    #   "DV: Days of paid (maternity, paternity, bereavement, family,
-    #    carers) leave in last 12 months"
-    # Five leave types in one aggregate, four of which have nothing to do
-    # with a birth. It was mapped as "DV: days of paid family leave" and
-    # selected as paid_family_leave_days, which is closer to right than
-    # the parental-leave reading the v21.12 batch note gave it, but a
-    # design that treats it as a birth-related quantity is counting
-    # bereavement and carer's leave alongside.
-    #
-    # Kept, because total paid leave taken is a real covariate and the
-    # name now says what it is. NOT usable as a parental-leave measure:
-    # bncppl and bnfppl are that, they are verified, and 8.3 has them.
-    #
-    # THE COMPONENTS EXIST FOR PART OF THE WINDOW. aloppl separates
-    # "maternity or paternity or parental" from the rest, but only in
-    # waves 20-22, and alppwk gives paid parental leave WEEKS in waves
-    # 23-24. Neither spans W12-W24, so neither can carry an event study,
-    # and a design that used aloppl would be estimating on three waves
-    # without saying so.
+    # alop IS NOT PARENTAL LEAVE.
     alop     = paste0(wave_letter, "alop"),      # DV: days of ALL paid
-    # non-annual, non-sick leave
-    #
-    # (c) THE ORIGIN OCCUPATION OF A MOVE, per the note above. Three pairs
-    #     because the same concept is put to the two questionnaires and to
-    #     job-changers separately; read the CPQ and NPQ pair together,
-    #     since the union covers the non-employed in both groups. ALL are
-    #     conditional on a transition, so the sample is not the panel, and
-    #     the wave-22 coding shift forces an occupation-by-wave
-    #     interaction on any of them.
+    # (c) THE ORIGIN OCCUPATION OF A MOVE.
     pjoto62  = paste0(wave_letter, "pjoto62"),   # CPQ:D30 prev job if unemployed
     pjoto6s  = paste0(wave_letter, "pjoto6s"),   # ... AUSEI06 status
     ujljo62  = paste0(wave_letter, "ujljo62"),   # NPQ:D29 last job if not in work
@@ -3850,21 +1241,12 @@ get_wave_vars <- function(wave_letter) {
     fmfsch = paste0(wave_letter, "fmfsch"),
     
     # ---- v7: self-employment and business income ----
-    # Both resolve to NA_character_ until discovery has been run, in
-    # which case safe_numeric returns NA columns and the derived
-    # variables are NA throughout. A NAMED but ABSENT mnemonic is a
-    # different matter and halts the loader (see the resolution check
-    # after read_dta).
+    # Both resolve to NA_character_ until discovery has been run, in which case
+    # safe_numeric returns NA columns and the derived variables are NA
+    # throughout.
     emptype = if (is.na(V7_EMPTYPE)) NA_character_
     else paste0(wave_letter, V7_EMPTYPE),
-    # v9: INDEPENDENT cross-check on the employment-status measure.
-    # F42, "work in own business/farm/silent partner/trust beneficiary
-    # LAST FINANCIAL YEAR". Two things make it useful rather than
-    # redundant: it is a different question, so disagreement with
-    # esempdt is informative rather than a coding error; and it is on a
-    # last-financial-year basis, which matches bifip/bifin where
-    # esempdt is CURRENT status. Someone self-employed last year but an
-    # employee now has business income and no current self-employment.
+    # INDEPENDENT cross-check on the employment-status measure.
     bifhave = paste0(wave_letter, "bifhave"),
     businc  = if (all(is.na(V7_BUSINC))) NA_character_
     else paste0(wave_letter, V7_BUSINC),
@@ -3916,7 +1298,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
   # COMPLETE VARIABLE MAPPING
   # ============================
   
-  # v10: the map is built by the shared get_wave_vars() so the
+  # the map is built by the shared get_wave_vars() so the
   # checkpoint hash fingerprints exactly what the loader reads.
   v <- get_wave_vars(wave_letter)
   
@@ -3934,20 +1316,13 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
   needed_cols <- unique(c("xwaveid", unlist(v)))
   needed_cols <- needed_cols[!is.na(needed_cols)]
   raw <- haven::read_dta(file_path, col_select = dplyr::any_of(needed_cols))
-  # v21.14a: report what hhhqivw IS, once, so the next run names the
+  # report what hhhqivw IS, once, so the next run names the
   # storage type instead of leaving it to be inferred from a failure.
   .report_date_type(raw, v$hhhqivw)
   cat("  Loaded:", format(nrow(raw), big.mark = ","), "observations,",
       ncol(raw), "of", length(needed_cols), "mapped columns\n")
   
   # ---- v19 FULL-MAP PRESENCE AUDIT ---------------------------------
-  # The v17 presence report covers 27 of the ~228 mapped names. The
-  # other 201 load through any_of() and, when absent, become all-NA
-  # columns that no diagnostic ever names. Every wave was already
-  # reporting 28-33 unmapped columns without saying WHICH. Record the
-  # absent names here; the panel-level audit after combination prints
-  # the ones absent in EVERY wave, which is the set that can only
-  # produce empty derived columns.
   .absent_now <- setdiff(needed_cols, names(raw))
   .v17_presence$mapabsent[[paste0("w", wave_num)]] <- data.frame(
     wave = wave_num, mnemonic = .absent_now,
@@ -3961,12 +1336,6 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
                 if (length(.absent_now) > 12) ", ..." else ""))
   
   # ---- v7 HARD RESOLUTION CHECK ------------------------------------
-  # any_of() tolerates absent variables, which is what allowed `ehtnl`
-  # to load as an all-NA column and go unnoticed for two versions. For
-  # the v7 mnemonics that tolerance is removed: if a name has been SET
-  # and is not in the file, stop. An UNSET name (NA_character_) is fine
-  # and yields NA columns, so the loader still builds before discovery
-  # has been run. It is a WRONG name, not a missing one, that halts it.
   v7_named <- c(emptype = v$emptype, businc = v$businc)
   v7_named <- v7_named[!is.na(v7_named)]
   if (length(v7_named)) {
@@ -4021,11 +1390,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
                 paste(.v17_conf$stem[!.v17_conf$present], collapse = ", ")))
   
   # ---- v17 QUARTER-FLAG CODING, DETERMINED RATHER THAN ASSUMED -----
-  # The flags are four separate binaries, not one categorical. Among
-  # respondents who report the event, exactly one flag should be set.
-  # Search the 2x2 grid of (event code, flag code) and take the pair
-  # that delivers it. Halt if a wave with enough events yields none:
-  # deriving a quarter under the wrong code is the T7 failure again.
+  # The flags are four separate binaries, not one categorical.
   .q_families <- list(
     lebth = c("lebthq1", "lebthq2", "lebthq3", "lebthq4"),
     leprg = c("leprgq1", "leprgq2", "leprgq3", "leprgq4")
@@ -4145,26 +1510,20 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       married_num  = as.numeric(married),
       fulltime_num = as.numeric(fulltime),
       parttime = ifelse(esdtl_raw == 2, 1, 0),
-      # v21.6: fulltime is esdtl_raw == 1, so it is 0 for the unemployed
-      # and for those out of the labour force as well as for part-time
-      # workers. That is the right input to employed == 1 & fulltime == 1
-      # and every current consumer uses it that way, but the NAME reads
-      # as "full-time among the employed" and mean(fulltime) over a panel
-      # is the population rate. This is that conditional quantity, NA off
-      # the employed. fulltime itself is untouched.
+      # fulltime is esdtl_raw == 1, so it is 0 for the unemployed and for those
+      # out of the labour force as well as for part-time workers.
       fulltime_emp = ifelse(is.na(employed) | employed != 1, NA_real_,
                             as.numeric(esdtl_raw == 1)),
       
       fy_share_employed = safe_numeric(., v$capj) / 100,
       fy_share_employed = ifelse(fy_share_employed > 1, NA_real_, fy_share_employed),
       # ---- v5: annual earnings, single variable ----
-      # wsfei and wsfes are the SAME quantity on two definitions (the
-      # latter includes salary sacrifice), so they must NOT be summed.
-      # v2-v4 summed them and produced an annual measure at roughly twice
-      # individual annual pay. wsfes is preferred where available
-      # (wave 10 onward) because salary sacrifice is part of
-      # compensation; wsfei is the fallback for earlier waves and for
-      # person-waves where wsfes is missing.
+      # wsfei and wsfes are the SAME quantity on two definitions (the latter
+      # includes salary sacrifice), so they must NOT be summed. v2-v4 summed
+      # them and produced an annual measure at roughly twice individual annual
+      # pay. wsfes is preferred where available (wave 10 onward) because salary
+      # sacrifice is part of compensation; wsfei is the fallback for earlier
+      # waves and for person-waves where wsfes is missing.
       fy_wages        = safe_numeric_zero(., v$wsfei),
       fy_wages_inc_ss = safe_numeric_zero(., v$wsfes),
       annual_income   = coalesce(fy_wages_inc_ss, fy_wages),
@@ -4186,38 +1545,8 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       
       # ---- v2: other income aggregates ----
       fy_benefits          = safe_numeric_zero(., v$bnfip),
-      # v21.25. THE THREE INCOME AGGREGATES DISAGREE ON THREE THINGS, and
-      # the column names hide all three. Verified against the dictionary:
-      #
-      #   hifditp  HOUSEHOLD  disposable       [imputed]  positive only
-      #   tifditp  individual disposable       NOT imputed positive only
-      #   tifefp   individual GROSS REGULAR    [imputed]  positive only
-      #
-      # (a) fy_income_gross is GROSS REGULAR, not gross. It differs from
-      #     fy_income_disposable by tax AND by the regular/irregular
-      #     distinction, so their difference is not a tax wedge and must
-      #     not be reported as one.
-      #
-      # (b) tifditp is the only one NOT imputed, so the household and
-      #     individual measures of the SAME concept run on different
-      #     imputation regimes. A ratio of the two moves when imputation
-      #     coverage moves, which has nothing to do with income. Nothing
-      #     in this loader takes that ratio today; the names are what
-      #     would invite it.
-      #
-      # (c) ALL THREE are POSITIVE VALUES ONLY. Negative income is
-      #     censored upstream, and that bites here specifically: 5.20% of
-      #     men's and 3.39% of women's person-waves carry business income
-      #     with zero wages, self-employment among mothers trebles after
-      #     the birth, and a loss-making business is exactly the case
-      #     these variables cannot represent.
-      #
-      # Renamed to carry (a). Left otherwise as they are, because every
-      # published number rests on them and a silent respecification is
-      # what the restriction manifest exists to prevent.
-      # v21.26: p MINUS n, on the same pattern the business-income block
-      # uses. safe_numeric_zero on both first, so a missing code cannot
-      # become a spurious loss.
+      # THE THREE INCOME AGGREGATES DISAGREE ON THREE THINGS, and the column
+      # names hide all three.
       .fy_disp_p = safe_numeric_zero(., v$tifditp),
       .fy_disp_n = safe_numeric_zero(., v$tifditn),
       .fy_greg_p = safe_numeric_zero(., v$tifefp),
@@ -4234,29 +1563,10 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       fy_disposable_negative = .fy_disp_n,
       
       # ---- v7: employment type and business income ----
-      # emptype_raw is the raw code; is_employee / is_self_employed are
-      # derived from EMPTYPE_EMPLOYEE, which MUST be confirmed against
-      # the value labels (the default c(1) is a placeholder, and the CPQ
-      # and PQ versions of the question number categories differently).
-      # Business income. v$businc is length 1 for a single variable and
-      # length 2 for the positive/negative pair convention HILDA uses in
-      # the income DVs. Netting happens BEFORE deflating.
-      #
-      # v8 SIGN FIX: the second element holds MAGNITUDES, not signed
-      # values. Verified at wave 24: 1,172 person-waves have bifip > 0,
-      # 118 have bifin > 0, and NONE has bifin < 0 (median non-zero
-      # bifin = 7,125). Net business income is the DIFFERENCE. The v7
-      # draft summed them, which would have recorded a $7,125 loss as
-      # $7,125 of income and inverted the sign for the self-employed
-      # this variable exists to measure.
-      #
-      # Losses are NOT floored at zero: negative labour income for the
-      # year is the correct value, and flooring would understate the
-      # penalty for a mother whose business runs at a loss.
-      #
-      # Where the mnemonic is unset this is an NA column and
-      # fy_earnings_total falls back to wages alone, which
-      # earnings_total_has_business records.
+      # emptype_raw is the raw code; is_employee / is_self_employed are derived
+      # from EMPTYPE_EMPLOYEE, which MUST be confirmed against the value labels
+      # (the default c(1) is a placeholder, and the CPQ and PQ versions of the
+      # question number categories differently).
       fy_business_income = if (length(v$businc) >= 2) {
         bi_pos <- safe_numeric_zero(., v$businc[1])
         bi_neg <- safe_numeric_zero(., v$businc[2])
@@ -4270,17 +1580,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       is_employee = ifelse(is.na(emptype_raw), NA_real_,
                            as.numeric(emptype_raw %in% EMPTYPE_EMPLOYEE)),
       
-      # BROAD (economic) definition: in work and not an employee, so
-      # codes 2-6. Includes "employee of own business", which is a legal
-      # form rather than an economic category: someone who incorporates
-      # and pays themselves a salary is economically self-employed, and
-      # their income arrives in wsfei/wsfes as WAGES rather than in
-      # bifip, so a business-income-only definition would miss them.
-      # Incorporating a consultancy is exactly the post-birth
-      # flexibility margin this variable exists to capture.
-      #
-      # Conditioning on `employed` keeps the non-employed as NA rather
-      # than counting them as self-employed by residual.
+      # BROAD (economic) definition: in work and not an employee, so codes 2-6.
       is_self_employed = ifelse(is.na(emptype_raw) | is.na(employed), NA_real_,
                                 as.numeric(employed == 1 & is_employee == 0)),
       
@@ -4300,17 +1600,8 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
                                 as.numeric(emptype_raw %in% EMPTYPE_UNPAID_FAMILY)),
       unpaid_leave_days = safe_numeric(., v$alup),
       
-      # Cross-check: own business last financial year (F42).
-      #
-      # v10 CODING FIX: F42 uses 1 = Yes, 2 = No. v9 assumed the 1 = No,
-      # 2 = Yes convention HILDA uses for many other binaries, and the
-      # cross-check exposed the error itself: it reported 83.9% of
-      # workers running their own business, and placed 82.9% of all
-      # employed person-waves in the cell where an EMPLOYEE also has a
-      # business. Both are inverted-binary signatures.
-      #
-      # Verify on any new release: pct_own_bus_lfy should be roughly
-      # 12-15%, close to the esempdt self-employment share, NOT ~85%.
+      # Cross-check: own business last financial year (F42), coded 1 = Yes, 2 =
+      # No.
       bifhave_raw = safe_numeric(., v$bifhave),
       had_business_lfy = ifelse(is.na(bifhave_raw), NA_real_,
                                 as.numeric(bifhave_raw == 1)),
@@ -4327,20 +1618,8 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       
       # Wages and hours
       # wscei: "DV: Current WEEKLY gross wages & salary - ALL JOBS".
-      # Recorded as zero for the non-employed, so safe_numeric_zero is
-      # the correct helper.
-      #
-      # v5: the v4 /2 divisor is REVERTED. wscei is weekly, per its label
-      # and per the medians (wscei*52 = 78,000 vs wsfei = 74,972 at wave
-      # 24). The 0.5 ratio that prompted the divisor came from the
-      # annual_income double-count fixed above, not from wscei.
       weekly_earnings = safe_numeric_zero(., v$wscei),
-      # v21.23: the sacrifice-inclusive twin and the difference between
-      # them. NOT swapped into weekly_earnings: every published number in
-      # this project rests on wscei, and a silent change of outcome
-      # definition is the one thing the restriction manifest exists to
-      # prevent. Use weekly_earnings_inc_ss as a robustness arm and report
-      # both.
+      # the sacrifice-inclusive twin and the difference between them.
       weekly_earnings_inc_ss = safe_numeric_zero(., v$wsces),
       salary_sacrificed_weekly = ifelse(
         is.na(weekly_earnings) | is.na(weekly_earnings_inc_ss), NA_real_,
@@ -4351,40 +1630,8 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       
       # ---- v21.32: EMPLOYER NON-CASH BENEFITS -------------------------
       # safe_numeric_zero, not safe_numeric. These are DVs and zero is the
-      # correct and common answer: an employee with no car and no phone
-      # has nbcm = 0, and the non-employed have 0 as well. Reading a
-      # legitimate zero as missing would put the whole no-benefits
-      # majority into NA and leave a "non-cash share" computed on
-      # recipients only, which is the number that flatters the omission.
-      #
-      # The IMPUTED version is primary and the pre-imputed one is carried
-      # beside it, the same arrangement wscei/wsces have. HILDA imputes a
-      # material share of income values; a design that wants to exclude
-      # them has noncash_imputed to do it with, and one that does not
-      # would otherwise be dropping observations silently.
-      # NOT _preimp_raw. Any column ending in _raw is removed by the
-      # name-based scratch drop unless it is in RAW_COLS_KEEP, and the
-      # v9 comment on that list records emptype_raw and bifhave_raw
-      # being deleted for exactly this reason and surfacing 400 lines
-      # later as a missing column in the final select. These two are
-      # OUTPUTS. _preimp also says what they are: the pre-imputed half
-      # of the manual's pre/post/flag trio, not a scratch code column.
-      # v21.33. THE PRE-IMPUTED COLUMNS KEEP THEIR MISSING VALUES.
-      #
-      # The IMPUTED DVs are complete: nbcmi and nbcoi are 100.0%
-      # non-missing in every wave, so safe_numeric_zero has nothing to
-      # coerce and is harmless there.
-      #
-      # The PRE-IMPUTED ones are not. nbcm is 74-75% non-missing, so
-      # roughly 6,000 person-waves a wave carry a HILDA negative code,
-      # and safe_numeric_zero turned every one of them into a measured
-      # zero. That destroys the only thing the pre-imputed column exists
-      # for. A researcher reaching for _preimp is trying to avoid
-      # imputed values; handing them a hard-coded zero in place of the
-      # imputation is worse than the imputation, because the imputation
-      # at least carries a flag.
-      #
-      # So: imputed columns coerce, pre-imputed columns do not.
+      # correct and common answer: an employee with no car and no phone has
+      # nbcm = 0, and the non-employed have 0 as well.
       noncash_benefits_weekly        = safe_numeric_zero(., v$nbcmi),
       noncash_benefits_weekly_preimp = safe_numeric(., v$nbcm),
       noncash_imputed             = safe_numeric(., v$nbcmf),
@@ -4400,19 +1647,12 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
         NA_real_,
         dplyr::coalesce(noncash_benefits_weekly, 0) +
           dplyr::coalesce(noncash_other_jobs_weekly, 0)),
-      #
       # THE HAS-ANY MARGIN, TWICE, and the two are not redundant.
-      #
-      # noncash_any_value is arithmetic on the DV and cannot be wrong
-      # about the coding because there is no coding in it. noncash_any
-      # reads the nbcmany indicator through the == 1 rule, which is an
-      # ASSUMPTION about this release and is audited after combination
-      # like every other binary in this file. If nbcmany is absent, the
-      # first survives and the second is NA, and the diagnostic prints
-      # the cross-tabulation either way.
-      #
-      # The value route is the one to prefer if they disagree: a person
-      # with nbcmi > 0 has a benefit whatever the indicator says.
+      # noncash_any_value is arithmetic on the DV and cannot be wrong about the
+      # coding because there is no coding in it. noncash_any reads the nbcmany
+      # indicator through the == 1 rule, which is an ASSUMPTION about this
+      # release and is audited after combination like every other binary in
+      # this file.
       noncash_any_value = ifelse(is.na(noncash_total_weekly), NA_real_,
                                  as.numeric(noncash_total_weekly > 0)),
       noncash_any_raw = safe_numeric(., v$nbcmany),
@@ -4421,65 +1661,10 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
         noncash_any_raw == 2 ~ 0L,
         noncash_any_raw == 0 ~ 0L,
         TRUE ~ NA_integer_),
-      #
       # ---- v21.33 THE GATE, and why the DV cannot supply it ----------
-      # nbcmany is question F10, put to employees about the current main
-      # job. nbcmi is a DV and is complete, because HILDA fills the
-      # non-employed with a zero. Those are different populations and
-      # the difference is roughly 7,000 person-waves a wave.
-      #
-      # TWO COVERAGE FIGURES, ON TWO DENOMINATORS, and they are both
-      # right. On the raw wave files nbcmany is non-missing on about 43%
-      # of rows; on this panel the gate reports 74.8%. The panel is the
-      # restricted analysis population and the .dta is every enumerated
-      # person, so the same item covers a larger share of the smaller
-      # frame. The v21.34 coding audit brackets the panel figure at
-      # 72.7-78.8% across waves, which is the number to check the gate
-      # against.
-      #
-      # An earlier version of this comment gave only the 43% and read as
-      # though it predicted the gate output. It does not, and anyone
-      # reconciling the two would have gone looking for a bug in a gate
-      # that was working.
-      #
-      # So a zero in noncash_benefits_weekly is a MIXTURE: an employee
-      # who answered F10 with no and has a genuine zero, and a
-      # non-employed person for whom the DV was set to zero without
-      # anyone being asked anything. The mixing proportion moves with
-      # employment, which is exactly what moves at a birth, so the
-      # mixture is not innocuous in this design.
-      #
-      # Same structure as training_module_asked, and the same remedy: a
-      # gate, and gated twins that carry NA where nothing was asked.
-      #
-      # v21.34. THE `> 0` TERM IS GONE, and it was the only part of this
-      # gate that could be wrong.
-      #
-      # It asserted that a substantive answer to F10 is a POSITIVE code,
-      # which holds under 1 = yes / 2 = no and fails under 0 = no /
-      # 1 = yes. The recode nine lines above declines to make that
-      # assumption - it carries `noncash_any_raw == 0 ~ 0L` precisely
-      # because the coding was not established - so the same mutate both
-      # permitted 0 as a valid no and treated 0 as never-asked. Two
-      # readings of one column, seven lines apart.
-      #
-      # WHAT IT WOULD HAVE COST, if the coding is 0/1: four fifths of
-      # genuine no answers gated out, noncash_any_value_z identically 1
-      # by construction, and noncash_benefits_weekly_z a recipients-only
-      # mean. On a synthetic run with a true asked-population mean of
-      # $11.26 the gated column read $56.29. Every one of those is a
-      # plausible-looking number, which is why it survived review.
-      #
-      # !is.na() IS ALREADY THE RIGHT TEST and needs no assumption.
-      # safe_numeric has mapped -10..-1 to NA before this line runs, so
-      # non-missing here means the respondent gave a substantive answer,
-      # whatever integer the release chose for it. That is exactly the
-      # form training_module_asked and aim_battery_asked use, and this
-      # gate was the only one of the three carrying a magnitude test.
-      #
-      # Do not reintroduce the comparison to distinguish yes from no.
-      # noncash_any does that, under audit; this column answers a
-      # different question and only that one: was anything asked.
+      # nbcmany is question F10, put to employees about the current main job.
+      # nbcmi is a DV and is complete, because HILDA fills the non-employed
+      # with a zero.
       noncash_module_asked = as.integer(!is.na(noncash_any_raw)),
       noncash_benefits_weekly_z = ifelse(noncash_module_asked == 0L,
                                          NA_real_, noncash_benefits_weekly),
@@ -4487,28 +1672,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
                                       NA_real_, noncash_total_weekly),
       noncash_any_value_z = ifelse(noncash_module_asked == 0L,
                                    NA_real_, noncash_any_value),
-      #
       # ---- v21.33 EMPLOYER CHILD CARE: BUILT, AND UNUSABLE ------------
-      # A raw read of the thirteen .dta files settles what the 0.0%
-      # coverage meant, and it is none of the three things suspected.
-      # The item is FINE: of 121 person-waves reporting receipt across
-      # the whole window, 110 carry a positive amount, so the amount is
-      # asked, answered and recorded correctly.
-      #
-      # What is missing is the population. 121 receipts in 299,136 rows
-      # is 0.04%, five to fifteen a wave against roughly 2,100 asked, so
-      # the receipt rate among those asked is about 0.5%. Employer-
-      # provided child care is close to non-existent in Australia over
-      # this window.
-      #
-      # KEPT, BECAUSE THE ABSENCE IS ITSELF REPORTABLE, and a null this
-      # clean is worth more than a caveat. But no event study can run on
-      # it: with 2,704 treated persons the expected count of affected
-      # person-waves is a handful. Do not build a design on these two
-      # columns; cite the rate.
-      # The amount is zero-valid for the same reason the benefit total
-      # is; the receipt item is a binary and gets the _raw twin so the
-      # coding audit can reach it.
       employer_childcare_weekly = safe_numeric_zero(., v$nbcmcca),
       employer_childcare_raw    = safe_numeric(., v$nbcmccr),
       employer_childcare = case_when(
@@ -4545,18 +1709,9 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       
       # ---- v21.32: TOTAL COMPENSATION, THE ROBUSTNESS ARM -------------
       # Built on weekly_earnings_inc_ss and NOT on weekly_earnings. wsces
-      # already carries the sacrifice, so starting from wscei would leave
-      # one of the three components out of a column named for the total
-      # and produce a measure that is neither the published one nor the
-      # complete one. Business income is the fourth component and is
-      # annual, not weekly, so it stays where it is in fy_earnings_total;
-      # weekly_compensation is employee compensation, which is what the
-      # hourly wage is a rate of.
-      #
-      # weekly_earnings IS UNTOUCHED. Every published figure in this
-      # project rests on it and a silent change of outcome definition is
-      # the one thing the restriction manifest exists to prevent. This is
-      # a second column to report beside the first.
+      # already carries the sacrifice, so starting from wscei would leave one
+      # of the three components out of a column named for the total and produce
+      # a measure that is neither the published one nor the complete one.
       weekly_compensation = ifelse(
         is.na(weekly_earnings_inc_ss) & is.na(noncash_total_weekly),
         NA_real_,
@@ -4575,17 +1730,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       ln_hourly_wage_real = ifelse(real_hourly_wage > 0, log(real_hourly_wage), NA_real_),
       
       # ---- v21.32: the same ladder for compensation --------------------
-      # THE TRIMMING BOUNDS ARE THE WAGE BOUNDS, DELIBERATELY. A wider
-      # window for compensation would make the two series differ for two
-      # reasons at once, the added benefits and a different top code, and
-      # nothing in the output would separate them. Identical bounds mean
-      # any gap between ln_hourly_wage_real and ln_hourly_compensation_real
-      # is the benefits and only the benefits.
-      #
-      # The cost is that the two samples are not identical: someone at
-      # $9.60 in wages and $10.40 in compensation is in the second and not
-      # the first. The diagnostic reports the overlap, and a like-for-like
-      # comparison should condition on both being observed.
+      # THE TRIMMING BOUNDS ARE THE WAGE BOUNDS, DELIBERATELY.
       hourly_compensation = ifelse(
         !is.na(weekly_compensation) & !is.na(hours_worked_clean) &
           hours_worked_clean > 0,
@@ -4602,11 +1747,8 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       real_noncash_benefits_weekly = noncash_total_weekly * wave_deflator,
       
       # ---- v2: REAL EARNINGS (WPI adjusted) ----
-      # The hourly wage is observed only for the employed; earnings are
-      # defined at zero for everyone. An event study on earnings therefore
-      # avoids the wage-sample selection that otherwise forces Lee bounds
-      # and a Heckman correction, and it is the object the child-penalty
-      # literature reports, so estimates are directly comparable.
+      # The hourly wage is observed only for the employed; earnings are defined
+      # at zero for everyone.
       real_weekly_earnings = weekly_earnings * wave_deflator,
       real_annual_income   = annual_income   * wave_deflator,
       real_fy_benefits     = fy_benefits     * wave_deflator,
@@ -4614,57 +1756,18 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       real_fy_business_income   = fy_business_income   * wave_deflator,
       
       # ---- v7: TOTAL EARNINGS = wages + business income ----
-      # The measure the child-penalty design needs. wsfei/wsfes are
-      # wages and salary ONLY, so a mother who moves from employment
-      # into her own business reads as an earnings drop to zero on
-      # annual_income even though she is still earning.
-      #
-      # fy_income_gross (tifefp) is NOT the substitute. It is TOTAL
-      # regular income and therefore includes government transfers, and
-      # family payments rise exactly when the earnings penalty opens, so
-      # it understates the penalty by construction. fy_earnings_total
-      # excludes transfers: it is labour income from both sources.
-      #
-      # Where business income is unavailable (before discovery, or in a
-      # wave lacking the variable) this falls back to wages alone, and
-      # earnings_total_has_business records which.
+      # The measure the child-penalty design needs. wsfei/wsfes are wages and
+      # salary ONLY, so a mother who moves from employment into her own
+      # business reads as an earnings drop to zero on annual_income even though
+      # she is still earning. fy_income_gross (tifefp) is NOT the substitute.
       fy_earnings_total = ifelse(
         is.na(annual_income) & is.na(fy_business_income), NA_real_,
         coalesce(annual_income, 0) + coalesce(fy_business_income, 0)
       ),
-      # v21.9. RENAMED, and MY EARLIER DIAGNOSIS OF IT WAS WRONG, which is
-      # worth recording because the wrong diagnosis is the tempting one.
-      #
-      # v21.8 flagged this column as a defect on the grounds that it is
-      # constant at 1 across all 134,131 person-waves while only 8.3% of
-      # them have non-zero business income. It is constant, and it is NOT
-      # a defect: read the comments above, the column was built to record
-      # whether fy_earnings_total INCLUDES the business component or fell
-      # back to wages alone, and the businc mnemonics resolve in every
-      # wave on this window, so 1 everywhere is the correct answer and the
-      # fallback never fired. The column did its job and reported that
-      # nothing went wrong.
-      #
-      # What IS wrong is the NAME. "has_business" reads as a fact about
-      # the PERSON and means a fact about the MEASURE, and those differ by
-      # a factor of twelve. So the fix is a rename, not a recode, plus the
-      # column a reader was reaching for when they misread this one.
       earnings_total_includes_business = ifelse(
         is.na(fy_earnings_total), NA_real_,
         as.numeric(!is.na(fy_business_income))
       ),
-      # The substantive question, distinct from BOTH the provenance flag
-      # above and from the two existing business indicators. Named after
-      # its own test so it cannot be misread:
-      #   fy_business_income_nonzero  business income in the financial
-      #                               year was not zero: about 8.3%, and
-      #                               it counts a LOSS as a business,
-      #                               because a loss is a business
-      #   had_business_lfy            bifhave, self-reported business last
-      #                               financial year: about 16.1%
-      #   is_self_employed            esempdt current status: about 12.6%
-      # Three different reference periods and three different questions.
-      # Do not treat any as a substitute for another.
       fy_business_income_nonzero = ifelse(
         is.na(fy_business_income), NA_real_,
         as.numeric(fy_business_income != 0)
@@ -4689,12 +1792,8 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
         is.na(real_fy_earnings_total), NA_real_,
         as.numeric(real_fy_earnings_total == 0)
       ),
-      # v8: business losses make total earnings genuinely negative for a
-      # small group, so the zero flag alone no longer describes the
-      # distribution. IHS is defined on the whole real line and needs no
-      # adjustment; this flag exists so the negative tail can be counted
-      # and, if a specification requires it, excluded explicitly rather
-      # than silently.
+      # business losses make total earnings genuinely negative for a small
+      # group, so the zero flag alone no longer describes the distribution.
       earnings_total_is_negative = ifelse(
         is.na(real_fy_earnings_total), NA_real_,
         as.numeric(real_fy_earnings_total < 0)
@@ -4712,14 +1811,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       annual_income_is_zero   = ifelse(is.na(real_annual_income), NA_real_,
                                        as.numeric(real_annual_income == 0)),
       
-      # Weekly-vs-annual reconciliation. BOTH measures are all-jobs, so
-      # this was never a multiple-jobs diagnostic (the v2-v4 name
-      # multi_job_gap was a misnomer and is retired). What remains is a
-      # genuine reconciliation check: current weekly pay annualised
-      # against financial-year pay. It should centre near zero, with
-      # dispersion from job changes, part-year work, and pay rises.
-      # A median near +0.5 indicates the annual measure is doubled;
-      # near -1.0 indicates the weekly measure is.
+      # Weekly-vs-annual reconciliation.
       implied_annual_from_weekly = real_weekly_earnings * 52,
       weekly_annual_gap = ifelse(
         is.na(real_annual_income) | is.na(implied_annual_from_weekly) |
@@ -4793,7 +1885,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       edqotc_raw = safe_numeric(., v$edqotc),
       edqonq_raw = safe_numeric(., v$edqonq),
       edqotq_raw = safe_numeric(., v$edqotq),
-      # v21.5: a literal NA rather than a lookup, because the category
+      # a literal NA rather than a lookup, because the category
       # does not exist. flag_any_set() and case_when() both treat it the
       # same way they treated an unresolved name, so nothing downstream
       # moves; what changes is that the map stops asking for it and the
@@ -4863,7 +1955,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       ),
       
       # Create detailed education years with maximum granularity.
-      # v21.49: after the waves are combined, this per-wave value is kept
+      # after the waves are combined, this per-wave value is kept
       # as educ_years_ref and educ_years becomes the person's running
       # maximum. The logic here is unchanged, so the caches stay valid.
       educ_years = case_when(
@@ -4955,23 +2047,9 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
         TRUE ~ NA_real_
       ),
       
-      # Create field indicators for enriched pathways.
-      #
-      # v19: coalesce(x == 1, FALSE) is replaced by flag_any_set(),
-      # which returns NA where NO component is observed instead of
-      # FALSE. Under the old form an absent mnemonic produced a column
-      # of FALSE and a diagnostic reading "0 (0%)", which is what
-      # has_business_any did for 134,131 person-waves on the strength of
-      # a single unresolved name, edqobc. NA also keeps case_when()
-      # falling through to the generic pathway, so the enriched labels
-      # degrade rather than mislabel.
-      # v21.5 WARNING, kept as it is on purpose. edqodn and edqrodn are
-      # "Diploma NFI", not further identified, and are NOT nursing; the
-      # suffix dn looks to have been read as diploma-nursing. So this
-      # column counts anyone with an unspecified diploma as a nurse.
-      # education_pathway consumes it, so correcting it here would be a
-      # MUTATING change; the corrected version is beside it instead and
-      # the two are printed together after combination.
+      # Create field indicators for enriched pathways. coalesce(x == 1, FALSE)
+      # is replaced by flag_any_set(), which returns NA where NO component is
+      # observed instead of FALSE.
       has_nursing_any = flag_any_set(
         ednrsdc_raw, ednrsms_raw, ednrsgd_raw,
         ednrsbd_raw, ednrshd_raw, ednrsav_raw,
@@ -4999,19 +2077,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       has_trade_any     = flag_any_set(edqota_raw),
       has_technical_any = flag_any_set(edqotc_raw),
       
-      # Count qualifications for complexity.
-      #
-      # v21.4 NOTE, not a fix. This sums BOTH batteries, and they are
-      # different questions asked of different people. edqo* is
-      # NPQ:A14a, qualifications obtained EVER, put to entrants; edqro*
-      # is CPQ:A19, qualifications completed SINCE THE LAST INTERVIEW,
-      # put to continuing persons. With na.rm every row gets a number,
-      # so this column is a lifetime count for entrants and a
-      # since-last-interview count for everyone else, with nothing
-      # marking which. It does not reach the panel through the select,
-      # so the defect is contained. Splitting it into two columns is
-      # additive and welcome; changing this one is MUTATING under the
-      # scope rule, so it is left alone and labelled.
+      # Count qualifications for complexity. v21.4 NOTE, not a fix.
       qual_count = rowSums(across(c(starts_with("edqro"), starts_with("edqo")) & 
                                     ends_with("_raw"), ~ .x == 1), na.rm = TRUE),
       
@@ -5160,30 +2226,18 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
   wave_data <- wave_data %>%
     mutate(
       # Experience
-      # Use HILDA's cumulative employment history variable (ehtjb): total years in
-      # paid work since leaving full-time education, constructed from the employment
-      # history interview and updated each wave from the labour market activity
-      # calendar. Directly captures actual experience including work-study overlap
-      # and career interruptions -- superior to the Mincer potential experience proxy.
-      # Fallback to potential experience (age - educ_years - 5) only when ehtjb is
-      # missing. The Mincer formula ceiling is NOT applied: ehtjb legitimately exceeds
-      # it for educated workers who worked during study (38-55% of post-secondary
-      # respondents). Only a biological ceiling (age - 13, Australia's minimum working
-      # age) is applied, removing 10 person-wave observations across 3 individuals
-      # with implied labour market entry below age 10 (< 0.02% of sample).
+      # Use HILDA's cumulative employment history variable (ehtjb): total years
+      # in paid work since leaving full-time education, constructed from the
+      # employment history interview and updated each wave from the labour
+      # market activity calendar.
       actual_experience    = safe_numeric_zero(., v$ehtjb),
       # ---- v2: non-employment history ----
       years_since_education = safe_numeric_zero(., v$ehtse),
       years_unemployed     = safe_numeric_zero(., v$ehtuj),
       years_not_in_lf      = safe_numeric_zero(., v$ehto),
       years_npq_total      = safe_numeric_zero(., v$ehttot),
-      # NA-propagating (fixed): with the old na.rm = TRUE, a missing age or
-      # educ_years collapsed to potential_experience = 0, and if ehtjb was
-      # also missing, experience_years became a spurious 0 instead of NA.
-      # Now missing inputs yield NA and such rows drop from experience-based
-      # samples. NOTE: this can shift sample counts relative to the panel
-      # used for the current manuscript; re-verify the FINAL VERIFICATION
-      # block (esp. paper Sec. 3 counts) after rebuilding.
+      # NA-propagating: a missing age or educ_years gives a missing
+      # potential_experience.
       potential_experience = pmax(0, age - educ_years - 5),
       experience_years     = pmin(
         coalesce(actual_experience, potential_experience),
@@ -5192,10 +2246,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       experience_years     = ifelse(experience_years < 0, 0, experience_years),
       # ---- v2: experience provenance ----
       # experience_years is ehtjb where available and the Mincer potential
-      # proxy otherwise. If the fallback rate differs between mothers and
-      # fathers, or across event time, part of the measured experience gap
-      # is a measurement artefact rather than a behavioural one. Report the
-      # fallback rate by gender and event time before interpreting the gap.
+      # proxy otherwise.
       experience_source = case_when(
         !is.na(actual_experience)                       ~ "ehtjb_actual",
         is.na(actual_experience) & !is.na(potential_experience) ~ "mincer_proxy",
@@ -5210,14 +2261,8 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       ),
       # ---- v4: career exposure and interruption SHARES ----
       # ehtse (time since leaving FT education) is the natural exposure
-      # denominator, and a better one than the Mincer construction
-      # age - educ_years - 5 because it is reported rather than imputed.
-      # Expressing the interruption as a SHARE of exposure normalises for
-      # career length, which matters here: the ehto LEVEL showed a steep
-      # entry-cohort gradient (mothers 1.72 years in the 2019 intake
-      # against 4.93 in the original cohort), part age composition and
-      # part recall vintage. Shares are far more comparable across
-      # intakes. Prefer these, or the within-person flows, over levels.
+      # denominator, and a better one than the Mincer construction age -
+      # educ_years - 5 because it is reported rather than imputed.
       olf_share = ifelse(
         is.na(years_not_in_lf) | is.na(years_since_education) |
           years_since_education <= 0,
@@ -5247,12 +2292,8 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
                              as.numeric(years_not_in_lf > 0)),
       
       # ---- v4: reconciliation on the CORRECT identity ----
-      # The three components should exhaust the denominator:
-      #   ehtjb + ehtuj + ehto ~ ehtse
-      # history_residual is the unaccounted time. A median near zero
-      # means the decomposition is complete. A systematically positive
-      # residual is time the three components do not classify, which
-      # would be worth carrying as its own quantity.
+      # The three components should exhaust the denominator: ehtjb + ehtuj +
+      # ehto ~ ehtse history_residual is the unaccounted time.
       history_components = ifelse(
         is.na(actual_experience) & is.na(years_unemployed) &
           is.na(years_not_in_lf),
@@ -5274,7 +2315,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       experience_sq        = experience_years^2,
       
       # Total number of training days across all types.
-      # v21.48: UNGATED. A missing count reads as zero, both for a trainee
+      # UNGATED. A missing count reads as zero, both for a trainee
       # who gave none and for anyone never asked. Kept so published
       # numbers reproduce; total_training_days_z below is the gated twin.
       total_training_days = coalesce(jttdays_raw, 0),
@@ -5283,16 +2324,12 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       avg_training_hours = jtthrs_raw,
       
       # Total number of courses attended in last 12 months.
-      # v21.48: UNGATED, for the same reason. total_courses_z below is the
+      # UNGATED, for the same reason. total_courses_z below is the
       # gated twin and is the one the courses dosage estimate should use.
       total_courses = coalesce(jttnum_raw, 0),
       
       # Indicators for training done in own time or paid work time
       # (pooled over place of employment + some other place)
-      # NOTE: "mentioned" coding made robust with == 1, which is correct
-      # under both 0/1 and 1/2 (yes/no) HILDA codings. The previous "> 0"
-      # rule would count 2 = "not mentioned" as training if the items are
-      # 1/2-coded; verify with table(jttpewt_raw) on the first run.
       training_own_time = ifelse(
         coalesce(jttopot_raw, 0) == 1 | coalesce(jttpeot_raw, 0) == 1, 1, 0),
       training_paid_time = ifelse(
@@ -5307,19 +2344,9 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       jttopot_any = ifelse(coalesce(jttopot_raw, 0) == 1, 1, 0),
       
       # ---- v21.6: THE MODULE GATE -------------------------------------
-      # The four indicators above coalesce a missing answer to 0, so they
-      # are never NA and three states arrive as the same zero: asked and
-      # did not train, asked and trained elsewhere, and never asked. The
-      # third is not a behavioural zero and it is not missing at random,
-      # because the module is put to the employed; at the birth wave the
-      # employed-only composition changes and a structural zero reads as
-      # a fall in training.
-      #
-      # The gate is built on NON-MISSINGNESS, not on a code, so it is
-      # right whether the release codes E6 as 0/1 or 1/2. jttrwrk is the
-      # gate proper; the other seven items are a fallback so that a wave
-      # where E6 failed to resolve still gets a usable gate rather than
-      # an all-zero one.
+      # The four indicators above coalesce a missing answer to 0, so they are
+      # never NA and three states arrive as the same zero: asked and did not
+      # train, asked and trained elsewhere, and never asked.
       training_module_asked = as.integer(
         !is.na(jttrwrk_raw)  | !is.na(jttdays_raw) | !is.na(jtthrs_raw) |
           !is.na(jttnum_raw)   | !is.na(jttopot_raw) | !is.na(jttopwt_raw) |
@@ -5342,12 +2369,8 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
                                       training_paid_time, NA_real_),
       
       # ---- v2: training INTENSITY, not just incidence ----
-      # jttdays x jtthrs is total hours of work-related training in the
-      # last 12 months. Intensity is more informative than the binary
-      # incidence measure: it separates mothers who stop training from
-      # mothers who train less. Constructed explicitly here rather than
-      # relied on via any_of() in the final select, where a silent absence
-      # would go unnoticed.
+      # jttdays x jtthrs is total hours of work-related training in the last 12
+      # months.
       total_training_hours = ifelse(
         is.na(jttdays_raw) | is.na(jtthrs_raw), NA_real_,
         jttdays_raw * jtthrs_raw
@@ -5358,42 +2381,16 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
                      coalesce(training_paid_time, 0) == 1)
       ),
       
-      # v21.9. THE DOSAGE MARGIN, WITH ITS STRUCTURAL ZEROS.
-      #
-      # total_training_hours above is jttdays x jtthrs, and both items are
-      # put only to people who reported training, so it is NA for everyone
-      # who trained none. That is an NA meaning "no training", not an NA
-      # meaning "not known", and leaving it as one makes the column
-      # observed on about a THIRD of the employed and SELECTED ON THE
-      # OUTCOME: the only person-waves with a dosage are the ones with a
-      # positive dosage, so any regression on it conditions on training.
-      #
-      # 03_training_designs.R was recoding this itself, under the name
-      # train_hours_z, and recovering coverage from 32.5% to 99.8% of the
-      # employed. That is the right recode and the wrong place for it: the
-      # next script wanting an unconditional dosage margin writes its own,
-      # and then two scripts have two definitions of the same variable.
-      #
-      # ONE DIFFERENCE FROM THE 03 VERSION, DELIBERATE. 03 keyed on
-      # any_training == 0, which is itself a coalesced column, so a
-      # NEVER-ASKED person-wave read as zero training and therefore as
-      # zero HOURS. That silently pushes the T1 structural-zero problem
-      # into the dosage margin. Here a never-asked person-wave is NA:
-      #   never asked                       -> NA, not known
-      #   asked, reported no training       -> 0, a true zero
-      #   asked, trained, days/hours given  -> the product
-      #   asked, trained, days/hours missing-> NA, item non-response
-      # The zeros in this column are therefore MEASURED zeros only. On the
-      # v21.8 panel that is 17 employed person-waves' difference from the
-      # 03 version, so the estimates move in the fourth decimal and the
-      # meaning of the column changes entirely.
+      # THE DOSAGE MARGIN, WITH ITS STRUCTURAL ZEROS. total_training_hours
+      # above is jttdays x jtthrs, and both items are put only to people who
+      # reported training, so it is NA for everyone who trained none.
       total_training_hours_z = ifelse(
         training_module_asked == 0L, NA_real_,
         ifelse(!is.na(any_training) & any_training == 0, 0,
                total_training_hours)
       ),
 
-      # v21.48. DAYS AND COURSES ON THE SAME FOUR STATES AS HOURS.
+      # DAYS AND COURSES ON THE SAME FOUR STATES AS HOURS.
       #   never asked                     -> NA, not known
       #   asked, did not train            -> 0, a measured zero
       #   asked, trained, count given     -> the count
@@ -5414,27 +2411,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       tenure_occupation = safe_numeric_zero(., v$jbocct),
       
       # Employment type 
-      # v21.28. NA OFF THE POPULATION, NOT ZERO.
-      #
-      # jbcasab is a DV whose dictionary population is "Employed", coded
-      # 1 = Casual, 2 = Permanent. The old ifelse(x == 1, 1, 0) sent every
-      # non-1 value to ZERO, so the 7,453 wave-24 person-waves coded
-      # [-1] Not asked (the non-employed) plus the [-4] refusals all
-      # arrived as casual = 0 AND permanent = 0. A regression using either
-      # column without conditioning on employment was contrasting casual
-      # workers against permanent workers AND the non-employed pooled,
-      # and nothing announced it: 0 is a legal value of an indicator.
-      #
-      # Both columns are now NA off the employed base, so a caller who
-      # forgets the condition loses rows visibly instead of silently
-      # comparing the wrong groups. HILDA missing codes run -1 to -10 and
-      # are excluded explicitly rather than by relying on == 1 being
-      # FALSE for them.
-      #
-      # THE ABS DEFINITION FOLDS "DON'T KNOW" INTO CASUAL. Per the
-      # dictionary note, casual means not entitled to paid holiday leave
-      # OR DID NOT KNOW, and the same for sick leave. The measure is a
-      # lower bound on entitlement, not a clean contract type.
+      # NA OFF THE POPULATION, NOT ZERO.
       .jbcasab_num = safe_numeric(., v$jbcasab),
       casual = ifelse(is.na(.jbcasab_num) | .jbcasab_num < 0, NA_real_,
                       as.numeric(.jbcasab_num == 1)),
@@ -5448,17 +2425,8 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       
       # Schedule
       jbmsch_raw = safe_numeric(., v$jbmsch),
-      # v21.44. GUARD BEFORE MEMBERSHIP. %in% is NA-blind:
-      # NA %in% c(2,3,4,5) is FALSE, never NA, so every person-wave
-      # never asked jbmsch arrived as 0 on BOTH of the lines below and
-      # read as a standard-hours worker on neither. jbmsch is
-      # employment-routed, so that is the non-employed.
-      #
-      # has_standard_hours is UNCHANGED IN BEHAVIOUR: NA == 1 is NA, so
-      # it always propagated correctly. It is rewritten in the same
-      # idiom because two idioms side by side is what let the other two
-      # hide, and because its NA count is the never-asked set that makes
-      # the imputation on the others countable.
+      # GUARD BEFORE MEMBERSHIP: %in% returns FALSE, not NA, for a missing
+      # value.
       has_standard_hours  = ifelse(is.na(jbmsch_raw), NA_real_,
                                    as.numeric(jbmsch_raw == 1)),
       has_shift_work      = ifelse(is.na(jbmsch_raw), NA_real_,
@@ -5473,20 +2441,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       
       # Union and sector
       union_member = ifelse(safe_numeric(., v$jbmtuea) == 1, 1, 0),
-      # v21.44. THE SAME FAULT, AND THE GUARD BELOW IT WAS DEAD CODE.
-      # The old pair read:
-      #   public_sector = ifelse(safe_numeric(jbmmply) %in% c(2,5), 1, 0)
-      #   public_sector = ifelse(is.na(public_sector), 0, public_sector)
-      # The first can never produce NA, so the second never fired while
-      # reading as though the missing had been handled. Measured on the
-      # event frame: 10,329 of 10,410 non-employed person-waves, 99.2%,
-      # were imputed PRIVATE SECTOR. The count is exact because
-      # union_member is co-routed and built with ==, so its NA count is
-      # the never-asked set: 10,329 imputed plus 67 genuine private
-      # answers is the 10,396 zeros observed.
-      #
-      # The intermediate follows .jbcasab_num, added when the same fault
-      # was fixed on casual/permanent a few lines above.
+      # The same guard before membership.
       .jbmmply_num = safe_numeric(., v$jbmmply),
       public_sector = ifelse(is.na(.jbmmply_num), NA_real_,
                              as.numeric(.jbmmply_num %in% c(2,5))),
@@ -5498,23 +2453,6 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
     )
   
   # FIRM SIZE - SEPARATE MUTATE FOR CLARITY
-  #
-  # v19. HILDA replaces jbmemsz with jbmems2 at wave 22 and the loader
-  # already switches instrument and mapping. It does NOT produce a
-  # comparable series. Across the W12-W24 run the classified small-firm
-  # share is 5% through wave 21 and 29% from wave 22, and non-missing
-  # coverage rises from roughly 6,500 to 10,300 person-waves. Neither
-  # jump is behaviour. Any firm-size control, split or interaction that
-  # spans 2021/22 will read the instrument change as an effect.
-  #
-  # No harmonised mapping is invented here, because the correct one
-  # cannot be recovered from the code without the code frames. Three
-  # things are done instead: the raw distribution and value labels are
-  # printed per wave so the frames can be read off the log; the
-  # instrument is recorded on the panel as firm_size_instrument; and
-  # firm_size_comparable is NA outside whichever regime is declared
-  # verified below, so an unverified series cannot reach an estimate
-  # silently. Set FIRM_SIZE_VERIFIED once the frames are confirmed.
   wave_data <- wave_data %>%
     mutate(
       # First extract the raw firm size variable
@@ -5543,19 +2481,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
         
         TRUE ~ NA_character_
       ),
-      # v21.46. THIS IS NOW A PLACEHOLDER AND THE COLUMN IS FILLED AFTER
-      # COMBINATION. The value written here is overwritten in the
-      # analysis-stage restrictions block with the regime-tagged series,
-      # which needs the wave and firm_size together and therefore cannot
-      # be built one wave at a time without repeating the regime logic.
-      # The line stays so that a cached wave carries the column and the
-      # final select() finds it whether or not the fill has run.
-      #
-      # FIRM_SIZE_VERIFIED still gates it, and still reads FALSE, because
-      # the coverage break it stands for is real. What changed is what an
-      # ungated column looks like: not the raw three levels, which would
-      # be the misuse the gate was protecting against, but six levels
-      # that name their own regime and so cannot be averaged across it.
+      # THIS IS NOW A PLACEHOLDER AND THE COLUMN IS FILLED AFTER COMBINATION.
       firm_size_comparable = if (isTRUE(FIRM_SIZE_VERIFIED))
         firm_size else NA_character_,
       
@@ -5582,7 +2508,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
   firm_dist <- table(wave_data$firm_size, useNA = "ifany")
   print(firm_dist)
   
-  # v19: the raw code frame, which is what actually has to be compared
+  # the raw code frame, which is what actually has to be compared
   # across the wave-22 break. Value labels are printed where haven
   # carried them, so the two frames can be aligned from the log without
   # opening the data dictionary.
@@ -5709,34 +2635,8 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       # Own children counts — DV, available ALL waves (most reliable)
       num_own_resident_children    = safe_numeric_zero(., v$tcr),
       num_own_nonresident_children = safe_numeric_zero(., v$tcnr),
-      # v21.40. rowSums(..., na.rm = TRUE) RETURNS 0 WHEN EVERY COMPONENT
-      # IS MISSING, and this file already knows that. The precarious_score
-      # comment three thousand lines below says it in full - the
-      # non-employed scored 0 and were labelled maximally secure - and
-      # total_unpaid_hours applies the remedy. This column never got it.
-      #
-      # WHY IT MATTERS MORE HERE THAN THERE. It is not just that the column
-      # is wrong. ever_parent reads it three lines down:
-      #
-      #     is.na(total_children_ever_had) & total_own_children == 0 &
-      #       num_children_under15 == 0 & ... ~ 0L
-      #
-      # A person-wave with BOTH child components missing and tchad missing
-      # satisfies `total_own_children == 0` and is classified CHILDLESS
-      # rather than unknown. Those people become never-treated, so the
-      # defect lands in the estimation roster on the side that is hardest
-      # to notice: a never-treated group that is slightly too large looks
-      # like a well-powered control group.
-      #
-      # NA now propagates, using the same coalesce form as
-      # noncash_total_weekly: missing only when NEITHER component is
-      # observed, so one observed component still gives a total.
-      #
-      # THIS CHANGES ever_parent AND THEREFORE THE ROSTER. The diagnostic
-      # after this mutate reports how many person-waves and persons move,
-      # because a fix that silently shifts the sample is worse than the
-      # defect it removes. Check that count against 2,704 / 7,946 / 10,650
-      # before accepting it.
+      # rowSums(..., na.rm = TRUE) RETURNS 0 WHEN EVERY COMPONENT IS MISSING,
+      # and this file already knows that.
       total_own_children = ifelse(
         is.na(num_own_resident_children) & is.na(num_own_nonresident_children),
         NA_real_,
@@ -5779,18 +2679,6 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       
       # -----------------------------------------------------------
       # 6C. ABSORBING EVER-PARENT INDICATOR (NEW)
-      # -----------------------------------------------------------
-      # Three sources combined for maximum coverage:
-      #   1. tchad > 0          (total children ever had — History, most waves)
-      #   2. tcr + tcnr > 0     (own resident + non-resident — DV, all waves)
-      #   3. hhd children > 0   (household children — original, all waves)
-      #   4. ncany == 1         (any non-resident children — original, all waves)
-      # Any one sufficient to classify as ever-parent.
-      #
-      # v21.49: this is the OLD rule. After the waves are combined, this
-      # value is kept as ever_parent_ref and ever_parent is rebuilt
-      # without source 3, which counts every child in the household.
-      # The logic here is unchanged, so the caches stay valid.
       
       ever_parent = case_when(
         total_children_ever_had > 0 ~ 1L,
@@ -5869,11 +2757,6 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       
       # -----------------------------------------------------------
       # 6H. LIFE EVENTS (asked annually — all waves) (NEW)
-      # -----------------------------------------------------------
-      # v17 HARD RENAME. event_birth was leprg, the PREGNANCY item,
-      # for sixteen versions. Old names are gone, not aliased: an
-      # alias would let 02, 03 and 06 keep reading a pregnancy clock
-      # while believing it is a birth clock.
       event_pregnancy = safe_numeric(., v$leprg),   # SCQ B23d pregnancy
       event_child     = safe_numeric(., v$lebth),   # SCQ B23e birth/adoption
       event_married   = safe_numeric(., v$lemar),   # Got married
@@ -5894,24 +2777,12 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       birth_q2 = as.integer(safe_numeric(., v$lebthq2) == .set_lebth),
       birth_q3 = as.integer(safe_numeric(., v$lebthq3) == .set_lebth),
       birth_q4 = as.integer(safe_numeric(., v$lebthq4) == .set_lebth),
-      # v19: n_set MOVED ABOVE the declined flag. mutate() evaluates in
+      # n_set MOVED ABOVE the declined flag. mutate() evaluates in
       # order, so birth_q_declined could not previously reference it.
       birth_q_n_set = rowSums(cbind(birth_q1, birth_q2, birth_q3, birth_q4),
                               na.rm = TRUE),
-      # v18: lebthna is set for everyone who did not report the event,
-      # so unconditionally it flagged 113,192 person-waves. Conditioned
-      # on the event it is the raw survey act: the respondent reported a
-      # birth and ticked the "cannot say which quarter" box.
-      #
-      # v19: this is NOT the same object as "reported but not dated".
-      # Four respondents in the W12-W24 panel tick a quarter AND the NA
-      # box (2015, 2021, 2023 and one of the 2024 multiple-flag cases),
-      # so birth_q_declined summed to 342 against 338 zero-flag reports
-      # and the identity reported = dated + declined + multiple missed
-      # by exactly those four. Both objects are now carried: the raw
-      # flag for the survey-behaviour question, birth_undated for event
-      # dating. birth_undated is 338 BY CONSTRUCTION and is the one the
-      # window logic and any event-time coding must use.
+      # lebthna is set for everyone who did not report the event, so it is read
+      # only for those who did.
       birth_q_declined = as.integer(safe_numeric(., v$lebthna) == .set_lebth &
                                       event_child == .yes_lebth),
       birth_undated = as.integer(event_child == .yes_lebth &
@@ -5928,22 +2799,12 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
         TRUE                  ~ NA_integer_
       ),
       birth_quarter_multi = as.integer(birth_q_n_set > 1L),
-      # v20: four person-waves in W12-W24 carry a single quarter flag
-      # while had_child_this_wave is not 1. birth_quarter therefore has
-      # 6,673 non-missing against 6,669 reporter-dated births, and the
-      # v18 reconciliation subtracted an UNRESTRICTED dated count from a
-      # reporter-restricted numerator, which is what produced the
-      # apparent one-case overshoot in 2015, 2021, 2023 and 2024. The
-      # NA-box flag was never double-coded: lebthna partitions the
-      # reports exactly.
-      #
-      # birth_quarter is left as the raw derivation. birth_quarter_event
-      # is the one every downstream use must take, because a birth
-      # quarter for someone who did not report a birth is not
-      # interpretable as event time. The orphans are flagged rather than
-      # dropped: whether they are contradictions (event answered "no")
-      # or recoverable reports (event left blank, quarter given) is
-      # decided by the diagnostic after combination, not here.
+      # four person-waves in W12-W24 carry a single quarter flag while
+      # had_child_this_wave is not 1. birth_quarter therefore has 6,673
+      # non-missing against 6,669 reporter-dated births, and the v18
+      # reconciliation subtracted an UNRESTRICTED dated count from a
+      # reporter-restricted numerator, which is what produced the apparent
+      # one-case overshoot in 2015, 2021, 2023 and 2024.
       birth_quarter_event = ifelse(event_child == .yes_lebth,
                                    birth_quarter, NA_integer_),
       birth_quarter_orphan = as.integer(!is.na(birth_quarter) &
@@ -5954,7 +2815,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       preg_q2 = as.integer(safe_numeric(., v$leprgq2) == .set_leprg),
       preg_q3 = as.integer(safe_numeric(., v$leprgq3) == .set_leprg),
       preg_q4 = as.integer(safe_numeric(., v$leprgq4) == .set_leprg),
-      # v19: same reordering and same two-object split as the birth item.
+      # same reordering and same two-object split as the birth item.
       preg_q_n_set = rowSums(cbind(preg_q1, preg_q2, preg_q3, preg_q4),
                              na.rm = TRUE),
       preg_q_declined = as.integer(safe_numeric(., v$leprgna) == .set_leprg &
@@ -5973,7 +2834,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
         TRUE                 ~ NA_integer_
       ),
       preg_quarter_multi = as.integer(preg_q_n_set > 1L),
-      # v20: same restriction as the birth item, and the same four
+      # same restriction as the birth item, and the same four
       # orphan person-waves appear here, which is consistent with the
       # same respondents leaving both event boxes blank while dating
       # both.
@@ -5984,42 +2845,17 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
                                             event_pregnancy != .yes_leprg)),
       
       # --- v17 T-series arrivals -------------------------------------
-      # v18: the yes-code is NOT assumed. This loader already uses 1 for
-      # the training family and 2 for the life-event family, so HILDA is
-      # inconsistent across families and a guess here is a coin flip.
-      # The raw code is carried and the binary is built after
-      # combination, where the female share identifies it.
+      # the yes-code is NOT assumed.
       nlf_reason_code      = safe_numeric(., v$nlreapm),
       enrolled_in_course   = safe_numeric(., v$edcqen),
       full_time_student    = safe_numeric(., v$edfts),
-      # v21.29 (a). THE FOUR OLDER E12 BRANCHES GET THE AUDIT THE THREE
-      # NEW ONES ALREADY HAVE. These went straight from safe_numeric()
-      # into columns downstream reads as 0/1, while jttrhgs, jttrmps and
-      # jttrhsc are carried raw and converted on the == 1 rule. That left
-      # promotion_training (= jttrpfj, RAW) and maintenance_training
-      # (= jttrmps, BINARY) on different scales by construction. It reads
-      # as a proportion only because the release codes these 0/1; one
-      # wave coded 1/2 would put 2s in the column and the codes audit
-      # could not see it, because that audit only covers items with a
-      # _raw twin and these had none.
-      #
-      # BEHAVIOUR CHANGE: training_self_funded was a raw code and is now
-      # 0/1 on the same rule as every other mentioned item. It is the
-      # COST item, not an aim, and must never enter an aim index.
+      # (a) The four older E12 branches get the same coding audit as the three
+      # new ones.
       training_self_funded_raw = safe_numeric(., v$jttrcst),
       training_aim_general_raw = safe_numeric(., v$jttrdsg),
       training_aim_current_raw = safe_numeric(., v$jttrisc),
       training_aim_future_raw  = safe_numeric(., v$jttrpfj),
-      # v21.48. DON'T KNOW AND REFUSED. Both are flags on the same E12
-      # battery. A trainee who gave either has no observed aim, so the six
-      # aim items below are NA for them, through aim_item(). Before this
-      # build they scored zero on all six, which reads as "none of these
-      # aims" when the truth is "did not say".
-      #
-      # Carried raw so the training-item coding audit sees them before the
-      # == 1 rule is trusted. An inverted code would blank the aims for
-      # almost every trainee, so the diagnostic after combination also
-      # stops the build if "mentioned" is implausibly common.
+      # DON'T KNOW AND REFUSED. Both are flags on the same E12 battery.
       training_aim_dk_raw      = safe_numeric(., v$jttrdk),
       training_aim_refused_raw = safe_numeric(., v$jttrrf),
       training_aim_nonresponse = ifelse(
@@ -6037,24 +2873,10 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
                                       training_aim_nonresponse),
       training_aim_future  = aim_item(training_aim_future_raw,
                                       training_aim_nonresponse),
-      # v21.21. THE PHANTOM COLUMNS, MADE REAL.
-      #
-      # The final select carried any_of(c("promotion_training",
-      # "maintenance_training")) and neither was constructed anywhere, so
-      # any_of() dropped both silently and the select advertised a
-      # variable that did not exist. That is edit site 3 done and site 2
-      # skipped: the mirror image of the training_gate_regime failure the
-      # arrival contract caught, and it survived because any_of() cannot
-      # tell a deliberate absence from an omission.
-      #
-      # The battery is now complete. Raw first, on the discipline the PPL
-      # episode taught: nothing enters as 0/1 until the coding audit has
-      # seen it, and these go through the same audit as the other aim
-      # items.
       training_aim_getstarted_raw = safe_numeric(., v$jttrhgs),
       training_aim_maintain_raw   = safe_numeric(., v$jttrmps),
       training_aim_safety_raw     = safe_numeric(., v$jttrhsc),
-      # v21.48: through aim_item(), so don't know and refused are NA here
+      # through aim_item(), so don't know and refused are NA here
       # as well as on the first three.
       training_aim_getstarted = aim_item(training_aim_getstarted_raw,
                                          training_aim_nonresponse),
@@ -6062,50 +2884,19 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
                                          training_aim_nonresponse),
       training_aim_safety     = aim_item(training_aim_safety_raw,
                                          training_aim_nonresponse),
-      #
-      # THE TWO REQUESTED NAMES ARE COMPOSITIONS AND THE MAPPING IS A
-      # CHOICE. It is written out rather than buried so it can be
-      # disagreed with:
-      #
-      #   promotion_training   <- jttrpfj, "prepare for a job in the
-      #        future". The nearest thing HILDA's E12 battery has to a
-      #        promotion aim; there is no item that says "promotion".
-      #        Identical to training_aim_future, kept under both names
-      #        because the select promised this one.
-      #   maintenance_training <- jttrmps, "maintain professional
-      #        status", optionally widened with jttrhsc, health and
-      #        safety, since both are compliance rather than advancement.
-      #        The NARROW version is used: adding safety would fold a
-      #        legal requirement into a professional one and the two
-      #        respond to different things.
-      #
-      # If either mapping is wrong for the hypothesis being tested, change
-      # it HERE, where it is one line and visible, rather than in a
-      # downstream recode where it is not.
+      # THE TWO REQUESTED NAMES ARE COMPOSITIONS AND THE MAPPING IS A CHOICE.
       promotion_training   = training_aim_future,
       maintenance_training = training_aim_maintain,
-      #
       # ---- v21.29 (b) THE AIM-BATTERY GATE ---------------------------
-      # E12 is put only to people who reported training, so every aim
-      # column above is NA for everyone who trained none: 27.3% coverage,
-      # almost exactly where the dosage margin sat before v21.9 recoded
-      # it, and for the same reason.
+      # E12 is put only to people who reported training, so every aim column
+      # above is NA for everyone who trained none: 27.3% coverage, almost
+      # exactly where the dosage margin sat before v21.9 recoded it, and for
+      # the same reason.
       aim_battery_asked = as.integer(
         !is.na(training_aim_future_raw)    | !is.na(training_aim_current_raw) |
           !is.na(training_aim_general_raw)   | !is.na(training_aim_getstarted_raw) |
           !is.na(training_aim_maintain_raw)  | !is.na(training_aim_safety_raw)),
-      #
       # ---- v21.29 (c) THE WIDE VARIANTS ------------------------------
-      # The narrow mapping above is a choice, and a choice that exists in
-      # only one version cannot be tested. Both are built.
-      #   promotion wide   adds jttrhgs (help getting started), which is
-      #        forward-looking but about entering a job, not advancing.
-      #   maintenance wide adds jttrhsc (health and safety), folding a
-      #        legal requirement in with a professional one.
-      # jttrisc (improve skills, current job) and jttrdsg (develop skills
-      # generally) stay OUT of both: jttrisc is neither advancement nor
-      # compliance, and putting it in maintenance would quietly redefine
-      # that category as current-job-oriented, a different claim.
       promotion_training_wide = ifelse(
         is.na(training_aim_future) & is.na(training_aim_getstarted), NA_real_,
         as.numeric(coalesce(training_aim_future, 0) == 1 |
@@ -6114,19 +2905,8 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
         is.na(training_aim_maintain) & is.na(training_aim_safety), NA_real_,
         as.numeric(coalesce(training_aim_maintain, 0) == 1 |
                      coalesce(training_aim_safety, 0) == 1)),
-      #
       # ---- v21.29 (d) THE UNCONDITIONAL TWINS ------------------------
-      # THIS IS THE PAIR AN EVENT STUDY SHOULD USE. The columns above are
-      # observed only where the person trained, so a regression on them
-      # CONDITIONS ON THE OUTCOME: training incidence falls about twelve
-      # points for mothers at the birth wave, so the k = 0 cell is a
-      # differently composed group from k = -2 before any aim is examined.
-      #
-      # Same four states, same rule, as total_training_hours_z:
-      #   never asked the module            -> NA, not known
-      #   asked, measured no training       -> 0, a true zero
-      #   trained, aim battery not answered -> NA, item non-response
-      #   trained, aim battery answered     -> the indicator
+      # THIS IS THE PAIR AN EVENT STUDY SHOULD USE.
       promotion_training_z = ifelse(
         training_module_asked == 0L, NA_real_,
         ifelse(!is.na(any_training) & any_training == 0, 0,
@@ -6148,37 +2928,9 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
         ifelse(!is.na(any_training) & any_training == 0, 0,
                ifelse(aim_battery_asked == 0L, NA_real_, training_aim_current))),
 
-      # v21.43. THE COST ITEM GETS THE GATED TWIN THE AIMS ALREADY HAVE.
-      #
-      # jttrcst is "contributed to the cost of job-related training", asked
-      # only of people who trained. It has been read since v18 and derived
-      # as training_self_funded on the == 1 rule, with a _raw twin in the
-      # codes audit. What it never had is a _z twin, so it was the one
-      # member of the E12 family still exposed to the conditioning problem
-      # the rest of that family was fixed for.
-      #
-      # WHY IT MATTERS MORE FOR THIS ITEM THAN FOR THE AIMS. The paper's
-      # central claim is a FINANCING split, and the split it currently
-      # rests on is jttpewt against jttpeot, which separate training by
-      # PLACE AND TIME - at the employer's premises during paid work hours
-      # against the respondent's own time. Neither records who met the
-      # fees. jttrcst does, from the worker's side, and it is the only
-      # item in the module that speaks to fees at all. An ungated version
-      # is observed only among trainees, and trainee status moves at the
-      # birth, so a level comparison on it conditions on the outcome.
-      #
-      # THE THREE-STATE RULE IS THE AIMS' RULE AND FOR THE SAME REASONS.
-      # NA where the module was never asked, because that zero is an
-      # imputation. ZERO where the module was asked and no training was
-      # reported, because a person who did not train did not contribute to
-      # a cost and that is a measured zero rather than a missing one. The
-      # indicator where the person trained and answered.
-      #
-      # The ungated column stays. It answers a composition question -
-      # among training that happened, what share did the worker help pay
-      # for - and correctly conditions on having trained. The _z column
-      # answers a level question. They are not a robustness pair and
-      # should not be reported as one.
+      # THE COST ITEM GETS THE GATED TWIN THE AIMS ALREADY HAVE. jttrcst is
+      # "contributed to the cost of job-related training", asked only of people
+      # who trained.
       training_self_funded_z = ifelse(
         training_module_asked == 0L, NA_real_,
         ifelse(!is.na(any_training) & any_training == 0, 0,
@@ -6191,17 +2943,9 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       occupation_status_score = safe_numeric(., v$jbmo6s),
       
       # ---- v21.12 (c) THE ORIGIN OCCUPATION OF A MOVE ---------------
-      # Three sources for one concept. pjoto* is CPQ and asks the
-      # unemployed; ujljo* is NPQ and asks anyone not in paid work; pjoo*
-      # is CPQ and asks job-changers. The first two are complementary
-      # rather than redundant, so the coalesce below takes them in that
-      # order and the job-change version last.
-      #
-      # A COALESCE HERE IS A CHOICE AND IT IS RECORDED. The per-source
-      # columns are kept beside the combined one so a design can use one
-      # questionnaire alone, and occ_origin_source says which answered.
-      # Without that column the combined variable would silently mix two
-      # routings, which is the defect the enrolment item taught.
+      # Three sources for one concept. pjoto* is CPQ and asks the unemployed;
+      # ujljo* is NPQ and asks anyone not in paid work; pjoo* is CPQ and asks
+      # job-changers.
       occ2_origin_unemp     = safe_numeric(., v$pjoto62),
       occ2_origin_nonemp    = safe_numeric(., v$ujljo62),
       occ2_origin_jobchange = safe_numeric(., v$pjoo62),
@@ -6217,34 +2961,8 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
         !is.na(occ2_origin_nonemp)    ~ "npq_not_in_work",
         !is.na(occ2_origin_jobchange) ~ "cpq_job_change",
         TRUE                          ~ NA_character_),
-      # The move itself, only where both ends are observed. NA elsewhere
-      # rather than zero: no observed origin is not "no move".
-      #
-      # v21.14c. WHY THIS IS A JOB-CHANGE-ONLY VARIABLE, which took three
-      # runs to see and is structural rather than a coverage accident.
-      #
-      # It needs an origin AND a destination on the SAME ROW. Of the three
-      # origin routes, two are asked of people who are NOT currently
-      # employed: pjoto* is "previous job if unemployed" and ujljo* is
-      # "last job if not in paid work". For exactly those people
-      # occupation_status_score, which is the CURRENT job, is missing. So
-      # they supply an origin with no destination and drop out here.
-      #
-      # Only pjoo*, "previous job where the job changed", is asked of
-      # someone who IS employed and therefore has both ends. pjoo62 and
-      # pjoo6s are absent from waves 20 to 24, so occstat_change inherits
-      # the 12-19 window even though occstat_origin spans all thirteen.
-      # That is the whole explanation for its appearance in the wave-hole
-      # sweep, and nothing is wrong with it.
-      #
-      # THE CONSEQUENCE FOR THE PROGRESSION CLAIM. A within-wave
-      # origin-to-destination move is observable ONLY for job changers,
-      # in eight of thirteen waves, on about 6% of person-waves. The
-      # unemployed and not-in-work routes say where a person came from
-      # and cannot say where they went, because they had not yet gone.
-      # Pairing those origins with a LATER wave's occupation is a real
-      # design and a different variable; it is not built here, because
-      # choosing the lag is an analysis decision.
+      # The move itself, only where both ends are observed. NA elsewhere rather
+      # than zero: no observed origin is not "no move".
       occstat_change = ifelse(
         is.na(occstat_origin) | is.na(occupation_status_score), NA_real_,
         occupation_status_score - occstat_origin),
@@ -6255,7 +2973,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       # it has run, do not read these as 0/1.
       ppl_in_wages_raw     = safe_numeric(., v$wscplre),
       ppl_in_fy_income_raw = safe_numeric(., v$wsfplre),
-      # v21.15: the post-imputed pair and their flags. NOT coalesced onto
+      # the post-imputed pair and their flags. NOT coalesced onto
       # the pre-imputed ones: a design that wants self-reports only should
       # be able to have them, and one that wants coverage should be able
       # to see how much of it is imputed. Both are on the panel and the
@@ -6276,7 +2994,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       ppl_amount_cur       = safe_numeric(., v$bncppla),
       ppl_weeks_cur        = safe_numeric(., v$bncpplw),
       ppl_amount_fy        = safe_numeric(., v$bnfppla),
-      # v21.14: the date, and the three things a design actually uses.
+      # the date, and the three things a design actually uses.
       # ref_window_start is the anchor for every "past 12 months" item,
       # including the training gate; an event is inside that item's
       # reference period iff it falls between it and the interview.
@@ -6286,29 +3004,17 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       interview_doy   = .date_part(safe_date(., v$hhhqivw), "%j"),
       ref_window_start = safe_date(., v$hhhqivw) - 365,
       ppl_howanswered_fy   = safe_numeric(., v$bnfpplh),
-      # v21.14c: bncpplh does NOT resolve in this release, so this column
-      # is all-NA and the current-payment receipt item bncppl has no
-      # how-answered companion. The financial-year pair does. So the 13.3%
-      # receipt puzzle is diagnosable on bnfppl and NOT on bncppl, and
-      # ppl_received_cur should not be used until the FY diagnosis
-      # settles what the family is measuring.
+      # bncpplh does NOT resolve in this release, so this column is all-NA and
+      # the current-payment receipt item bncppl has no how-answered companion.
       ppl_howanswered_cur  = safe_numeric(., v$bncpplh),
       ppl_weeks_fy         = safe_numeric(., v$bnfpplw),
-      # v21.24: renamed to say what it aggregates. The old name,
+      # renamed to say what it aggregates. The old name,
       # paid_family_leave_days, invited exactly the reading the dictionary
       # rules out.
       paid_nonannual_leave_days = safe_numeric(., v$alop),
       
-      # The 0/1 versions, on the == 1 rule, exactly as the training items
-      # are built. That rule is an ASSUMPTION until the coding audit after
-      # combination confirms it, and the audit STOPS the build if any of
-      # these carries a code set the rule would misread. The training
-      # block earned that discipline: under a > 0 rule, code 2 meaning
-      # "no" would have counted as yes and scored nearly everyone.
-      #
-      # NA-PROPAGATING, not coalesced. These are not gated items with a
-      # structural zero: a missing answer here is missing, and reading it
-      # as "no leave" would repeat the jttpewt_any mistake in a new place.
+      # The 0/1 versions, on the == 1 rule, exactly as the training items are
+      # built.
       ppl_in_wages     = ifelse(is.na(ppl_in_wages_raw), NA_real_,
                                 as.numeric(ppl_in_wages_raw == 1)),
       ppl_in_fy_income = ifelse(is.na(ppl_in_fy_income_raw), NA_real_,
@@ -6402,12 +3108,6 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       
       # -----------------------------------------------------------
       # 6L-b. v18: TIME USE BEYOND HOUSEWORK, AND WEALTH
-      # -----------------------------------------------------------
-      # Individually measured, unlike household expenditure. Carried
-      # under their own mnemonics: nothing at wave level can tell
-      # lshrcar from lshrchd, so nothing here pretends to. The
-      # labelling, the total, and the net-worth difference are all
-      # built after combination where they can be checked.
       hours_lshrcar   = pick_first_numeric(., v, "lshrcar",
                                            label = "lshrcar"),
       hours_lshrchd   = pick_first_numeric(., v, "lshrchd",
@@ -6459,43 +3159,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
   
   wave_data <- wave_data %>%
     mutate(
-      # Precariousness score
-      # v21.31. A SCORE THAT COULD NEVER BE NA, AND SCORED THE
-      # NON-EMPLOYED AS THE MOST SECURE WORKERS IN THE PANEL.
-      #
-      # rowSums(..., na.rm = TRUE) returns 0 when EVERY component is
-      # missing, and precarious_category then labelled that "Secure". All
-      # five components are defined only for the employed, so the
-      # non-employed scored 0 and were recorded as maximally secure. The
-      # column reported 0% missing in every group, which reads as complete
-      # coverage and is the opposite: it was never NA by construction.
-      #
-      # v21.28 made this sharper rather than causing it. Before that fix,
-      # casual and permanent were 0 off the employed base, so 1 - permanent
-      # contributed 1 and the non-employed scored at least 1; the artefact
-      # showed as a floor. Once those two became correctly NA, they
-      # contributed nothing and the score fell to 0.
-      #
-      # The score is now NA unless at least PRECARIOUS_MIN_COMPONENTS of
-      # the five are observed, and it is rescaled to the five-item metric
-      # so a person answering three is not mechanically less precarious
-      # than one answering five. Anything below the threshold is NA, which
-      # loses rows visibly instead of inventing security.
-      # NO MATRIX COLUMN. cbind() inside mutate() creates a MATRIX-column,
-      # which is a legal data-frame column and breaks any diagnostic that
-      # walks the columns expecting vectors: as.integer() flattens it to
-      # n * 5 elements against a grouping vector of length n, which is the
-      # "incorrect length for group" failure in the coverage audit. Summed
-      # term by term instead.
-      #
-      # NOTE ON THE WEIGHTING, WHICH IS INHERITED AND NOT CHANGED HERE.
-      # casual and permanent both come from jbcasab, so casual and
-      # 1 - permanent are the SAME indicator: a casual worker contributes 2
-      # of the 5 points from one item. That doubling predates this fix and
-      # is left alone so scores stay comparable with earlier builds, but it
-      # means the score weights contract type twice as heavily as leave,
-      # hours or underemployment. Say so if the score is ever interpreted
-      # rather than used as a control.
+      # Precariousness score: an available-case mean of its components.
       .prec_n = (!is.na(casual)) + (!is.na(permanent)) +
         (!is.na(leave_none)) + (!is.na(has_irregular_hours)) +
         (!is.na(underemployed)),
@@ -6506,12 +3170,8 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
            coalesce(underemployed, 0)) * 5 / pmax(.prec_n, 1)),
       precarious_n_components = .prec_n,
       
-      # v21.31. NA propagates, and the cutpoints are HALF-OPEN INTERVALS
-      # rather than equality tests. Rescaling to the five-item metric makes
-      # the score non-integer whenever fewer than five components are
-      # observed: three observed and two positive gives 2 * 5/3 = 3.33,
-      # which matched none of the old == tests and fell through to NA. A
-      # score that is defined must always have a category.
+      # NA propagates, and the cutpoints are HALF-OPEN INTERVALS rather than
+      # equality tests.
       precarious_category = case_when(
         is.na(precarious_score)  ~ NA_character_,
         precarious_score <  0.5  ~ "Secure",
@@ -6599,13 +3259,6 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
   wage_q995 <- quantile(wave_data$hourly_wage_clean, 0.995, na.rm = TRUE)
   
   # ---- TIER 1: Broad sample (includes non-employed) ----
-  # v2: window widened from 21-52 to AGE_MIN-AGE_MAX (20-55). The old
-  # window mechanically truncated the ten-year post-birth horizon for
-  # anyone giving birth after 39 and removed pre-birth trajectories for
-  # women giving birth in their late twenties, thinning exactly the event
-  # times the design needs. Widening here costs nothing: the analysis
-  # stage can still impose 30-49 via the flags written below, but it can
-  # no longer do so silently.
   wave_broad <- wave_data %>%
     filter(
       # Demographics available
@@ -6647,12 +3300,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
     )
   
   # ---- v2 TIER 2b: EARNINGS sample flag ----
-  # The wage sample conditions on employment; the earnings sample does
-  # not. This is the whole point: an earnings outcome is defined at zero
-  # for the non-employed, so post-birth withdrawal from work stays in the
-  # sample as a zero rather than dropping out as a missing wage. Use
-  # in_earnings_sample for the child-penalty event study and
-  # in_wage_sample only for the hourly-price decomposition.
+  # The wage sample conditions on employment; the earnings sample does not.
   wave_broad <- wave_broad %>%
     mutate(
       in_earnings_sample = case_when(
@@ -6705,7 +3353,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
   print(pathway_dist)
   
   # Field-specific education.
-  # v19: the observed denominator is printed alongside the count. A zero
+  # the observed denominator is printed alongside the count. A zero
   # over an observed denominator of zero is an absent mnemonic; a zero
   # over a large denominator is a real zero. The v18 print collapsed the
   # two into "0 ( 0 %)".
@@ -6763,52 +3411,30 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
   gc()
   
   # ---- DROP intermediate columns to save memory ----
-  # Drop the _raw scratch columns, EXCEPT those the final select and the
-  # verification block still need.
-  #
-  # v9 FIX: this grep silently removed emptype_raw and bifhave_raw,
-  # because both end in _raw by naming convention while being OUTPUT
-  # columns rather than scratch. The failure surfaced 400 lines later as
-  # "Column `emptype_raw` doesn't exist" in the final select, with no
-  # indication of where it had gone. Any future _raw column that is
-  # meant to survive must be added to RAW_COLS_KEEP.
   RAW_COLS_KEEP <- c("esdtl_raw",      # selection diagnostics
                      "emptype_raw",    # employment status, v9 output
                      "bifhave_raw",    # own-business cross-check, v9 output
-                     # v21.6: the five training codes, kept so the coding
-                     # audit after combination reads the release rather
-                     # than the derived 0/1 columns. Dropped again at the
-                     # analysis_sample select, so the slim panel does not
-                     # carry them.
-                     # v21.12: the six new binary items, kept for the
-                     # same reason and dropped at the same place. Their
-                     # coding is UNVERIFIED against this release and the
-                     # audit after combination is what verifies it.
-                     # v21.21: the three new aim branches, kept so the
-                     # coding audit can see them before anything reads
-                     # the 0/1 versions.
+                     # the five training codes, kept so the coding audit after
+                     # combination reads the release rather than the derived
+                     # 0/1 columns.
                      "training_aim_getstarted_raw",
                      "training_aim_maintain_raw",
                      "training_aim_safety_raw",
-                     # v21.29: the four older branches now have _raw twins
+                     # the four older branches now have _raw twins
                      # too. Without them here the drop below removes them
                      # and the coding audit intersects to nothing, SILENTLY:
                      # it would report a pass it never ran.
                      "training_aim_future_raw", "training_aim_current_raw",
                      "training_aim_general_raw", "training_self_funded_raw",
-                     # v21.48: the battery's don't-know and refused flags.
+                     # the battery's don't-know and refused flags.
                      # Left out, the drop below removes them and the
                      # training-item audit has nothing to read.
                      "training_aim_dk_raw", "training_aim_refused_raw",
                      "ppl_in_wages_raw", "ppl_in_fy_income_raw",
                      "ppl_entitled_mat_raw", "ppl_entitled_pat_raw",
                      "ppl_received_cur_raw", "ppl_received_fy_raw",
-                     # v21.32: the two non-cash binaries, kept for the
-                     # same reason and dropped at the same place. Missing
-                     # them here is the v21.29 failure exactly: the drop
-                     # is name-based, the audit intersects with
-                     # names(panel_full), and an audit with nothing to
-                     # read PRINTS A PASS IT NEVER RAN.
+                     # the two non-cash binaries, kept for the same reason and
+                     # dropped at the same place.
                      "noncash_any_raw", "employer_childcare_raw",
                      "jttrwrk_raw", "jttpewt_raw", "jttpeot_raw",
                      "jttopwt_raw", "jttopot_raw",
@@ -6826,7 +3452,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
          paste(keep_missing, collapse = ", "),
          ". They were never created, or were dropped earlier.", call. = FALSE)
   
-  # v21.11. The wave-prefixed source columns, dropped exactly.
+  # The wave-prefixed source columns, dropped exactly.
   if (isTRUE(DROP_WAVE_PREFIXED_RAWS)) {
     .src_read <- stats::na.omit(unlist(v, use.names = FALSE))
     .src_drop <- setdiff(intersect(.src_read, names(wave_broad)),
@@ -6861,123 +3487,8 @@ process_all_waves <- function(data_dir, wpi_data) {
   cat("############################################\n")
   
   # ------------------------------------------------------------------
-  # CHECKPOINT VERSION: bump this string whenever the wave processing
-  # logic changes (variable construction, recoding, new variables).
-  # Old checkpoints with a different version tag are ignored and the
-  # wave is reprocessed from the raw .dta file.
-  # Current change (v5): potential_experience fallback is NA-propagating
-  # (missing age/educ_years -> NA, not 0); employed is NA-propagating;
-  # raw reads are column-restricted. Earlier (v4): experience_years uses
-  # ehtjb with biological ceiling (age-13) only; Mincer cap removed.
-  # ------------------------------------------------------------------
-  # v6: unified loader, waves 12-24, deflator column carried, all
-  #     outputs written from one pass. (v5: NA-propagating experience
-  #     and employed; column-restricted reads.)
-  # v8: adds life-satisfaction domains (losat, losateo, losatfs, losatft,
-  #     losathl, losatlc, losatnl, losatsf, losatyh) for the Part G IV
-  #     income-effect placebo. Bumped from v7 so every wave reprocesses
-  #     and the new columns are read from the raw .dta files.
-  # v5: bumped because the wscei divisor is reverted and annual_income
-  # is rebuilt from a single variable. Checkpoints are keyed on this
-  # string; reusing an older value silently replays stale waves. Delete
-  # wave_checkpoints/ as an alternative to bumping.
-  # v7: bumped because the variable map gained emptype/businc and the
-  # extraction gained the self-employment and business-income columns.
-  # Checkpoints are keyed on this string; reusing an older value would
-  # silently replay waves built without them.
-  # v10: the tag below is the human-readable provenance label; a short
-  # hash of the CONTENT-DETERMINING inputs is appended automatically.
-  #
-  # WHY. A checkpoint is stale whenever the wave files it caches would
-  # be built differently today. The version string is supposed to encode
-  # that, but bumping it is manual, and three fixes in this project have
-  # now been silently masked by a stale cache: the ehto rebuild, the
-  # RAW_COLS_KEEP fix, and its rerun. The failure mode is nasty because
-  # the loader completes normally and emits a panel built to the OLD
-  # rules, so the only symptom is a diagnostic that has not changed.
-  #
-  # WHAT IS COVERED. The variable map (which mnemonics are read), the
-  # v7 constants, the employment-type code sets, and the age window.
-  # Change any of these and the cache invalidates by itself.
-  #
-  # WHAT IS NOT. The bodies of the mutate() calls that derive columns.
-  # Hashing those would mean hashing the source file, which invalidates
-  # on a comment edit and defeats the point of caching at all. So: after
-  # changing derived-column LOGIC, bump the tag manually. After changing
-  # WHICH VARIABLES are read, do nothing; the hash handles it.
-  # v17: derived-column LOGIC changed (hard rename of the birth event,
-  # quarter derivations, care and wealth blocks). The map hash catches
-  # the added names on its own; the tag must be bumped by hand for the
-  # mutate bodies. Doing one without the other is how three earlier
-  # fixes were masked by stale checkpoints.
-  # v21.5: bumped because the mutate bodies changed as well as the map.
-  # The map hash would have invalidated the cache on its own, but relying
-  # on that couples two things that should not be coupled.
-  # v21.28. BUMPED: casual/permanent changes inside the wave
-  # mutate and the hash cannot see a derived column.
-  # v21.29. BUMPED: the aim gate and _z twins are derived inside the
-  # wave mutate and the hash cannot see a derived column.
-  # v21.31b. BUMPED AGAIN, and the reason is worth recording because this
-  # trap has now fired three times in one working session.
-  #
-  # v21.31 created .prec_mat as a MATRIX-column inside the wave mutate.
-  # That poisoned the wave checkpoints. The fix removed the matrix but did
-  # NOT bump this tag, so the hash still matched, every wave was restored
-  # from the poisoned cache, and the identical error recurred on a file
-  # that no longer contained the bug.
-  #
-  # THE RULE, restated because writing it down twice was not enough:
-  # the hash covers the variable MAP and the constants. It CANNOT see a
-  # derived column. Any edit inside the wave mutate needs this tag bumped
-  # BY HAND, including an edit that only removes something.
-  # v21.33. BUMPED: the pre-imputed columns and the new gate are derived
-  # inside the wave mutate, and the hash cannot see a derived column.
-  # v21.34. BUMPED. The map is UNCHANGED, so the hash would not have
-  # moved on its own and a cached wave would have kept the old gate
-  # values under the new build tag. That is the failure mode the note
-  # above describes and this file has now hit three times.
-  # v21.35. NOT BUMPED, and this is the first build in the batch where
-  # that is the right answer. v21.34 changed a derived column inside the
-  # wave mutate and had to move this by hand; v21.35 changes a COMMENT
-  # and a diagnostic that runs after combination, so no cached wave
-  # holds anything stale. Bumping anyway would cost thirteen wave
-  # re-extractions to reprint one line, and a tag that moves when
-  # nothing changed teaches the reader to ignore it.
-  # v21.42. BUMPED, and the first v21.42 run proves why it had to be.
-  #
-  # The total_own_children NA fix is a DERIVED COLUMN CHANGE INSIDE THE WAVE
-  # MUTATE. The variable map is untouched, so the hash did not move, so all
-  # thirteen waves came back from
-  # v21_34_gate_no_coding_assumption_c8d8b52d and the fix never executed.
-  # The log read "completed in 0m 32s", printed no NA-preserving diagnostic,
-  # and produced a roster identical to the previous build: a clean run in
-  # which nothing that changed had happened.
-  #
-  # This is the failure the note above describes and it is now the fourth
-  # occurrence in this file. The rule has no exception worth taking: if
-  # anything inside the wave mutate changes, bump this by hand, because the
-  # hash covers what is READ and not what is DERIVED from it.
-  # v21.43. BUMPED BY HAND, and the map has NOT changed. jttrcst was
-  # already mapped and already derived; what is new is training_self_funded_z,
-  # a derived column inside the wave mutate. The hash covers what is READ and
-  # not what is DERIVED from it, so without this bump every wave would come
-  # back from cache and the new column would simply not exist - the exact
-  # failure the v21.42 note above records for total_own_children.
-  # v21.45. BUMPED, AND NOT FOR A DERIVED-COLUMN CHANGE. Nothing inside
-  # the wave mutate moved; the lifetime-parenthood work all runs after
-  # combination. This bump forces one deliberate full re-extraction, for
-  # two things a cached run cannot give: the presence table and the
-  # absence audit, which are built during extraction, and a validation of
-  # caches whose integrity has rested on manual bumping since the hash
-  # last moved at v21.34. The name is the documentation. If a later
-  # reader is deciding whether v21.45 changed the panel, the answer is in
-  # the fingerprint comparison in the log, and it should read "reproduced
-  # exactly". If it does not, that is the finding.
-  # v21.48. BUMPED BY HAND. The map gains jttrdk and jttrrf, so the hash
-  # moves anyway. The tag moves too, because three derived columns are new
-  # and six change inside the wave mutate, and the rule above is not to
-  # rely on the hash for a derived change.
-  #CHECKPOINT_TAG <- "v21_48_training_dosage_aim_dk"
+  # CHECKPOINT VERSION: bump this string whenever the wave processing logic
+  # changes (variable construction, recoding, new variables).
   CHECKPOINT_TAG <- "v21_50"
   # Content-determining inputs. get_wave_vars() is called for a fixed
   # wave letter purely to enumerate the map deterministically; the
@@ -6999,7 +3510,7 @@ process_all_waves <- function(data_dir, wpi_data) {
       paste(EMPTYPE_SELFEMP_NARROW, collapse = ","),
       paste(EMPTYPE_UNPAID_FAMILY, collapse = ","),
       AGE_MIN, AGE_MAX, paste(range(WAVES), collapse = "-"),
-      # v21.11: in the hash because it changes what a checkpoint HOLDS.
+      # in the hash because it changes what a checkpoint HOLDS.
       # Without it, flipping the switch would leave the old caches looking
       # valid and the combined frame would carry whichever columns each
       # wave happened to be written with.
@@ -7038,12 +3549,9 @@ process_all_waves <- function(data_dir, wpi_data) {
             "not invalidate automatically. Bump CHECKPOINT_TAG by hand ",
             "after any change to the variable map.", call. = FALSE)
   
-  # v21.45. FORCED RE-EXTRACTION. Retire the directory rather than delete
-  # it: the previous build stays recoverable and stays available as a
-  # diff target for the fingerprint comparison at the end of the file.
-  # The tag and the hash are untouched, so the checkpoints written on the
-  # way out carry the same version and the next run with the switch off
-  # restores from them normally.
+  # FORCED RE-EXTRACTION. Retire the directory rather than delete it: the
+  # previous build stays recoverable and stays available as a diff target for
+  # the fingerprint comparison at the end of the file.
   .force <- isTRUE(get0("FORCE_REEXTRACT", ifnotfound = FALSE))
   if (.force) {
     .existing <- list.files(temp_dir, pattern = "\\.rds$", full.names = TRUE)
@@ -7089,7 +3597,7 @@ process_all_waves <- function(data_dir, wpi_data) {
     cat("    unlink(list.files(\'" , temp_dir, "\', pattern=\'wave_\\\\d+\\.rds$\', full.names=TRUE))\n")
   }
   
-  # v10: report checkpoints from OTHER versions. Under the old scheme
+  # report checkpoints from OTHER versions. Under the old scheme
   # these were the files that got silently reused after a fix; now they
   # are simply ignored, and naming them makes the invalidation visible
   # rather than leaving the user wondering why a rebuild is running.
@@ -7115,7 +3623,7 @@ process_all_waves <- function(data_dir, wpi_data) {
     if (file.exists(temp_file)) {
       cat(sprintf("  Wave %d: checkpoint found (%s), skipping processing\n", w, CHECKPOINT_VERSION))
       wave_files <- c(wave_files, temp_file)
-      # v21.1: recorded, because the per-wave audits are built during
+      # recorded, because the per-wave audits are built during
       # extraction and a skipped wave contributes nothing to them.
       .v21_facts$waves_cached <- c(.v21_facts$waves_cached, w)
       next
@@ -7162,18 +3670,8 @@ process_all_waves <- function(data_dir, wpi_data) {
   cat("  (Bump CHECKPOINT_VERSION or delete folder to force reprocessing)\n")
   
   # ================================================================
-  # v21.49  PARENTHOOD FROM OWN CHILDREN ONLY, AND EDUCATION AS A
-  #         RUNNING MAXIMUM
-  # ================================================================
-  # Both fixes run here, after the waves are combined, so the wave
-  # caches stay valid. Each keeps the value it replaces: ever_parent_ref
-  # and educ_years_ref reproduce the v21.48 panel. The v21.49 note at
-  # the top of the file gives the reasons and the numbers to expect.
-  #
-  # This block sits before the cummax fix and before "Add final
-  # variables". So the cummax, the rebuilt statuses, the lifetime block,
-  # the groups, the interactions and educ_centered all read the new
-  # values without further edits.
+  # PARENTHOOD FROM OWN CHILDREN ONLY, AND EDUCATION AS A RUNNING MAXIMUM. The
+  # values these replace are kept as ever_parent_ref and educ_years_ref.
   cat("\n--- v21.49: parenthood from own children; education as a running maximum ---\n")
   .v49_need <- c("person_id", "wave", "female", "age", "ever_parent",
                  "total_children_ever_had", "total_own_children",
@@ -7195,11 +3693,7 @@ process_all_waves <- function(data_dir, wpi_data) {
 
   # ---- Parenthood -------------------------------------------------
   # The wave mutate's rule (6C) without source 3, the household count of
-  # children under 15. That count includes every child in the household,
-  # and 6C checks it before the reported-zero rule. So a person who
-  # reported no children of their own became a parent while a partner's
-  # child or a young sibling lived with them. Now a reported zero on
-  # tchad or on tcr + tcnr decides.
+  # children under 15.
   .ep_ref <- combined_data$ever_parent
   .ep_new <- with(combined_data, dplyr::case_when(
     total_children_ever_had > 0             ~ 1L,
@@ -7285,16 +3779,8 @@ process_all_waves <- function(data_dir, wpi_data) {
               format(length(unique(combined_data$person_id[.up])),
                      big.mark = ",")))
 
-  # The wave mutate's rules for the columns built from educ_years, copied
-  # from Step 3 and Step 4. They rebuild the raised person-waves. A check
-  # runs first and confirms that they still reproduce the wave mutate on
-  # every other person-wave.
-  #
-  # education_pathway also reads ednrstd, edtchts and edtchtp, which the
-  # _raw drop removes at the end of each wave. Their three labels can
-  # fire only below bachelor level. A raised person-wave still below
-  # that level was below it before, so its stored label records them.
-  # The stored label therefore stands in for the three items exactly.
+  # The wave mutate's rules for the columns built from educ_years, copied from
+  # Step 3 and Step 4.
   .lvl49 <- function(e) dplyr::case_when(
     e >= 19   ~ "Doctorate",
     e >= 18   ~ "Masters",
@@ -7458,11 +3944,6 @@ process_all_waves <- function(data_dir, wpi_data) {
 
   # ================================================================
   # CUMMAX FIX: Enforce monotonicity in ever_parent
-  # ================================================================
-  # Back-switching detected: 88 individuals (0.54%) had ever_parent
-  # go from 1→0 due to tchad reporting inconsistencies across waves.
-  # Fix: within each person, once ever_parent = 1, it stays 1.
-  # Uses base R ave() to avoid dplyr memory overhead.
   
   cat("\n--- Enforcing ever_parent monotonicity with cummax() ---\n")
   n_before <- sum(combined_data$ever_parent == 1, na.rm = TRUE)
@@ -7506,62 +3987,7 @@ process_all_waves <- function(data_dir, wpi_data) {
   
   # ================================================================
   # LIFETIME COUNTERPARTS: ever_parent_life and the _life statuses
-  # ================================================================
-  # THE CUMMAX ABOVE MAKES ever_parent ABSORBING, NOT CONSTANT. Once it
-  # turns on it stays on, which is what monotonicity means and is all the
-  # cummax was for. It is still 0 for a mother's pre-birth waves, because
-  # she was not yet a parent when they were recorded, and that is correct.
-  #
-  # THE _ever SUFFIX AND THE LABELS READ AS THOUGH IT WERE CONSTANT, and
-  # that has cost real work. Every consumer that cuts a cross-section by
-  # motherhood_status gets a never_mother category holding true
-  # never-mothers PLUS every future mother's pre-birth waves. That is a
-  # legitimate before-and-after cut and several descriptive figures want
-  # exactly it; it is NOT a comparison of women who become mothers against
-  # women who do not, and it has been read as the second at least three
-  # times. RUN_FIGURES_PAPER.R had to build its own grp_life to get round
-  # it, and the experience-profile figure walked into it again by taking
-  # this column instead.
-  #
-  # It matters most where the pre-birth waves are unusual. On the training
-  # outcome they are: women who go on to become mothers train at 29.8 per
-  # cent before a first birth, the highest rate anywhere in these data,
-  # against 27.0 for the never_mother category that contains them. A
-  # cross-sectional contrast on that category is measured against a
-  # comparison group holding the treated group's own pre-birth
-  # observations at the top of the distribution.
-  #
-  # So the lifetime version is built HERE, once, rather than rebuilt by
-  # each consumer. Both are shipped and named for what they are. The rule
-  # for choosing:
-  #
-  #   ever_parent, motherhood_status        a status AT a wave. Use for
-  #                                         event studies, before-and-after
-  #                                         cuts, anything indexed by k.
-  #   ever_parent_life, *_status_life       a property OF a person. Use for
-  #                                         cross-sections, descriptive
-  #                                         tables, group means, and any
-  #                                         comparison group meant to
-  #                                         exclude the treated.
-  #
-  # THE ACTIVE/POST SPLIT STAYS WAVE-VARYING IN BOTH, deliberately. Whether
-  # a woman currently has children under 15 at home is a fact about the
-  # wave and not about her life, so _life differs from the original only in
-  # which women are called never-mothers at all.
-  # TWO SOURCES, NOT ONE. MASTER_training_y.R builds the same lifetime status
-  # and takes the maximum over ever_parent AND total_children_ever_had, which
-  # is the better rule: it catches a woman whose children never appear in the
-  # household roster, and that is exactly the population Section 4.5 says a
-  # current-children measure loses. Matched here so the loader and the master
-  # cannot disagree about who is a parent.
-  # THE SECOND INPUT IS A PER-WAVE COLUMN AND THIS BLOCK IS NOT, so it is
-  # checked rather than assumed. total_children_ever_had is built inside
-  # process_wave_complete() and therefore comes back from the wave cache;
-  # everything here runs after the waves are combined. If a cache written
-  # before that column existed were ever restored, coalesce would silently
-  # read it as zero and the lifetime status would quietly fall back to
-  # max(ever_parent), which is narrower and would no longer match the rule
-  # MASTER_training_y.R applies. Absent means say so, not carry on.
+  # THE CUMMAX ABOVE MAKES ever_parent ABSORBING, NOT CONSTANT.
   if (!"total_children_ever_had" %in% names(combined_data)) {
     cat("  *** total_children_ever_had is absent from the combined frame.\n",
         "      The lifetime status falls back to max(ever_parent), which is\n",
@@ -7583,19 +4009,9 @@ process_all_waves <- function(data_dir, wpi_data) {
   combined_data$ever_father_life <-
     ifelse(combined_data$female == 0, combined_data$ever_parent_life, NA_integer_)
 
-  # FOUR LEVELS, NOT THREE, and the fourth is the whole point. A woman
-  # observed before her first birth is not a never-mother, and she is not a
-  # post-mother either. A first draft of this block had no pre_ level and
-  # the fallback swept her pre-birth waves into post_mother, which is worse
-  # than leaving them in never_mother: post-mothers are the oldest and most
-  # experienced women in the panel and she is among the youngest.
-  #
-  # With the fourth level the split is strictly more informative than
-  # either alternative and nothing has to be guessed. Collapse pre_ into
-  # never_ and you have the wave-varying column back; collapse it into
-  # active_ and you have a lifetime binary; leave it separate and the
-  # contamination is visible as its own column, which is what a table
-  # decomposing it wants.
+  # FOUR LEVELS, NOT THREE, and the fourth is the whole point. A woman observed
+  # before her first birth is not a never-mother, and she is not a post-mother
+  # either.
   combined_data$motherhood_status_life <- with(combined_data, case_when(
     female == 0              ~ NA_character_,
     ever_parent_life == 0    ~ "never_mother",
@@ -7666,7 +4082,7 @@ process_all_waves <- function(data_dir, wpi_data) {
   cat("\n===========================================\n")
   cat("v19 NEW-MNEMONIC PRESENCE, ALL WAVES\n")
   cat("===========================================\n")
-  # v21.1: state which waves ran BEFORE reporting anything built during
+  # state which waves ran BEFORE reporting anything built during
   # extraction. On a fully cached run the three audits in this section
   # have no input, and the v21 log showed what that looks like: seven
   # candidate stems reported as unresolved while the panel held tens of
@@ -7711,7 +4127,7 @@ process_all_waves <- function(data_dir, wpi_data) {
     print(do.call(rbind, .v17_presence$qcode), row.names = FALSE)
   }
   .picks <- .v17_presence$rows[grepl("^pick_", names(.v17_presence$rows))]
-  # v21.1: the stem that resolved is recorded during extraction, but
+  # the stem that resolved is recorded during extraction, but
   # whether the derived column HAS DATA can be read off the panel on any
   # run, cached or not. Both are printed, and the panel count is what
   # settles it: a column with observations resolved, whatever this run
@@ -7747,25 +4163,6 @@ process_all_waves <- function(data_dir, wpi_data) {
   cat("  record: the latter is empty whenever the waves came from cache.\n")
   
   # ---- v21.33 NON-CASH DIAGNOSTIC ---------------------------------
-  # Three things worth seeing before anyone uses these columns, and none
-  # is visible from a coverage percentage.
-  #
-  # (1) THE GATE. How much of the zero mass was never asked. The DV
-  #     fills the non-employed with zero, so an ungated mean of
-  #     non-cash benefits is a mean over employees AND non-employees
-  #     with the latter contributing a structural zero.
-  # (2) THE TWO HAS-ANY ROUTES. noncash_any_value is arithmetic on the
-  #     DV; noncash_any reads F10 through the == 1 rule. They cover
-  #     different populations, so they are cross-tabulated rather than
-  #     assumed to agree.
-  # (3) THE UPPER TAIL. Maxima run past $20,000 a week and one wave
-  #     reaches $47,980, which is $2.5m a year in non-cash benefits.
-  #     That is either an executive package or a coding error, and the
-  #     training-hours episode says to look rather than assume. Printed
-  #     against the wage so the ratio is visible: a benefit worth many
-  #     multiples of pay is the case to inspect.
-  # The combined frame under whichever name is in scope here; panel_full
-  # does not exist until later.
   .nc_src <- if (exists("combined_data")) combined_data else
     if (exists("analysis_sample")) analysis_sample else NULL
   if (!is.null(.nc_src) &&
@@ -7811,17 +4208,8 @@ process_all_waves <- function(data_dir, wpi_data) {
   }
   
   # ---- v21.31b MATRIX-COLUMN GUARD --------------------------------
-  # A data frame may legally hold a MATRIX as a column, and dplyr will
-  # create one without complaint if a mutate() assigns cbind(). Nothing
-  # downstream expects it: the coverage audit below walks the columns and
-  # calls as.integer(!is.na(x)), which flattens an n x k matrix to n * k
-  # elements against a grouping vector of length n, and fails with
-  # "incorrect length for group" a long way from the cause.
-  #
-  # Cheap to check, so check it here, before the audits that would
-  # otherwise report the symptom.
-  # Checks whichever combined frame is in scope here; panel_full does not
-  # exist until later.
+  # A data frame may legally hold a MATRIX as a column, and dplyr will create
+  # one without complaint if a mutate() assigns cbind().
   .guard_df <- if (exists("combined_data")) combined_data else
     if (exists("analysis_sample")) analysis_sample else NULL
   .mat_cols <- if (is.null(.guard_df)) character(0) else
@@ -7838,11 +4226,6 @@ process_all_waves <- function(data_dir, wpi_data) {
   rm(.mat_cols, .guard_df)
   
   # ---- v19 FULL-MAP ABSENCE AUDIT ---------------------------------
-  # The table above covers 27 of roughly 228 mapped names. This one
-  # covers the rest. A stem absent from EVERY wave cannot produce
-  # anything but an all-NA column, and any indicator built on it will
-  # be constant. That is how has_business_any came to read exactly zero
-  # across the whole panel from a single unresolved name.
   cat("\n===========================================\n")
   cat("v19 FULL-MAP ABSENCE AUDIT\n")
   cat("===========================================\n")
@@ -7850,13 +4233,9 @@ process_all_waves <- function(data_dir, wpi_data) {
     cat("  Not evaluated: every wave was restored from checkpoint, so no\n",
         "  wave reported its absent names this run. This is not a clean\n",
         "  result; it is no result.\n", sep = "")
-  # v21.45. A PARTIAL RE-EXTRACT MAKES THIS AUDIT WRONG, NOT WEAK.
-  # .nw_all counts the waves on the COMBINED frame, which is all of them
-  # however many extracted, while .ab carries rows only for the waves
-  # that ran. On a partial run the ALL-waves test can therefore never
-  # fire, and a stem genuinely absent everywhere is reported as absent
-  # from some waves, which reads as a wave-coverage quirk rather than as
-  # a dead mnemonic. Refuse to classify rather than classify wrongly.
+  # A PARTIAL RE-EXTRACT MAKES THIS AUDIT WRONG, NOT WEAK. .nw_all counts the
+  # waves on the COMBINED frame, which is all of them however many extracted,
+  # while .ab carries rows only for the waves that ran.
   .partial <- .n_proc > 0L && .n_proc < length(WAVES)
   if (.partial) {
     cat("  PARTIAL RUN:", .n_proc, "of", length(WAVES), "waves extracted.\n")
@@ -7902,21 +4281,6 @@ process_all_waves <- function(data_dir, wpi_data) {
   }
   
   # ---- v19 DEGENERATE-COLUMN AUDIT --------------------------------
-  # Complements the audit above from the other end: instead of asking
-  # which names failed to load, ask which derived columns came out
-  # constant. Either symptom on its own is easy to read past; together
-  # they name the column and the reason.
-  #
-  # v20: this now sweeps EVERY column on the panel, not a hand-kept
-  # list. The list missed fy_benefits, which is all-NA because bnfip is
-  # absent from all thirteen waves, and which feeds the transfer income
-  # the FTB-B income test is built on. A hand-kept list can only catch
-  # the failure someone already thought of.
-  # ---- v21.7 PER-WAVE PRESENCE, COMPUTED ONCE -----------------------
-  # Both sweeps need to know how many observations each column has in
-  # each wave. It used to be computed twice, once as a column total here
-  # and once as a per-wave matrix below, so this block walked every
-  # column for a number the next block already had.
   .wv_lev <- sort(unique(combined_data$wave))
   .grp    <- factor(combined_data$wave, levels = .wv_lev)
   .nm_w   <- vapply(combined_data, function(x)
@@ -7926,30 +4290,10 @@ process_all_waves <- function(data_dir, wpi_data) {
   .obs_n  <- colSums(.nm_w)
   
   # ---- v21.7 WAVE-PREFIXED SOURCE COLUMNS ---------------------------
-  # About four columns in five on combined_data are raw HILDA source
-  # columns still carrying their wave letter: ledcqen, medcqen, nedcqen
-  # and so on, thirteen names for one variable, each populated in the
-  # single wave whose letter it carries. They are dropped at the final
-  # select and never reach a saved panel.
-  #
-  # Both sweeps were reporting them as findings. The wave-hole sweep in
-  # particular returned over two thousand columns "matching no known
-  # shape", when the shape is the most ordinary fact about them, and a
-  # list that long is not read at all. Naming them here leaves the
-  # sweeps reporting on the derived columns they were built for.
-  #
-  # The test is on the data and the name together, not on a list:
-  #   sibling  the same stem appears under at least one OTHER wave
-  #            letter, which is what "one variable under thirteen names"
-  #            means and holds even for a column that is all-NA;
-  #   prefix   the column is populated in exactly one wave and its first
-  #            letter is that wave's letter, which catches a source
-  #            column that exists in one wave only and so has no sibling.
-  # The underscore guard is the belt: every derived column in this file
-  # carries one and no HILDA mnemonic does.
-  #
-  # Misclassifying here moves a name from one line of a report to
-  # another. NOTHING IS DROPPED, RENAMED, OR EXCLUDED FROM THE PANEL.
+  # About four columns in five on combined_data are raw HILDA source columns
+  # still carrying their wave letter: ledcqen, medcqen, nedcqen and so on,
+  # thirteen names for one variable, each populated in the single wave whose
+  # letter it carries.
   .all_nm  <- colnames(.nm_w)
   .wv_ltr  <- letters[.wv_lev]
   .first   <- substring(.all_nm, 1, 1)
@@ -7962,52 +4306,18 @@ process_all_waves <- function(data_dir, wpi_data) {
     p <- which(.nm_w[, j] > 0L)
     if (length(p) == 1L) letters[.wv_lev[p]] else NA_character_
   }, character(1))
-  # v21.10 FIX. The underscore guard was applied to BOTH arms and it is
-  # only sound on one of them. It rested on "no HILDA mnemonic carries an
-  # underscore", which is false: hhd0_4 and hhd5_9 are the counts of
-  # children aged 0-4 and 5-9 in the household, and the v21.9 run left all
-  # 26 of their wave-prefixed copies unclassified. Twenty-two landed in
-  # the unexplained list and four were absorbed by the single-wave shape
-  # entries, which is why "wave 23 only" and "wave 24 only" read 2 each
-  # rather than 0.
-  #
-  # The guard now applies ONLY to the prefix-only arm, where a derived
-  # column could conceivably be single-wave and start with that wave's
-  # letter by coincidence. It does NOT apply where the sibling test fires,
-  # because a stem appearing under two or more DIFFERENT wave letters is
-  # the definition of one source variable under many names, and no derived
-  # column in this file has sibling copies of itself.
   .src_nm <- .all_nm[.is_wl &
                        (.has_sib |
                           (!grepl("_", .all_nm, fixed = TRUE) &
                              !is.na(.only_ltr) & .only_ltr == .first))]
   .is_src <- function(nm) nm %in% .src_nm
   
-  # v21.11. The constant test used unique(x[!is.na(x)]) on every column,
-  # which builds a hash table of up to 134,131 values to answer a question
-  # that needs two of them. On a numeric column the range answers it in
-  # one pass with no allocation, and the range is exactly what "constant"
-  # means for a number. Non-numeric columns keep the old path, where the
-  # early exit at two distinct values does most of the work anyway.
-  #
-  # The reported value changes from unique(...)[1] to the first non-NA
-  # value, which is the same thing for a constant column and is only ever
-  # read for a constant column, so the one remaining subset is paid about
-  # thirteen times per run instead of 2,927.
-  #
-  # Measured: 12.0 s to 5.5 s over 2,927 columns, and to 0.6 s once
-  # DROP_WAVE_PREFIXED_RAWS leaves only the 321 derived ones.
+  # A constant test that makes one pass over each column.
   .is_const <- function(x) {
     if (is.numeric(x)) {
       # No subset: range() takes one pass and allocates nothing, where
-      # x[!is.na(x)] allocates a copy of up to 134,131 values for every
-      # column scanned. On a varying column that subset is 8 ms of the
-      # 10 ms the old test cost, and the sweep is almost all varying
-      # columns. NO is.finite() guard: a column constant at Inf IS
-      # constant, and the guard made the answer wrong for it. An all-NA
-      # column returns c(Inf, -Inf), which are unequal, so it reads
-      # FALSE without a special case; the caller reaches this only when
-      # .obs > 0 in any event.
+      # x[!is.na(x)] allocates a copy of up to 134,131 values for every column
+      # scanned.
       r <- suppressWarnings(range(x, na.rm = TRUE))
       isTRUE(r[1] == r[2])
     } else {
@@ -8036,7 +4346,7 @@ process_all_waves <- function(data_dir, wpi_data) {
               length(.src_nm)))
   cat(sprintf("    derived and carried columns:  %d\n",
               ncol(combined_data) - length(.src_nm)))
-  # v21.7: the two populations are reported apart. A source column that
+  # the two populations are reported apart. A source column that
   # is all-NA or constant is a fact about one wave of the release; a
   # DERIVED column that is either is a defect in this file.
   .const_nm  <- sub(" =.*$", "", .const)
@@ -8058,7 +4368,7 @@ process_all_waves <- function(data_dir, wpi_data) {
                        "because a raw remnant never passes\n     through ",
                        "safe_numeric. Not listed: none of them is read.)\n"),
                 length(.const_src)))
-  # v21.9: split the derived constants the same way the all-NA list is
+  # split the derived constants the same way the all-NA list is
   # split. A provenance flag that cannot vary is a passed test, not a
   # defect, and counting it as one is what made the v21.8 warning name
   # four columns none of which needed looking at.
@@ -8070,7 +4380,7 @@ process_all_waves <- function(data_dir, wpi_data) {
     cat("\n  Of those, constant BY CONSTRUCTION (a passed test, not a\n",
         "  defect): ", paste(sort(sub(" =.*$", "", .const_expected)),
                              collapse = ", "), "\n", sep = "")
-  # v21.1: separate the columns that are empty BY CONSTRUCTION from the
+  # separate the columns that are empty BY CONSTRUCTION from the
   # ones that are empty because something did not resolve. Under v21 the
   # warning counted firm_size_comparable among ten all-NA columns, which
   # is a designed emptiness reported as a defect.
@@ -8106,17 +4416,10 @@ process_all_waves <- function(data_dir, wpi_data) {
         paste(.hit, collapse = ", "), "\n", sep = "")
   
   # ---- v21.3 WAVE-HOLE SWEEP --------------------------------------
-  # The third kind of empty. A column with no observations in some waves
-  # and observations in others passes the all-NA sweep above and the
-  # absence audit's absent-from-every-wave list, then arrives in the
-  # panel indistinguishable from a full series. Four columns on the v21.2
-  # panel are three-wave items for this reason.
-  #
-  # rowsum() rather than a split or a per-wave subset: it is C-level, it
-  # runs once per column over the whole frame, and on 2,835 columns it
-  # costs seconds rather than the minutes a repeated frame subset would.
-  # v21.7: the matrix is built once, above, and shared with the
-  # degenerate sweep rather than rebuilt here.
+  # The third kind of empty. A column with no observations in some waves and
+  # observations in others passes the all-NA sweep above and the absence
+  # audit's absent-from-every-wave list, then arrives in the panel
+  # indistinguishable from a full series.
   cat("\n--- v21.3 wave holes: empty in some waves, populated in others ---\n")
   .n_zero <- colSums(.nm_w == 0L)
   .hole   <- names(.n_zero)[.n_zero > 0L & .n_zero < length(.wv_lev)]
@@ -8233,7 +4536,7 @@ process_all_waves <- function(data_dir, wpi_data) {
               pct_postgrad = round(100 * mean(educ_years >= 17, na.rm = TRUE), 1),
               pct_enrolled_obs = if ("enrolled_in_course" %in% names(combined_data))
                 round(100 * mean(!is.na(enrolled_in_course)), 1) else NA_real_,
-              # v21.1: coverage AND the share equal to one, for both
+              # coverage AND the share equal to one, for both
               # items. The v21 table printed coverage only, and edfts is
               # observed for everyone in every wave, so coverage cannot
               # show whether that item breaks. Its level can.
@@ -8269,12 +4572,6 @@ process_all_waves <- function(data_dir, wpi_data) {
       "  alone; see the restriction block after combination.\n", sep = "")
   
   # ---- v21.1 COVERAGE OR COMPOSITION: the continuing sample --------
-  # edcqen is observed for 2-4% of person-waves, so its non-missing share
-  # behaves more like an enrolment rate than a coverage rate, and wave 24
-  # adds roughly a thousand respondents. An instrument change and a
-  # younger intake both predict the jump. Restricting to the persons
-  # observed in BOTH waves holds the sample fixed: if the jump survives
-  # that, it is the item; if it disappears, it was the refresher.
   .sw <- c(STUDY_ITEM_BREAK_WAVE - 1L, STUDY_ITEM_BREAK_WAVE)
   .st_cols <- intersect(c("enrolled_in_course", "full_time_student"),
                         names(combined_data))
@@ -8293,7 +4590,7 @@ process_all_waves <- function(data_dir, wpi_data) {
         for (cl in .st_cols) {
           out[[paste0("pct_obs_", cl)]] <-
             round(100 * mean(!is.na(z[[cl]])), 1)
-          # v21.3: mean() of an empty selection is NaN, and an empty
+          # mean() of an empty selection is NaN, and an empty
           # selection is precisely what this table exists to reveal, so
           # NaN would be the interesting cell printed as a mistake.
           out[[paste0("pct_eq1_", cl)]] <- if (any(!is.na(z[[cl]])))
@@ -8322,16 +4619,8 @@ process_all_waves <- function(data_dir, wpi_data) {
     rm(.id_a, .id_b, .both)
   }
   rm(.sw, .st_cols)
-  # v21.49a. THIS WARNING STOPPED PRINTING AT v21.49, AND THE BREAK DID
-  # NOT GO AWAY. educ_years became a running maximum, which steepens the
-  # trend: the median increment rose from 0.051 to 0.061 years, so the
-  # bar rose from 0.153 to 0.183, and wave 24's jump of 0.156 (0.160
-  # before) no longer clears it. The flag the panel carries does not
-  # depend on this test: EDUC_COMPOSITION_BREAK_WAVES keeps
-  # educ_trend_comparable at 0 for wave 24, and the refresher note above
-  # prints regardless. The running maximum also makes the step from wave
-  # 12 to 13 the largest increment (0.091), because wave 12 has no
-  # earlier wave to carry a level from.
+  # The break is judged against the typical change between waves, because
+  # educ_years is a running maximum.
   .typ <- stats::median(abs(.ed$d_mean_years), na.rm = TRUE)
   if (!is.na(.typ) && .typ > 0) {
     .big <- .ed$wave[which(abs(.ed$d_mean_years) > 3 * .typ)]
@@ -8344,12 +4633,6 @@ process_all_waves <- function(data_dir, wpi_data) {
   rm(.ed)
   
   # ---- Quarter DIRECTION: which flag is nearest the interview? -----
-  # Also determined, not assumed. A birth in the quarter closest to the
-  # interview means the pregnancy occupied most of the preceding twelve
-  # months, so the pregnancy item should fire in the SAME wave. A birth
-  # in the furthest quarter means the pregnancy sat mostly in the prior
-  # window. So the quarter whose births show the highest same-wave
-  # pregnancy rate is the one nearest the interview.
   cat("\n--- v19 quarter direction diagnostic ---\n")
   Q_DIRECTION <- NA_character_
   if (all(c("birth_quarter", "had_pregnancy_this_wave") %in%
@@ -8381,16 +4664,12 @@ process_all_waves <- function(data_dir, wpi_data) {
   }
   
   # ---- Post-birth share of the twelve-month reference window -------
-  # The training items ask about the twelve months before the same
-  # interview the quarter flags are measured against. So for a treated
-  # person-wave the share of that window falling after the birth is
-  # observed, and the straddling account becomes testable rather than
-  # bounded: it predicts the birth-wave coefficient scales with this
-  # share, and so predicts nothing where the share is near one.
+  # The training items ask about the twelve months before the same interview
+  # the quarter flags are measured against.
   combined_data$post_birth_window_share <- NA_real_
   if (!is.na(Q_DIRECTION) &&
       "birth_quarter_event" %in% names(combined_data)) {
-    # v20: birth_quarter_event, NOT birth_quarter. The raw column dates
+    # birth_quarter_event, NOT birth_quarter. The raw column dates
     # four person-waves that never reported a birth, and under v19 each
     # of them received a post-birth window share, i.e. a treated event
     # time attached to an untreated person-wave.
@@ -8426,30 +4705,12 @@ process_all_waves <- function(data_dir, wpi_data) {
                 useNA = "ifany"))
   
   # ================================================================
-  # v18 CORRECTIONS AND DIAGNOSTICS
-  # ================================================================
-  # Four columns v17 got wrong are rebuilt here, and two questions the
-  # v17 log raised are answered. Each block prints the evidence it
-  # decided on, so a wrong call is visible in the log rather than
-  # buried in a column name.
+  # CORRECTIONS AND DIAGNOSTICS
   
   # ---- 1. Quarter-declined: acceptance check ----------------------
-  # v19: the v18 print asserted that the 345 undated reports were the
-  # denominator for the 342 with lebthna set. They are not nested: the
-  # flag was conditioned on the event report only, so it counted the
-  # declined box wherever it was ticked, including alongside a quarter.
-  # The identity is now stated over four MUTUALLY EXCLUSIVE cells and
-  # the double-coded cases are counted separately rather than absorbed.
   .q_recon <- function(dat, label, reported, dated, multi, undated,
                        declined, both) {
-    # v19: every cell is computed OVER REPORTERS ONLY. Computing dated
-    # and multi over all rows would leave the identity dependent on no
-    # non-reporter ever carrying a quarter flag, which is true in this
-    # release but is not guaranteed, and the stop below would then fire
-    # an hour into a rebuild on a benign edge case. Restricted this way
-    # the four cells partition the reports by n_set (0, 1, >1) and the
-    # residual is zero by construction, so a non-zero residual is a real
-    # derivation fault and worth halting on.
+    # every cell is computed OVER REPORTERS ONLY.
     .rep  <- which(dat[[reported]] == 1)
     .nb   <- length(.rep)
     .ndat <- sum(!is.na(dat[[dated]][.rep]))
@@ -8474,14 +4735,11 @@ process_all_waves <- function(data_dir, wpi_data) {
       stop(BUILD_TAG, ": the four quarter cells do not exhaust the reports ",
            "for ", label, ". The flags are not mutually exclusive as derived.",
            call. = FALSE)
-    # v21: the non-reporter count IS the orphan count, and the orphans
-    # are now understood: they are dated person-waves that never reported
-    # the event, they are split into contradictions and blank-event
-    # reports a few blocks below, and they are excluded from
-    # *_quarter_event and from post_birth_window_share either way. At
-    # four per item that is a note. Left as a warning it sat in the same
-    # end-of-run list as the firm-size break, which is a decision, and
-    # competed with it for attention.
+    # the non-reporter count IS the orphan count, and the orphans are now
+    # understood: they are dated person-waves that never reported the event,
+    # they are split into contradictions and blank-event reports a few blocks
+    # below, and they are excluded from *_quarter_event and from
+    # post_birth_window_share either way.
     if (.nonrep != 0L && .nonrep <= ORPHAN_QUARTER_MAX)
       cat(sprintf(paste0("    NOTE: %d orphan quarter flag(s) on ",
                          "non-reporters of %s. Known,\n",
@@ -8529,14 +4787,7 @@ process_all_waves <- function(data_dir, wpi_data) {
   rm(.xt)
   
   # ---- v20 ORPHAN QUARTERS ----------------------------------------
-  # A quarter flag on a person-wave that did not report the event. Four
-  # of these in W12-W24, on both items. They are the entire reason the
-  # v18 reconciliation appeared not to close, and under v19 each was
-  # still receiving a post-birth window share. The split below decides
-  # what they are: an explicit "no" alongside a dated quarter is a
-  # contradiction and stays excluded, whereas a BLANK event box with a
-  # dated quarter is a birth report with item non-response on the event
-  # item and could be recovered by treating the quarter as the report.
+  # A quarter flag on a person-wave that did not report the event.
   cat("\n--- v20 orphan quarters (dated, event not reported) ---\n")
   for (.fam in list(c("births", "birth_quarter_orphan", "event_child",
                       "had_child_this_wave"),
@@ -8611,12 +4862,7 @@ process_all_waves <- function(data_dir, wpi_data) {
   # production. Components clamped to the week; v17 summed unclamped
   # values while the neighbouring care_intensity clamps at 100.
   cat("\n--- v19 total unpaid hours ---\n")
-  # v19: the clamp was applied to each COMPONENT and not to the SUM, so
-  # 80 hours of housework plus 100 of childcare passed every guard and
-  # totalled 180. 37 person-waves exceeded the 168-hour week on the
-  # W12-W24 run. The sum is now clamped too and the affected rows are
-  # flagged rather than quietly rescaled, so they can be dropped or
-  # inspected instead of entering an estimate as a plausible 168.
+  # Clamp each component, and the sum, to the 168-hour week.
   .clamp <- function(x) ifelse(is.na(x), NA_real_, pmin(pmax(x, 0), 168))
   .cmp <- cbind(.clamp(combined_data$housework_hours),
                 .clamp(combined_data$care_own_children_hours),
@@ -8729,7 +4975,7 @@ process_all_waves <- function(data_dir, wpi_data) {
                                      "wave" = "wave"))
       if (nrow(.j) > 0) {
         .same <- mean(abs(.j$super_balance - .j$partner_super) < 1e-6)
-        # v21: recorded rather than only printed, so the restriction
+        # recorded rather than only printed, so the restriction
         # block downstream states the determination instead of asserting
         # it a second time from memory.
         .v21_facts$super_partner_identical <- .same
@@ -8826,19 +5072,9 @@ process_all_waves <- function(data_dir, wpi_data) {
         TRUE ~ NA_character_
       ),
 
-      # LIFETIME COUNTERPARTS. Built from the _life statuses defined after
-      # the cummax fix, so the never- categories are women and men who never
-      # become parents at all rather than everyone not yet a parent at that
-      # wave. See the note there for which to use where; the short version
-      # is that anything indexed by event time wants the wave-varying pair
-      # and anything cross-sectional wants these.
-      #
-      # THE CONTAMINATION THESE FIX IS THE MIRROR OF THE ONE group_3way_women
-      # WAS BUILT FOR. That split exists to stop post-mothers being counted
-      # as childless, which is contamination from the past. The wave-varying
-      # never- category has the same problem running the other way, and the
-      # two are the same size in reverse: a comparison group holding people
-      # who are on the treated side of the event at some other wave.
+      # LIFETIME COUNTERPARTS. Built from the _life statuses defined after the
+      # cummax fix, so the never- categories are women and men who never become
+      # parents at all rather than everyone not yet a parent at that wave.
       group_ever_life = case_when(
         female == 0 & ever_father_life == 1  ~ "fathers_ever",
         female == 0 & ever_father_life == 0  ~ "childless_men_ever",
@@ -9002,7 +5238,7 @@ process_all_waves <- function(data_dir, wpi_data) {
       N_births_undated   = sum(birth_undated == 1, na.rm = TRUE),
       N_quarter_declined = sum(birth_q_declined == 1, na.rm = TRUE),
       N_declined_dated   = sum(birth_q_declined_dated == 1, na.rm = TRUE),
-      # v20: with the dated and multiple counts restricted to reporters
+      # with the dated and multiple counts restricted to reporters
       # this residual is zero in every row by construction. Under v19 it
       # was non-zero in 2015, 2021, 2023 and 2024, which is the whole of
       # the discrepancy that looked like a mis-specified NA-box flag.
@@ -9071,41 +5307,13 @@ panel_full <- analysis_sample   # no disk round trip
 
 # =====================================================================
 # v21 ANALYSIS-STAGE RESTRICTIONS
-# =====================================================================
-# Five decisions about what this panel can support, settled off the v20
-# log. They belong in the data rather than in a comment on whichever
-# script reads it next:
-#
-#   firm size      does not cross wave 22 in any specification
-#   education      wave 24 is a composition break, and the two study
-#                  items are on a different instrument there
-#   interruption   enters as a within-person flow, never as a level
-#   superannuation household aggregate, so no individual comparison
-#   wealth         observed at waves 14, 18 and 22 and nowhere else
-#
-# All of it is built AFTER combination, so no wave is reprocessed and
-# CHECKPOINT_TAG does not move. This block writes the columns and the
-# regime keys; it cannot enforce the restrictions, because a loader can
-# label a regime and only the script running the regression knows
-# whether it is about to pool across one. The enforcement lives in
-# 00_compat_v21.R, which every downstream script sources first.
 
 cat("\n=====================================================================\n")
 cat(BUILD_TAG, " ANALYSIS-STAGE RESTRICTIONS\n", sep = "")
 cat("=====================================================================\n")
 
 # ---- Firm size: one regime at a time --------------------------------
-# The two code frames reconcile and the category assignments agree. The
-# coverage does not: roughly 60% of the employed classified through wave
-# 21 against 99% from wave 22, and a small-firm share near 5% against
-# 26% once the frames are aligned. The old item is a filtered question
-# over-sampling large employers, so no recode repairs the series.
-# firm_size_regime is the key the guard reads.
-#
-# v21.46: firm_size_comparable is no longer empty, and the reasoning
-# above is why it is SIX levels rather than three. Nothing here claims
-# the series is repaired; the column carries its regime so that a design
-# spanning the break has to say what it is doing with it.
+# The two code frames reconcile and the category assignments agree.
 panel_full$firm_size_regime <- ifelse(
   panel_full$wave < FIRM_SIZE_BREAK_WAVE,
   sprintf("w%d_%d_jbmemsz", min(WAVES), FIRM_SIZE_BREAK_WAVE - 1L),
@@ -9124,18 +5332,7 @@ if ("firm_size_instrument" %in% names(panel_full)) {
          call. = FALSE)
 }
 
-# SCRUBBED HERE AND REBUILT A FEW LINES DOWN. A checkpoint written while
-# FIRM_SIZE_VERIFIED was still a single switch could carry a non-NA value
-# onto the panel, and this is the column a specification reaches for by
-# name, so it is emptied unconditionally before anything fills it.
-#
-# v21.46. THE ORDER MATTERS AND THE FIRST ATTEMPT GOT IT WRONG. The fill
-# was originally placed ABOVE this line, so this scrub ran afterwards and
-# wiped it: the run completed, printed a populated six-level table, and
-# saved an all-NA column. The panel fingerprint caught it on its first
-# real comparison, reporting one column added and none changed when one
-# had certainly changed. Anything that fills this column belongs BELOW
-# this line.
+# SCRUBBED HERE AND REBUILT A FEW LINES DOWN.
 panel_full$firm_size_comparable <- NA_character_
 
 .fs_emp  <- !is.na(panel_full$employed) & panel_full$employed == 1
@@ -9152,42 +5349,7 @@ cat(sprintf(paste0("\nFirm size. Classified %.1f%% of the employed on waves ",
             FIRM_SIZE_BREAK_WAVE, max(WAVES)))
 rm(.fs_emp, .fs_pre, .fs_post)
 
-# v21.46. THE TWO USABLE FIRM-SIZE COLUMNS, BUILT HERE AND NOT IN THE
-# WAVE MUTATE.
-#
-# WHY HERE. Both derive from firm_size and the wave, and both are on the
-# combined frame already, so building them after combination costs
-# nothing and leaves CHECKPOINT_TAG where it is. Putting them inside the
-# wave mutate would need a hand bump and a fourteenth re-extraction for
-# two case_when() calls, which is the trade v21.35 declined and this one
-# declines for the same reason.
-#
-# WHAT WAS WRONG WITH LEAVING firm_size_comparable EMPTY. Nothing, as a
-# statement about the series: the frames reconcile and the coverage does
-# not, and no recode repairs a filtered question. What was wrong was the
-# NAME. A permanently empty column called _comparable reads as "we could
-# not do this" when the accurate statement is "this is comparable within
-# a regime and there is no such thing as across one". A column that says
-# that in its VALUES cannot be misread, and an empty one cannot say it
-# at all.
-#
-# firm_size_comparable IS THE REGIME-TAGGED SERIES. Six levels, of the
-# form pre_Small or post_Large, populated wherever firm_size is. The
-# regime is inside the value rather than beside it in firm_size_regime,
-# which is the difference between a design that CAN interact with the
-# break and one that cannot avoid doing so. No level spans wave 22, so
-# no single coefficient can average across the instrument change.
-#
-# IT DOES NOT REPAIR THE COVERAGE BREAK AND MUST NOT BE READ AS DOING SO.
-# Comparing the pre_Small coefficient with post_Small still compares a
-# filtered question with an unfiltered one. What the tagging buys is that
-# the comparison has to be written down to be made.
-#
-# firm_size_post22 IS THE CLEAN ONE. Three levels, one regime, NA before
-# the break. Comparable by construction and useless for any design that
-# needs a pre-2022 person-wave, which is most of them. It exists so that
-# "restrict to one regime" is one column rather than a filter each caller
-# writes for itself.
+# THE TWO USABLE FIRM-SIZE COLUMNS, BUILT HERE AND NOT IN THE WAVE MUTATE.
 if ("firm_size" %in% names(panel_full)) {
   .fs_pre <- panel_full$wave < FIRM_SIZE_BREAK_WAVE
   panel_full$firm_size_comparable <- ifelse(
@@ -9203,13 +5365,8 @@ if ("firm_size" %in% names(panel_full)) {
       " of ", format(nrow(panel_full), big.mark = ","),
       " person-waves (waves ", FIRM_SIZE_BREAK_WAVE, "-", max(WAVES), ").\n",
       sep = "")
-  # v21.46b. THE CHECK THE SWEEP CANNOT MAKE. combined_data is swept
-  # upstream of here, so the sweep sees this column legitimately empty and
-  # exempts it. This is the point at which "empty" stops being expected,
-  # and a silent all-NA here is exactly what the misplaced fill produced
-  # in the first v21.46 run: a populated table printed, an empty column
-  # saved. Stop rather than warn, because every downstream consumer
-  # reaches for this column by name.
+  # Check here that firm_size_comparable is not all NA, which the earlier sweep
+  # cannot see.
   if (all(is.na(panel_full$firm_size_comparable)))
     stop(BUILD_TAG, ": firm_size_comparable is all-NA after the fill. ",
          "Something between the scrub and here has emptied it, or ",
@@ -9227,13 +5384,7 @@ if ("firm_size" %in% names(panel_full)) {
   cat("  descriptive within a regime and should not enter an estimate\n")
   cat("  that crosses wave ", FIRM_SIZE_BREAK_WAVE, ".\n", sep = "")
 
-  # THE BREAK, MEASURED WITHIN PERSON RATHER THAN ASSERTED. The composition
-  # jump is a marginal and a marginal cannot separate an instrument change
-  # from a coverage change. This crosses the same people at wave 21 and 22:
-  # a dominant diagonal says the crosswalk holds and the jump is coverage,
-  # while systematic Large-to-Medium drift says the bands do not line up.
-  # The row that matters is the one for people unclassified before and
-  # classified after, because that is where the extra coverage lands.
+  # THE BREAK, MEASURED WITHIN PERSON RATHER THAN ASSERTED.
   .b <- FIRM_SIZE_BREAK_WAVE
   if (all(c(.b - 1L, .b) %in% panel_full$wave)) {
     .l <- panel_full[panel_full$wave == .b - 1L, c("person_id", "firm_size")]
@@ -9265,11 +5416,8 @@ if ("firm_size" %in% names(panel_full)) {
 }
 
 # ---- Wave 24 education: a break, not a trend ------------------------
-# Wave 24 combines a sample refresher with an instrument change on
-# edcqen and edfts, and observed coverage of the two study items roughly
-# triples. The raw columns are kept, because the wave-24 cross-section
-# is perfectly usable on its own terms. What is not usable is a series
-# that runs through it, so the *_comparable copies stop at wave 23.
+# Wave 24 combines a sample refresher with an instrument change on edcqen and
+# edfts, and observed coverage of the two study items roughly triples.
 panel_full$study_item_regime <- ifelse(
   panel_full$wave >= STUDY_ITEM_BREAK_WAVE,
   sprintf("w%d_refreshed_instrument", STUDY_ITEM_BREAK_WAVE),
@@ -9277,7 +5425,7 @@ panel_full$study_item_regime <- ifelse(
 panel_full$educ_trend_comparable <-
   as.integer(!panel_full$wave %in% EDUC_COMPOSITION_BREAK_WAVES)
 
-# v21.13: which side of the E1/E6 move a person-wave sits on. Not a
+# which side of the E1/E6 move a person-wave sits on. Not a
 # correction and not a comparability flag in the firm-size sense, because
 # the item is the same item; it is a regime key, so a design can interact
 # on it or restrict to one side and has to decide which.
@@ -9315,19 +5463,8 @@ cat(sprintf(paste0("  Wave %d is a refresher AND an instrument change. The\n",
 rm(.study_cols)
 
 # ---- Interruption enters as a flow, not a level ---------------------
-# ehtse, ehtjb, ehtuj and ehto are History stocks anchored on a
-# retrospective NPQ report taken at panel entry and rolled forward. The
-# recall error in the base stock is a person-level constant, so it
-# differences out of a within-person increment; it does not leave a
-# LEVEL that is comparable across entry cohorts. On this window the
-# original and 2011 intakes carry 4.93 years out of the labour force
-# against 1.72 for the 2019-plus intake, which is age composition and
-# instrument vintage rather than behaviour.
-#
-# The increments were being rebuilt at the foot of this file and again
-# in each script that wanted them. Built once here instead. d_wave is
-# carried because an increment across a gap year is not an annual flow
-# and must not be read as one.
+# ehtse, ehtjb, ehtuj and ehto are History stocks anchored on a retrospective
+# NPQ report taken at panel entry and rolled forward.
 panel_full <- panel_full %>%
   dplyr::arrange(person_id, wave) %>%
   dplyr::group_by(person_id) %>%
@@ -9348,30 +5485,16 @@ panel_full <- panel_full %>%
     olf_year         = ifelse(is.na(d_olf_years), NA_integer_,
                               as.integer(d_olf_years > 0.5)),
     olf_flow_valid   = as.integer(!is.na(d_olf_years)),
-    # entry_wave is entry into THIS window, so the first group is
-    # everyone already in the panel at wave 12: the original intake and
-    # the 2011 top-up together.
-    #
-    # v21.1: the labels now name the waves they contain. The cut points
-    # are unchanged, and they are the ones behind the published figures
-    # of 4.93 years against 1.72 for women, but v21 called the last group
-    # "2019_plus" when it is entry at wave 20 or later, i.e. 2020 onward.
-    # The wave-19 refresher entrants are in the middle group. If the
-    # manuscript describes that group as entering from 2019, either the
-    # wording follows this cut or the cut moves and the figure is
-    # restated; they cannot both stand.
+    # entry_wave is entry into THIS window, so the first group is everyone
+    # already in the panel at wave 12: the original intake and the 2011 top-up
+    # together. the labels now name the waves they contain.
     entry_cohort     = dplyr::case_when(
       entry_wave <= min(WAVES) ~ "in_panel_at_w12",
       entry_wave <= 19L        ~ "entry_w13_w19",
       TRUE                     ~ "entry_w20_plus")
   )
 
-# v21.1: sex is in the grouping. Pooled, the spread reads 2.11 years,
-# which is not a number anywhere in the paper; the reported contrast is
-# women's, 4.93 years against 1.72, and pooling across sex hides most of
-# it because men's levels barely move by cohort.
-# female is guarded rather than assumed: this block runs at the very end
-# of a long build and should not fail there over a grouping variable.
+# sex is in the grouping.
 .has_sex <- "female" %in% names(panel_full)
 .coh <- panel_full %>%
   dplyr::group_by(dplyr::across(dplyr::any_of(c("entry_cohort", "female")))) %>%
@@ -9412,12 +5535,8 @@ if (is.finite(.olf_spread)) {
 rm(.coh, .spread_by_sex, .flow_by_sex, .rng, .sex_lab, .has_sex)
 
 # ---- Superannuation: no individual comparison -----------------------
-# hwsupei is a household aggregate, determined from the couple
-# cross-check in the post-combination diagnostics rather than assumed.
-# A column called super_balance sitting beside person_id invites exactly
-# the individual terminal-value comparison the item cannot support, so
-# it is renamed rather than annotated, and the old name is a deprecation
-# with a hard stop.
+# hwsupei is a household aggregate, determined from the couple cross-check in
+# the post-combination diagnostics rather than assumed.
 if ("super_balance" %in% names(panel_full)) {
   panel_full <- dplyr::rename(panel_full, hh_super_balance = super_balance)
   cat("\nSuperannuation. super_balance renamed hh_super_balance.\n")
@@ -9486,24 +5605,8 @@ if ("in_wealth_module" %in% names(panel_full)) {
 rm(.wealth_cols)
 
 # ---- Is the enrolment item routed to new entrants? ------------------
-# Three readings fit the wave-24 jump in enrolled_in_course coverage:
-# the item changed, the sample changed, or the item is asked only of
-# respondents doing the new-person questionnaire and the refresher
-# simply brought more of them. The third is testable here, because
-# entry_wave was built a few lines above, and it is the reading with the
-# largest consequence: if it holds, the column describes new entrants in
-# every wave and not just at wave 24.
-#
-# Wave 12 is excluded. entry_wave is entry into THIS window, so everyone
-# is an entrant at the first wave and including it would guarantee the
-# answer the test is looking for.
 if (all(c("enrolled_in_course", "entry_wave") %in% names(panel_full))) {
-  # First, what does NA mean here? If the column carries two codes then a
-  # missing value means the question was not put, and the non-missing
-  # share is a COVERAGE rate. If it carries one code then NA means "no",
-  # the share is an ENROLMENT rate, and a rise at wave 24 is a younger
-  # refreshed sample enrolling more rather than anything about the item.
-  # The two readings call for opposite responses, so this comes first.
+  # First, what does NA mean here?
   .vals <- sort(unique(panel_full$enrolled_in_course[
     !is.na(panel_full$enrolled_in_course)]))
   cat("\nEnrolment item: what is behind the wave-", STUDY_ITEM_BREAK_WAVE,
@@ -9553,12 +5656,8 @@ if (all(c("enrolled_in_course", "entry_wave") %in% names(panel_full))) {
           "(CPQ:A17b) is the continuing-person counterpart to read\n  ",
           "beside edcqen; see the candidate list beside the variable map.\n",
           sep = "")
-      # v21.3: act on it. There is no comparable enrolment series to
-      # hold, so the comparable column is emptied for the whole panel
-      # rather than for wave 24 alone. Same treatment as
-      # firm_size_comparable, and for the same reason: an item that
-      # cannot support a series gets an empty column and a stated
-      # reason, not a restriction aimed at one wave of it.
+      # No comparable enrolment series exists, so the comparable column is
+      # emptied for the whole panel.
       .v21_facts$edcqen_routed <- TRUE
       if ("enrolled_in_course_comparable" %in% names(panel_full)) {
         panel_full$enrolled_in_course_comparable <- NA_real_
@@ -9608,26 +5707,6 @@ if (all(c("enrolled_in_course", "entry_wave") %in% names(panel_full))) {
 }
 
 # ---- Training module: coding and coverage (v21.6) -------------------
-# Two things the loader has asserted rather than checked since v5.
-#
-# FIRST, the coding. Every mentioned-style training item is read with
-# == 1, which is right under a 0/1 coding and under a 1/2 one, and wrong
-# under anything else. The v5 comment said to verify this with
-# table(jttpewt_raw) on the first run and no verification was ever
-# written. It runs here, on all five items in all thirteen waves. A code
-# outside 0/1/2 stops the build. So does a MIXED coding, an item that is
-# 0/1 in one wave and 1/2 in another, because == 1 then means two
-# different things inside one pooled series and nothing downstream can
-# see it.
-#
-# SECOND, the coverage. This is the report that 03's module check cannot
-# produce, because the columns it tests are never NA.
-# v21.48: the aim battery's don't-know and refused flags are audited here,
-# not in the v21.12 block with the other aim items. Refused is rare enough
-# that some waves may have no one mentioning it, so its code set in those
-# waves is just the "not mentioned" code. The v21.12 block stops on ANY
-# change of code set across waves and would halt the build on that. This
-# block stops only on a real mixture: 0/1 in one wave and 1/2 in another.
 .tr_code_cols <- intersect(c("jttrwrk_raw", "jttpewt_raw", "jttpeot_raw",
                              "jttopwt_raw", "jttopot_raw",
                              "training_aim_dk_raw",
@@ -9685,24 +5764,20 @@ if (length(.tr_code_cols)) {
 rm(.tr_code_cols)
 
 # ---- v21.12 CODING AUDIT FOR THE NEW BINARY ITEMS -------------------
-# Same discipline as the training block above, applied to the six items
-# this batch adds. Their 0/1 versions are built on the == 1 rule, which is
-# an ASSUMPTION about the release; this reads the codes and says whether
-# the assumption holds. Six revisions of asserting is what that block was
-# written to end, so the new items get the check on their first build
-# rather than their sixth.
+# Same discipline as the training block above, applied to the six items this
+# batch adds.
 .ppl_code_cols <- intersect(
   c("ppl_in_wages_raw", "ppl_in_fy_income_raw", "ppl_entitled_mat_raw",
     "ppl_entitled_pat_raw", "ppl_received_cur_raw", "ppl_received_fy_raw",
-    # v21.21: the aim branches get the same treatment. Their 0/1 versions
+    # the aim branches get the same treatment. Their 0/1 versions
     # use the == 1 rule and that is an assumption until this has run.
     "training_aim_getstarted_raw", "training_aim_maintain_raw",
     "training_aim_safety_raw",
-    # v21.29: and the four older branches, which had no _raw twin and so
+    # and the four older branches, which had no _raw twin and so
     # could never be audited at all.
     "training_aim_future_raw", "training_aim_current_raw",
     "training_aim_general_raw", "training_self_funded_raw",
-    # v21.32: the two non-cash binaries. nbcmany is not in the manual's
+    # the two non-cash binaries. nbcmany is not in the manual's
     # Table 4.24 and nbcmccr's coding has not been read, so both reach
     # the == 1 rule as assumptions and both are audited before anything
     # rests on them. noncash_any_value needs no audit because it is
@@ -9760,21 +5835,6 @@ if (length(.ppl_code_cols)) {
 rm(.ppl_code_cols)
 
 # ---- v21.29 AIM-BATTERY DIAGNOSTIC ----------------------------------
-# Three things must be true before the aim contrast means anything, and
-# none is visible from the marginals (31.2% and 64.0% positive on 27.3%
-# coverage is equally consistent with two readings that imply opposite
-# conclusions).
-#
-# (1) OVERLAP. E12 is multi-response, so a course can be both. If the
-#     joint cell is empty the two indicators are mechanically
-#     anti-correlated and "promotion falls while maintenance does not" is
-#     guaranteed by the coding rather than by employer behaviour.
-# (2) ITEM NON-RESPONSE AMONG TRAINERS. The _z recode coalesces a
-#     no-training person-wave to 0, which is right only if the NA is
-#     driven by not training rather than by trainers skipping E12.
-# (3) PER-WAVE COVERAGE. If a constituent item is absent in some waves
-#     the index is unbalanced and an event study on it confounds the aim
-#     contrast with wave composition.
 if (all(c("promotion_training", "maintenance_training",
           "aim_battery_asked", "any_training") %in% names(panel_full))) {
   cat("\n--- Aim battery: overlap (v21.29) ---\n")
@@ -9936,24 +5996,6 @@ if (all(c(unlist(.dose), "training_module_asked", "any_training",
 rm(.dose)
 
 # ---- v21.12b WHICH QUESTIONNAIRE ANSWERED, AND CAN THE PPL FLAGS WORK
-#
-# Two things the first v21.12 run left as puzzles rather than answers.
-#
-# ONE. occ2_origin coalesces three sources and occ_origin_source records
-# which one answered, but nothing printed it, so the wave-hole sweep
-# reported occstat_change as an eight-wave column (waves 12 to 19) with no
-# way to see why. pjoo62 and pjoo6s are absent from waves 20 to 24, which
-# explains the job-change pair; it does NOT explain the coalesced column,
-# because pjoto* and ujljo* resolved in all thirteen waves. Either those
-# two are empty, or they are answered by nobody, and a coverage table is
-# the difference between knowing and guessing.
-#
-# TWO. wscplre and wsfplre were the reason this batch was not deferred,
-# and they came back observed on 0.1 to 0.2% and 0.7 to 1.5% of
-# person-waves. They are follow-ups put only to PPL recipients, so the
-# question is what share of RECIPIENTS they characterise, not what share
-# of the panel. That is a cross-tabulation and it decides whether the
-# ambiguity inside the earnings measure is answerable or merely bounded.
 if ("occ_origin_source" %in% names(panel_full)) {
   cat("\n--- Origin occupation: which questionnaire answered (v21.12b) ---\n")
   .os <- panel_full %>%
@@ -9982,13 +6024,8 @@ if ("occ_origin_source" %in% names(panel_full)) {
     cat("  Some waves carry NO origin at all; the coalesced column is not a\n",
         "  thirteen-wave series and must not be averaged into one.\n", sep = "")
   } else {
-    # v21.14b. The real defect is a COVERAGE BREAK, not an empty source.
-    # pjoo62 and pjoo6s are absent from waves 20 to 24, so the job-change
-    # route disappears and coverage of the coalesced column roughly halves
-    # at wave 20. The variable is the same variable on both sides; the
-    # POPULATION it is observed for is not, and a design that pools across
-    # wave 20 compares movers-including-job-changers against movers-
-    # excluding-them.
+    # The origin source has a coverage break: pjoo62 and pjoo6s are absent from
+    # waves 20 to 24.
     .pre  <- .os$pct_any[.os$wave <  OCC_ORIGIN_BREAK_WAVE]
     .post <- .os$pct_any[.os$wave >= OCC_ORIGIN_BREAK_WAVE]
     if (length(.pre) && length(.post)) {
@@ -10014,25 +6051,7 @@ if (all(c("ppl_received_fy", "ppl_in_fy_income") %in% names(panel_full))) {
   .n_rec <- sum(.rec)
   .n_flag <- sum(.rec & !is.na(panel_full$ppl_in_fy_income))
   
-  # v21.19. A PLAUSIBILITY BOUND ON THE COUNT ITSELF, because a figure
-  # from this block was carried for four builds and was wrong.
-  #
-  # The v21.12 run printed 17,847 recipients. The value labels say bnfppl
-  # is a clean 0/1 receipt flag, the wave-16 file has it equal to 1 on
-  # 2.7% of the observed, and the saved panel has 1,776 recipients, 6.4%
-  # of the observed and 1.3% of person-waves. So 17,847 was ten times the
-  # truth and nothing in this block noticed, and the conclusion drawn from
-  # it - that the inclusion flag characterises 6.7% of recipients and can
-  # therefore only BOUND the ambiguity - was the exact reverse of the
-  # right one. At 1,776 the flag characterises 68% and the ambiguity is
-  # ANSWERABLE.
-  #
-  # PPL follows a birth. Australia records roughly 300,000 births a year
-  # in 25 million people, so about 1.2% of adults have a birth in any
-  # year; counting partner pay and a twelve-month financial-year reference
-  # window, a receipt rate above about 5% of person-waves is not a survey
-  # result, it is an error. This states the bound and fails loudly rather
-  # than printing a number that reads like one.
+  # A plausibility bound on the count itself.
   .rec_rate <- .n_rec / nrow(panel_full)
   cat(sprintf("  Receipt rate: %.2f%% of person-waves (%s of %s).\n",
               100 * .rec_rate, format(.n_rec, big.mark = ","),
@@ -10065,23 +6084,8 @@ if (all(c("ppl_received_fy", "ppl_in_fy_income") %in% names(panel_full))) {
     cat("      the bound, and do not condition on a flag that is missing for\n")
     cat("      most of the group it describes.\n")
   }
-  # v21.12c. A CODING AUDIT CANNOT CONFIRM MEANING, and the first run
-  # showed why. ppl_received_fy == 1 landed on 17,847 person-waves, 13.3%
-  # of the panel. Australia records roughly 300,000 births a year in 25m
-  # people, so about 1.2% of adults have a birth in any year; even
-  # counting partner pay, a PPL receipt rate of 13.3% is an order of
-  # magnitude too high for the thing the label names.
-  #
-  # The consequence is not cosmetic. The 6.7% flagged-among-recipients
-  # verdict above depends entirely on that denominator: if true receipt
-  # were near 1.3%, the same 1,204 flagged rows would be about 69% of
-  # recipients and the flag would RESOLVE the ambiguity rather than merely
-  # bound it. The two readings point opposite ways.
-  #
-  # So the item is tested against the event it is supposed to follow. PPL
-  # receipt should concentrate on person-waves at or just after a birth.
-  # If it is flat across event time, bnfppl is not measuring what the
-  # label says and neither the flag verdict nor the bound can be reported.
+  # A coding audit cannot confirm meaning, so the receipt items are checked
+  # against event time around the birth.
   if (all(c("person_id", "wave", "had_child_this_wave") %in%
           names(panel_full))) {
     .bw <- panel_full %>%
@@ -10118,17 +6122,6 @@ if (all(c("ppl_received_fy", "ppl_in_fy_income") %in% names(panel_full))) {
     rm(.bw, .ck)
   }
   # ---- v21.13b WHAT IS bnfppl ACTUALLY MEASURING? --------------------
-  # The event-time check came back FLAT: 8.5% at k = -3 rising only to
-  # 9.9% at k = 0. PPL receipt should be near zero away from a birth and
-  # large at it, so the item is not measuring what its label names and no
-  # design should use it as receipt.
-  #
-  # The how-answered flag is what can say WHY. HILDA records for each
-  # income component whether the value was self-reported, imputed from a
-  # model, or derived from another source. A receipt indicator that
-  # includes imputed and derived cases will be far commoner than the
-  # underlying event and will not track it, which is exactly the shape
-  # above. This cross-tabulation either confirms that or rules it out.
   if ("ppl_howanswered_fy" %in% names(panel_full)) {
     cat("\n  How the PPL financial-year value was answered:\n")
     .ha <- panel_full[!is.na(panel_full$ppl_howanswered_fy),
@@ -10142,22 +6135,7 @@ if (all(c("ppl_received_fy", "ppl_in_fy_income") %in% names(panel_full))) {
                       "how-answered = 1.\n"),
                 format(sum(.ha$ppl_received_fy == 1, na.rm = TRUE),
                        big.mark = ","), format(.self, big.mark = ",")))
-    # v21.19a. THE VALUE LABELS HAVE NOW BEEN READ and this block was
-    # asserting a hypothesis that is false.
-    #
-    #   bnfpplh  1 = Annual Amount
-    #            2 = Average per fortnight
-    #
-    # It records the RESPONSE FORMAT, not whether a value was imputed.
-    # HILDA's imputation companions carry an "f" suffix per the manual's
-    # Table 4.24; "h" is How Answered and is a different family. So this
-    # cross-tabulation cannot diagnose imputation and never could, and
-    # the text that used to sit here told you to read it as if it could.
-    #
-    # It is still worth printing, for a smaller reason: a shift in the
-    # annual-against-fortnightly split across waves would mean the amount
-    # variables change basis, and bnfppla explicitly excludes fortnightly
-    # responses.
+    # bnfpplh is the response format, not a receipt flag.
     cat("  bnfpplh is the RESPONSE FORMAT: 1 = annual amount, 2 = average\n")
     cat("  per fortnight. It is NOT an imputation flag; HILDA marks those\n")
     cat("  with an f suffix. Read this only for a change in the split\n")
@@ -10166,13 +6144,11 @@ if (all(c("ppl_received_fy", "ppl_in_fy_income") %in% names(panel_full))) {
     rm(.ha, .tb, .self)
   }
   
-  # THE ENTITLEMENT PAIR IS A SEPARATE QUESTION AND IS NOT CONDEMNED BY
-  # THE ABOVE. jowppml and jowpppl are SCQ D3a/D3b, put to EMPLOYEES about
-  # their job, and coverage of 51-61% and 47-57% is what an employee-routed
-  # SCQ item should look like on a panel that is about 81% employed with an
-  # SCQ return rate near 88%. Entitlement is a JOB characteristic, so it
-  # should NOT spike at a birth and the event-time test does not apply to
-  # it. Check it against EMPLOYMENT instead.
+  # THE ENTITLEMENT PAIR IS A SEPARATE QUESTION AND IS NOT CONDEMNED BY THE
+  # ABOVE. jowppml and jowpppl are SCQ D3a/D3b, put to EMPLOYEES about their
+  # job, and coverage of 51-61% and 47-57% is what an employee-routed SCQ item
+  # should look like on a panel that is about 81% employed with an SCQ return
+  # rate near 88%.
   if (all(c("ppl_entitled_mat", "employed") %in% names(panel_full))) {
     .e <- panel_full[!is.na(panel_full$ppl_entitled_mat) &
                        !is.na(panel_full$employed), ]
@@ -10197,35 +6173,6 @@ if (all(c("ppl_received_fy", "ppl_in_fy_income") %in% names(panel_full))) {
 }
 
 # ---- v21.16 THE BORJAS-HAMERMESH TEST, ON ehtjb ---------------------
-#
-# Borjas and Hamermesh (2026, Labour Economics 102) compare retrospective
-# annual recall of work time in the CPS-ASEC against the same person's
-# CONTEMPORANEOUS monthly reports in the Basic CPS. Roughly 8% of
-# respondents report weeks worked that contradict their own work history,
-# the rate exceeds 50% among people who move in and out of the workforce,
-# it is higher for women than for men in every year, and it TRENDS. When
-# they correct for it the gender wage gap narrows by four more log points
-# than the uncorrected series shows.
-#
-# That is this panel's experience problem, in another survey, with the
-# discrepancy measured rather than bounded. actual_experience is ehtjb, a
-# RETROSPECTIVE report of years in paid work, and experience_years is
-# actual_experience wherever ehtjb resolves. The restriction on it has
-# been justified by an entry-cohort gradient; this is the direct test.
-#
-# THE TEST HILDA MAKES POSSIBLE. ehtjb is asked EVERY wave, so d_paid_years
-# above is the respondent's own year-on-year revision of a retrospective
-# quantity, and employment is recorded contemporaneously at each
-# interview. Between two consecutive waves the increment should be about
-# 1 for someone employed throughout and about 0 for someone not employed.
-# A person employed at both interviews who reports NO extra year, or not
-# employed at either who reports a FULL one, is the HILDA version of the
-# logical inconsistency they count.
-#
-# Reported, not corrected. Their point is that the error is nonrandom and
-# gendered, and a rate that differs by sex is a reason to distrust a level
-# and to prefer the flow, which is what the interruption restriction
-# already says. This measures how much that restriction is worth.
 if (all(c("d_paid_years", "employed", "female", "d_wave") %in%
         names(panel_full))) {
   cat("\n--- ehtjb against contemporaneous employment (v21.16) ---\n")
@@ -10270,20 +6217,7 @@ if (all(c("d_paid_years", "employed", "female", "d_wave") %in%
                       "and correcting for it narrows the gender wage gap by\n",
                       " four log points more than the uncorrected series",
                       "shows.\n"), .gap))
-    # v21.16a. DO NOT ISSUE THE POOLED VERDICT BEFORE THE EVENT-TIME
-    # TABLE, because on the v21.16 run it contradicted it.
-    #
-    # Pooled: men 0.8%, women 1.0%, gap 0.2 points, and this block printed
-    # "not differentially mismeasured". Three lines later the event-time
-    # table read 4.0% for women at k = 0 against 0.45% at their own k = -1
-    # and -2, a ninefold spike, and 0.3% for men at the same k. The
-    # discrepancy is not absent; it is concentrated in one wave and the
-    # pooled average divides it by thirteen.
-    #
-    # Borjas and Hamermesh make exactly this point: their overall rate is
-    # about 8% and it exceeds 50% among people MOVING in and out of work.
-    # An average over a population most of whom are not moving tells you
-    # about the ones who are not.
+    # The pooled verdict waits for the event-time table.
     cat("  Pooled gap: ", sprintf("%.1f", .gap), " points. HOLD THIS ",
         "VERDICT until the event-time\n  table below: a discrepancy ",
         "concentrated in one wave is divided by\n  thirteen here and can ",
@@ -10346,12 +6280,6 @@ if (all(c("d_paid_years", "employed", "female", "d_wave") %in%
 }
 
 # ---- v21.26 HOW MUCH DID THE MISSING NEGATIVE HALF MOVE? -------------
-# v21.25 read the "Positive values" label as censoring and measured the
-# pile-up at zero. The training deck says otherwise: it is the positive
-# HALF of a p/n pair and the loader was dropping the other half. This
-# now measures the correction instead - how many person-waves carry a
-# negative half, and whether they are concentrated in self-employment,
-# which is the group a loss-making business puts there.
 if ("fy_income_disposable" %in% names(panel_full)) {
   cat("\n--- Positive-only censoring in the FY income aggregates ---\n")
   .z <- panel_full$fy_income_disposable
@@ -10452,19 +6380,6 @@ if (all(c("salary_sacrificed_weekly", "weekly_earnings") %in%
 }
 
 # ---- v21.32 NON-CASH BENEFITS: SIZE, GRADIENT, AND DIRECTION --------
-# Four questions, in the order that decides how much of the paper this
-# touches. None is answered by asserting that in-kind pay favours
-# fathers; the whole point of reading nbcm was to stop asserting it.
-#
-#   ONE   how big is it, and on how many person-waves
-#   TWO   is it gendered, and does the gradient move around a birth
-#   THREE does nbcmany agree with the DV about who has a benefit
-#   FOUR  does including it WIDEN the father-mother gap
-#
-# Four is the one a referee asks. If the compensation gap is wider than
-# the wage gap, the omission was understating the penalty and the arm
-# belongs in the text. If they agree, this is a footnote. The loader
-# reports the answer and does not decide which.
 if ("noncash_total_weekly" %in% names(panel_full)) {
   cat("\n--- Employer non-cash benefits (v21.32) ---\n")
   .nc  <- panel_full$noncash_total_weekly
@@ -10558,12 +6473,7 @@ if ("noncash_total_weekly" %in% names(panel_full)) {
                            "change of $%+.2f (%+.1f%%).\n"),
                     .wv[.wk == -1], .wv[.wk == 0], -.fall,
                     -100 * .fall / max(.wv[.wk == -1], 1e-8)))
-        # BRANCH, DO NOT NARRATE. The first draft of this block printed
-        # "a fall here is a fall in total compensation" unconditionally,
-        # so it asserted a direction on a +$0.02 change and survived a
-        # first reading of the output. That is the same class of error as
-        # v21.25 reading a label as a description, in a diagnostic whose
-        # whole purpose is to stop the paper asserting this direction.
+        # Branch on the sign rather than assert a direction.
         .base <- max(.wv[.wk == -1], 1e-8)
         if (.fall > 0.05 * .base) {
           cat("  *** FALLS AT THE BIRTH. A fall in TOTAL COMPENSATION that\n",
@@ -10663,17 +6573,6 @@ if ("noncash_total_weekly" %in% names(panel_full)) {
   
   # ---- v21.43 THE COST ITEM: IS THE FEE MARGIN USABLE? ---------------
   # jttrcst is the only item in the training module that speaks to FEES.
-  # Everything else in the funding split separates training by place and by
-  # time. So this block asks the one question that decides whether the
-  # paper's financing claim can be made literally rather than by proxy: is
-  # there enough of it, and does it move.
-  #
-  # THE ANSWER IS PRINTED, NOT ASSUMED, because the temptation with a newly
-  # available item is to build a design on it before checking the base. The
-  # aim battery is the cautionary case: observed on about a quarter of
-  # person-waves by construction, and the conditional dosage regression
-  # built on the same footing had to be dropped at an MDE of 21.1 hours
-  # against a base of 17.9.
   if (all(c("training_self_funded_z", "training_module_asked")
           %in% names(panel_full))) {
     .sf <- panel_full$training_self_funded_z
@@ -10713,25 +6612,8 @@ if ("noncash_total_weekly" %in% names(panel_full)) {
         cat(sprintf("  Thinnest cell: %s person-waves.\n",
                     format(.min, big.mark = ",")))
 
-        # v21.43b. THE FEMALE-TO-MALE CELL RATIO, PRINTED, because it is
-        # the reason the summary below excludes the birth wave and because
-        # it is a finding in its own right.
-        #
-        # At k = 0 every treated person is present by construction, so the
-        # cell should PEAK for both sexes. On the v21.43a run it did for
-        # men - 1,800, the largest of five - and for women it was 1,097,
-        # the SMALLEST. Men +29 per cent against k = -1, women -20 per
-        # cent, in opposite directions at the one horizon the test is
-        # built around.
-        #
-        # That is the employment margin. This block conditions on employed
-        # == 1, and employment is what collapses for women at the birth
-        # wave, so the composition of the female cell changes exactly
-        # where the comparison looks. Section 4.3 of the paper documents
-        # the same trap for the module gate: asked with probability one in
-        # the wave before, 0.325 at the birth wave. Gating the column
-        # fixed that for the module; conditioning on employment
-        # reintroduces it at one horizon.
+        # The female-to-male cell ratio, printed, because it is why the summary
+        # below excludes the birth wave.
         .rat <- merge(
           .ek[.ek$female == 0, c("k", "n")],
           .ek[.ek$female == 1, c("k", "n")], by = "k", suffixes = c("_m", "_w"))
@@ -10760,39 +6642,7 @@ if ("noncash_total_weekly" %in% names(panel_full)) {
         else
           cat("  Cells are large enough to look at.\n")
 
-        # v21.43a. TEST THE DYNAMIC, do not tell the reader to.
-        #
-        # The first version of this block stopped at "check the MDE before
-        # treating it as a second funding split", which is an instruction
-        # and not a result. The v21.43 run printed cell sizes, the reader
-        # computed the pre/post difference by hand, and the conclusion -
-        # that the gap does not move at the birth - ended up in an email
-        # rather than in the log. That is the failure this project has
-        # spent six builds removing: a number that exists only in prose.
-        #
-        # The non-cash block three sections below has done this from the
-        # start. It reports the direction and names the branch. There is no
-        # reason for the fee margin to be held to a weaker standard, and
-        # the fee margin is the one that would make the paper's financing
-        # claim literal rather than proxied, so it should be held to a
-        # stronger one.
-        #
-        # WHAT THIS IS AND IS NOT. A difference of raw proportions, pooled
-        # pre against pooled post, with a normal-approximation standard
-        # error. No fixed effects, no controls, no event-study weighting.
-        # It is enough to say whether a design is worth specifying and
-        # nothing more, which is what a loader diagnostic should decide.
-        # POST IS k >= 1, NOT k >= 0. The birth-wave cell is the one whose
-        # composition moves, so including it puts the employment response
-        # inside a statistic meant to measure the fee response. On the
-        # v21.43a numbers it changed the answer from -1.05 to -1.32 and the
-        # |t| from 0.98 to 1.34 - the same verdict, but a fifth of the
-        # movement came from the one cell that cannot carry it.
-        #
-        # The birth wave is still in the table above. It is excluded from
-        # the SUMMARY, not from the report, because the k = 0 cell is
-        # informative about employment even where it is uninformative about
-        # fees.
+        # TEST THE DYNAMIC, do not tell the reader to.
         .pre <- .ek[.ek$k < 0, ]; .pst <- .ek[.ek$k >= 1, ]
         .gp <- function(z) {
           w <- z$pct[z$female == 1]; m <- z$pct[z$female == 0]
@@ -10868,27 +6718,6 @@ if ("noncash_total_weekly" %in% names(panel_full)) {
   }
   
   # ---- v21.36 THE ESTIMATION ROSTER, RECONSTRUCTED AND CHECKED ------
-  # Lifted out of the child-care block below, which is where it was first
-  # needed, because a roster check that disappears whenever nbcmcca fails
-  # to resolve is a check on the wrong thing. It is built once here and
-  # the block below reads it.
-  #
-  # WHY IT IS HERE AT ALL. The event study runs on persons whose FIRST
-  # birth falls inside the panel: 2,704 treated and 7,946 never-treated,
-  # a roster of 10,650. Individuals already parents when first observed
-  # are left-censored and dropped because their event time is undefined.
-  # Nothing in this loader knew that, so the v21.35 child-care density
-  # used every person with a birth in-panel, 4,332, and reported a
-  # design-feasibility number on a population the design does not use.
-  #
-  # THE RECONSTRUCTION IS PRINTED RATHER THAN TRUSTED. Left-censored is
-  # ever_parent already 1 at the person's FIRST observed wave; treated is
-  # ever_parent turning on later. If the counts below do not match the
-  # design's, this loader and the estimation stage disagree about who is
-  # in the sample, which is a larger problem than any density.
-  #
-  # ever_parent is monotonised by the cummax fix above, so first and last
-  # are enough and no within-person scan is needed.
   .roster <- NULL
   if (all(c("ever_parent", "person_id", "wave") %in% names(panel_full))) {
     .roster <- panel_full %>%
@@ -10914,28 +6743,8 @@ if ("noncash_total_weekly" %in% names(panel_full)) {
         "  old parenthood rule. v21.49 changed the rule; the table below\n",
         "  rebuilds the old roster from ever_parent_ref.\n", sep = "")
     
-    # v21.40. THE 64-PERSON GAP IS THE age_exp_diff FILTER, and the master's
-    # run log settled it. The estimation stage applies
-    #
-    #     filter(between(age - experience_years, 10, 35))
-    #
-    # on load, taking the panel from 20,205 persons to 19,661. This loader
-    # reconstructs the roster BEFORE that filter, so it counts people the
-    # design does not. The arithmetic closed exactly:
-    #
-    #     roster       10,714 - 64  = 10,650   the design's figure
-    #     left-cens     9,491 - 480 =  9,011
-    #     total                     = 19,661   the master's person count
-    #
-    # The reconstruction was right and its POPULATION was one filter wide.
-    # Both rows print. The unfiltered one stays because this loader's columns
-    # are built on the unfiltered panel, and a diagnostic that silently
-    # adopted a downstream restriction would misreport its own coverage.
-    #
-    # AND THE PAPER USES BOTH BASES. The roster counts are post-filter; the
-    # 21.5% / 25.5% left-censoring shares reproduce on the UNFILTERED 20,205
-    # with a pooled denominator. Two adjacent statistics, two person bases,
-    # nothing saying so. Name the base wherever either number appears.
+    # THE 64-PERSON GAP IS THE age_exp_diff FILTER, and the master's run log
+    # settled it.
     if (all(c("age", "experience_years") %in% names(panel_full))) {
       # NOT a leading-dot name inside mutate(): an argument beginning with a
       # dot is invisible to the pipe's data mask and fails with "object
@@ -10965,12 +6774,8 @@ if ("noncash_total_weekly" %in% names(panel_full)) {
     }
 
     # ---- v21.49 THE ROSTER UNDER BOTH PARENTHOOD RULES ---------------
-    # From v21.49 ever_parent counts own children only. ever_parent_ref
-    # keeps the old rule, which also counted household children under
-    # 15. The design's 2,704 / 7,946 / 10,650 and the paper's 21.5 / 25.5
-    # come from the old rule, so its rows are the ones to check against
-    # them. men_pct and women_pct use the paper's denominator: all
-    # persons on that base, both sexes together.
+    # From v21.49 ever_parent counts own children only. ever_parent_ref keeps
+    # the old rule, which also counted household children under 15.
     if ("ever_parent_ref" %in% names(panel_full)) {
       .rost49 <- function(flag) {
         .d <- data.frame(person_id = panel_full$person_id,
@@ -11035,12 +6840,8 @@ if ("noncash_total_weekly" %in% names(panel_full)) {
       rm(.rost49, .ae49, .aed49, .row49, .s_ref, .s_new, .mv)
     }
     
-    # THE LEFT-CENSORING CHARACTERISATION, which the paper states and
-    # nothing measured. Two claims: left-censored parents are 21.5% of
-    # men and 25.5% of women, and they enter about thirteen years older,
-    # near 40 against 27. Both are checkable from the object just built
-    # and both bear on external validity, so they are reported here
-    # rather than asserted in prose.
+    # THE LEFT-CENSORING CHARACTERISATION, which the paper states and nothing
+    # measured.
     if (all(c("female", "age") %in% names(panel_full))) {
       .entry <- panel_full %>%
         dplyr::arrange(person_id, wave) %>%
@@ -11054,23 +6855,7 @@ if ("noncash_total_weekly" %in% names(panel_full)) {
         dplyr::summarise(n = dplyr::n(),
                          pct_left_censored = round(100 * mean(left_censored), 1),
                          .groups = "drop")
-      # v21.39. BOTH DENOMINATORS, ALWAYS, because the difference between
-      # them is a factor of two and the v21.36 to v21.38 sweeps spent
-      # three builds hunting a data discrepancy that was a wording one.
-      #
-      # RESOLVED: the paper's 21.5% and 25.5% are shares of ALL PERSONS,
-      # not of men and of women. 4,345 left-censored men over 20,205 is
-      # 21.51%; 5,146 left-censored women over the same 20,205 is 25.47%;
-      # and the two sum to 46.97%, the overall left-censored share. The
-      # sex-specific shares, which is what "of men" and "of women" say,
-      # are 44.2% and 49.6%.
-      #
-      # THE RESTRICTION IS THEREFORE TWICE AS SEVERE AS THE SENTENCE
-      # READS. It removes nearly half of each sex, not a quarter. That
-      # changes how much weight the external-validity caveat has to
-      # carry, so it is a correction to the prose and not a rounding
-      # quibble. Both columns print from here on and the pooled one is
-      # labelled, so the ambiguity cannot come back.
+      # Both denominators print: within sex and pooled.
       .n_all <- nrow(.entry)
       .by_sex$pct_of_all_persons <- round(
         100 * vapply(.by_sex$female, function(.f)
@@ -11105,73 +6890,11 @@ if ("noncash_total_weekly" %in% names(panel_full)) {
         rm(.gap)
       }
       
-      # ---- v21.37/38 THE SWEEPS, RETIRED BUT KEPT -------------------
-      # v21.39. These three sweeps - age cap, alternative base,
-      # alternative parenthood definition - were built to locate a
-      # discrepancy that turned out to be a denominator wording error,
-      # resolved above. They are OFF by default now: they print about
-      # thirty lines and answer a question that is closed.
-      #
-      # They are kept rather than deleted because each one RULED SOMETHING
-      # OUT, and the eliminations are what made the arithmetic above
-      # findable. No age cap reconciled the roster with the shares; the
-      # wage base moved the share the wrong way; no parenthood definition
-      # came within 9 points. Having excluded age, base and definition,
-      # what was left was the denominator. Delete them and the next person
-      # to doubt the roster re-derives all three from nothing.
-      #
-      # Set ROSTER_SWEEPS <- TRUE to run them.
+      # ---- Three sweeps (age cap, base, definition), off unless ROSTER_SWEEPS
+      # is TRUE ----
       if (!exists("ROSTER_SWEEPS")) ROSTER_SWEEPS <- FALSE
       if (isTRUE(ROSTER_SWEEPS)) {
         # ---- v21.37 WHICH AGE WINDOW? READ IT OFF, DO NOT GUESS --------
-        # The v21.36 run left one discrepancy and it has one shape. The
-        # roster came within 0.6% of the design's (2,710 / 8,004 / 10,714
-        # against 2,704 / 7,946 / 10,650) and the age gap landed on 13.8
-        # against ~13, so WHO is a transitioner and who is left-censored is
-        # right. But the left-censored SHARE read 44.2% of men and 49.6% of
-        # women against the paper's 21.5% and 25.5%, almost exactly double.
-        #
-        # A larger denominator cannot explain it: the base is already every
-        # person on the panel, 20,205, which the log confirms. So the
-        # design must count FEWER people as left-censored, about 4,750
-        # rather than 9,491.
-        #
-        # ONE RESTRICTION EXPLAINS ALL THREE MISSES AT ONCE. Left-censored
-        # parents enter at 39.9 and transitioners at 26.1, so an upper
-        # bound on age at entry removes the first group heavily and the
-        # second barely. That is exactly the observed pattern: the roster
-        # falls by 64 while the left-censored count halves. A childbearing
-        # age window is the obvious candidate and this loader does not know
-        # which one the design uses.
-        #
-        # So it is READ OFF rather than assumed. The row whose counts match
-        # 2,704 / 7,946 / 10,650 and whose shares match 21.5 / 25.5 names
-        # the window. If NO row matches both, the difference is not an age
-        # restriction and the hypothesis above is wrong, which is equally
-        # worth knowing and is why the whole sweep prints rather than a
-        # single best guess.
-        #
-        # HOW FAR THE HYPOTHESIS HAS TO STRETCH, stated before the table so
-        # the table is read against a number rather than for a match. To
-        # reach 23.5% on a roster of 10,650 the left-censored count must be
-        # about 3,272. It is 9,491, so the design excludes roughly 6,200 of
-        # them, or two in three. An age cap that severe starts removing
-        # transitioners too, and the roster is only 64 out. So the sweep
-        # may well find NO row satisfying both, and that is a real result:
-        # it would mean the two populations differ by something other than
-        # age and this hypothesis is wrong.
-        #
-        # The caps therefore run down to 30, past the point where the
-        # roster survives, so the table BRACKETS the answer instead of
-        # stopping just short of it. A sweep that cannot fail is not a
-        # test.
-        #
-        # The wage sample is swept as a second base because it is the other
-        # candidate the loader can construct, and because the design
-        # estimates on wages. It moves the share the WRONG way - a smaller,
-        # more attached base raises the left-censored share rather than
-        # halving it - so if it is the base, the discrepancy is larger than
-        # it looks and not smaller. Worth printing for that reason alone.
         if (nrow(.entry) && any(!is.na(.entry$age_at_entry))) {
           .caps <- c(30, 35, 40, 45, 50, 55, Inf)
           .mk_sweep <- function(.dat, .label) {
@@ -11211,44 +6934,6 @@ if ("noncash_total_weekly" %in% names(panel_full)) {
         }
         
         # ---- v21.38 THE LAST UNTESTED DIMENSION: THE DEFINITION --------
-        # The v21.37 sweep did what it was built to do and FAILED TO MATCH,
-        # and the shape of the failure is the finding. Read the two rows:
-        #
-        #   cap NA   roster 10,714  shares 44.2 / 49.6   counts MATCH
-        #   cap 35   roster  9,269  shares 22.3 / 27.4   shares  MATCH
-        #
-        # The roster is right with NO age restriction and the shares are
-        # right at a cap near 34. Those cannot both hold, so the design's
-        # roster counts and its left-censoring shares are not computed on
-        # the same population as each other. No cap reconciles them and no
-        # further sweeping over caps will.
-        #
-        # THE REMAINING SUSPECT IS ever_parent ITSELF, and it is a good
-        # one. Read its construction: four sources, any one sufficient,
-        # deliberately maximal. tchad > 0, own resident plus non-resident
-        # children > 0, household children under 15 > 0, or ANY
-        # non-resident child. So a 60-year-old whose children left home
-        # thirty years ago is ever_parent == 1 and lands in this loader's
-        # left-censored bucket.
-        #
-        # That is the right definition for "has ever been a parent" and
-        # possibly the wrong one for "was already a parent in the sense the
-        # event study means". A narrower one - resident children, or the
-        # birth history alone - would strip out exactly the old cohort:
-        # it would HALVE the left-censored count while barely touching the
-        # roster, because transitioners are young and none of this reaches
-        # them. That fits both facts at once, which no age cap did.
-        #
-        # So the definition is varied and the roster rebuilt under each.
-        # Every candidate is monotonised within person first, because
-        # ever_parent is the only one the cummax fix upstream touched and
-        # comparing a monotonic flag against three non-monotonic ones would
-        # manufacture spurious transitions in the treated column.
-        #
-        # panel_full is the slim frame here, so num_children_under15 and
-        # total_own_children are already gone. Whichever candidates survive
-        # the select are tested and the rest are named as unavailable
-        # rather than silently skipped.
         .defs <- list(
           ever_parent    = "ever_parent",
           tchad_gt0      = "total_children_ever_had",
@@ -11301,13 +6986,7 @@ if ("noncash_total_weekly" %in% names(panel_full)) {
         
       }   # end ROSTER_SWEEPS
       
-      # The person-wave reading, kept ON. It is one line, and it is the
-      # standing check that the shares above are per-person: the v21.38
-      # run put person-waves at 46.5 / 52.9, HIGHER than the per-person
-      # 44.2 / 49.6, because left-censored parents contribute more waves
-      # each. So the two readings differ in a direction worth seeing, and
-      # anyone quoting a share from this panel should know which they
-      # have.
+      # The person-wave reading, kept ON.
       if ("female" %in% names(panel_full)) {
         .pw <- panel_full %>%
           dplyr::inner_join(.roster[, c("person_id", "left_censored")],
@@ -11337,49 +7016,6 @@ if ("noncash_total_weekly" %in% names(panel_full)) {
                        "of %s observed.\n"),
                 format(.cc_pos, big.mark = ","),
                 format(sum(!is.na(.cc)), big.mark = ",")))
-    #
-    # v21.34. THE THRESHOLD WAS A BARE 100 AND IT LET 108 THROUGH.
-    #
-    # The v21.34 build printed "positive on 108 person-wave(s) of 109
-    # observed" and then said NOTHING, because 108 is not below 100. One
-    # hundred and eight person-waves over thirteen waves against 2,704
-    # treated persons cannot support an event study by any margin, and
-    # the diagnostic went quiet on precisely the case it was written to
-    # warn about. A constant chosen by eye is a constant that will be
-    # wrong by a few units at exactly the wrong moment.
-    #
-    # So the test is now against the treated-person count, which is the
-    # quantity that actually governs whether a design can run. Both
-    # numbers are printed so the ratio is checkable rather than trusted,
-    # and the wording separates "too thin for an event study" from "too
-    # thin to report at all" - a clean null on a rare item is worth
-    # more than a caveat and should not be talked out of existence.
-    # v21.36. THE DENOMINATOR IS THE ESTIMATION ROSTER, NOT THE PANEL.
-    #
-    # v21.35 counted every person with had_child_this_wave == 1 and got
-    # 4,332. The event study does not run on those people. It runs on
-    # persons whose FIRST birth falls inside the panel: 2,704 treated
-    # and 7,946 never-treated, a roster of 10,650. The gap is the ~1,600
-    # persons who have a birth in-panel that is not their first, and who
-    # are left-censored and dropped because their event time is
-    # undefined.
-    #
-    # So the printed density was a panel-wide fact wearing the label of
-    # a design-feasibility test, and it was the SAME defect as the 43%
-    # against 74.8% coverage figures fixed one build earlier: a number on
-    # one population sitting beside a number on another with nothing
-    # saying so. Third instance in three builds, and this one was mine.
-    #
-    # The numerator moves with it. Childcare positives are counted among
-    # ROSTER-TREATED persons only, because a positive on a left-censored
-    # parent contributes nothing to an event study it is not in.
-    #
-    # THE ROSTER IS RECONSTRUCTED HERE AND ITS SIZES ARE PRINTED, so the
-    # construction is checked rather than trusted: left-censored means
-    # ever_parent is already 1 at the person's FIRST observed wave, and
-    # treated means it turns on later. If the three counts below do not
-    # read 2,704 / 7,946 / 10,650 then this reconstruction and the one
-    # the design uses disagree, and the density is the lesser problem.
     .cc_treated <- if (!is.null(.cc_roster))
       sum(.cc_roster$treated) else NA_integer_
     # Positives restricted to roster-treated persons. Still an UPPER
@@ -11431,24 +7067,6 @@ if ("noncash_total_weekly" %in% names(panel_full)) {
 }
 
 # ---- v21.14 THE FIELDWORK WINDOW, BY WAVE ---------------------------
-# What the interview date buys, in order of value.
-#
-# ONE, the reference period is not a wave. Every "past 12 months" item is
-# anchored on the interview, so two respondents in the same wave
-# interviewed months apart answer about different windows. This reports
-# the spread so a design can decide whether to control for it.
-#
-# TWO, wave 20. The E1-to-E6 gate move and the pandemic are confounded
-# there and neither can be measured. Fieldwork timing CAN be. If wave-20
-# interviews ran later or over a longer span than the others, then the
-# twelve months they ask about cover a different period, and part of the
-# wave-20 step is the calendar rather than the questionnaire or behaviour.
-# That does not resolve the confound; it turns a two-way argument into a
-# three-way one with one arm measured.
-#
-# THREE, an event can now be placed INSIDE or OUTSIDE the reference
-# window rather than bounded. Section 2.4 of PAPER_ATTENTION.md settled
-# for a bound because this column was unread.
 if ("interview_date" %in% names(panel_full)) {
   cat("\n--- Fieldwork window, by wave (v21.14) ---\n")
   .fw <- panel_full %>%
@@ -11541,12 +7159,9 @@ if (all(c("person_id", "partner_id", "wave") %in% names(panel_full))) {
   rm(.pl, .key, .back, .recip)
 }
 
-# .emp is defined here rather than inside the coverage block, because the
-# E6 consistency block below needs the same mask and two definitions of
-# "employed" thirty lines apart is how they come to disagree. On the
-# v21.6 panel employed has no missing values at all, 108,199 against
-# 25,932, but the is.na() arm stays because a future release need not
-# be so tidy and a silent NA in a mask propagates into every count.
+# .emp is defined here rather than inside the coverage block, because the E6
+# consistency block below needs the same mask and two definitions of "employed"
+# thirty lines apart is how they come to disagree.
 .emp <- if ("employed" %in% names(panel_full))
   !is.na(panel_full$employed) & panel_full$employed == 1 else NULL
 if (is.null(.emp))
@@ -11557,17 +7172,7 @@ if (is.null(.emp))
 if (!is.null(.emp) &&
     all(c("training_module_asked", "jttpewt_any", "jttpeot_any") %in%
         names(panel_full))) {
-  # v21.7: EVERY COLUMN NAMES ITS BASE. The v21.6 table put asked_all and
-  # gate_gap, which counted everyone, next to rate_any and rate_obs,
-  # which counted only the employed, and explained the first pair in the
-  # header and not the second. Adjacent columns describing different
-  # people is the one thing a coverage table must not do quietly.
-  #
-  # v21.8: the non-employed half of the rate pair is filled in. v21.7 had
-  # bases for who was ASKED on both sides of the employment line and
-  # bases for what they ANSWERED on the employed side only, and then the
-  # prose made a substantive claim about the non-employed that no column
-  # measured. rate_any_non and rate_obs_non measure it.
+  # EVERY COLUMN NAMES ITS BASE.
   cat("\n--- Training module coverage, by wave (v21.8) ---\n")
   cat("  Bases: n_all is every person-wave in the wave, n_emp the\n")
   cat("  employed ones, and n_all - n_emp the rest. Each column below\n")
@@ -11652,21 +7257,6 @@ if (!is.null(.emp) &&
     cat("  For an EMPLOYED-ONLY design the two column families are the\n")
     cat("  same column up to gap_emp rows, and rate_any_emp against\n")
     cat("  rate_obs_emp above says by how much.\n")
-    # v21.7 wrote a substantive claim here and did not compute it: that
-    # the non-employed "truly received no employer-funded training", so
-    # the zero was right. That is the assertion habit the coding-audit
-    # block upstream exists to break, committed twenty lines after that
-    # block runs. v21.8 measures it.
-    #
-    # The test is jttpewt_obs among the NON-EMPLOYED, which is
-    # jttpewt_any among the non-employed who were asked. jttpewt is
-    # training at the place of employment in paid work time over the
-    # PAST TWELVE MONTHS, while employed is status AT INTERVIEW, so a
-    # person who left a job in March can truthfully report workplace
-    # training in the same wave. If that rate is materially above zero
-    # the structural zero is not merely assumed for the never-asked, it
-    # is WRONG for them, and the imputation is biased down by roughly
-    # the never-asked count times the measured rate.
     .r_obs_non <- mean(panel_full$jttpewt_obs[!.emp], na.rm = TRUE)
     .r_any_non <- mean(panel_full$jttpewt_any[!.emp], na.rm = TRUE)
     .n_non_gap <- sum(panel_full$training_module_asked == 0L & !.emp)
@@ -11734,12 +7324,12 @@ if (!is.null(.emp) &&
     n_not_asked_nonemployed = sum(panel_full$training_module_asked == 0L & !.emp),
     pct_asked_employed = 100 * .a_emp,
     pct_asked_nonemployed = 100 * .a_non,
-    # v21.8: the measured numbers behind the note below, so a downstream
+    # the measured numbers behind the note below, so a downstream
     # script can re-derive the sentence rather than trust it.
     rate_obs_nonemployed = if (exists(".r_obs_non")) .r_obs_non else NA_real_,
     rate_any_nonemployed = if (exists(".r_any_non")) .r_any_non else NA_real_,
     implied_understatement = if (exists(".implied")) round(.implied) else NA_real_,
-    # v21.7: the sentence a design has to print when it sets
+    # the sentence a design has to print when it sets
     # allow_structural_zero = TRUE, written once here so that three
     # scripts do not write three versions of it. v21.8 replaces the
     # asserted half of it with the measured rate.
@@ -11765,23 +7355,6 @@ if (!is.null(.emp) &&
 }
 
 # ---- E6 against the place items (v21.7) -----------------------------
-# The check v21.6 should have carried. jttrwrk asks whether the person
-# took part in ANY work-related training in the past twelve months, and
-# the four place-and-time items are asked afterwards, so the containment
-# runs one way: a mention of any place item requires a yes at the gate.
-# A person-wave with jttrwrk = no and jttpewt = mentioned is not an
-# unusual answer, it is two answers that cannot both be right, and until
-# now nothing in the pipeline compared them.
-#
-# Read on the _raw columns. The derived _any pair coalesces an
-# unanswered follow-up to zero, so running the same test on jttpewt_any
-# would convert every non-response into apparent agreement and the check
-# could not fail.
-#
-# The block also prints the E6 base rate among the employed, which is
-# the denominator the employer-funded rate is a share OF. 22.3% is a
-# number on its own and a two-thirds share against an all-training rate
-# near 34%.
 if (!is.null(.emp) &&
     all(c(TRAINING_GATE_RAW, "training_module_asked") %in% names(panel_full)) &&
     length(intersect(TRAINING_PLACE_RAW, names(panel_full)))) {
@@ -11863,7 +7436,7 @@ if (!is.null(.emp) &&
                n_asked      = sum(i),
                e6_rate      = if (sum(i)) round(mean(.e6[i] == 1), 3) else NA_real_,
                e6_rate_emp  = if (sum(ie)) round(mean(.e6[ie] == 1), 3) else NA_real_,
-               # v21.8: printed rather than backed out of the other two.
+               # printed rather than backed out of the other two.
                # The non-employed who WERE asked are the group that
                # settles whether the structural zero is a true zero.
                n_asked_non  = sum(io),
@@ -11912,12 +7485,7 @@ if (!is.null(.emp) &&
 rm(.emp)
 
 # ---- Which columns are entrant-only? --------------------------------
-# The enrolment test above, run over every column a label prefix
-# nominates. Reported together because the answer is the same shape for
-# all of them and because one table is read where six paragraphs are not.
-#
-# Wave 12 is excluded for the same reason as above: entry_wave is entry
-# into this window, so everyone is an entrant there.
+# The enrolment test above, run over every column a label prefix nominates.
 .et_cols <- intersect(ENTRANT_TEST_COLS, names(panel_full))
 if (length(.et_cols) && "entry_wave" %in% names(panel_full)) {
   .z  <- panel_full[panel_full$wave > min(WAVES), , drop = FALSE]
@@ -11936,7 +7504,7 @@ if (length(.et_cols) && "entry_wave" %in% names(panel_full)) {
   cat("\nEntrant routing, measured rather than read off a label prefix\n")
   print(.et, row.names = FALSE, right = FALSE)
   .entrant_only <- .et$column[.et$verdict == "ENTRANT-ONLY"]
-  # v21.14g: inheritance, before the fact is recorded, so a parent that
+  # inheritance, before the fact is recorded, so a parent that
   # inherits is on the list every downstream guard reads.
   .inh <- character(0)
   for (.par in names(COALESCED_PARENTS)) {
@@ -12015,30 +7583,9 @@ if (all(c("has_nursing_any", "has_nursing_strict") %in% names(panel_full))) {
 }
 
 # ---- The manifest ---------------------------------------------------
-# Written to the console and attached to the saved panels, so a rebuild
-# carries its own rules and a downstream script can read them off the
-# data rather than from a version of this file it may not have.
-# v21.14e. TWO REGIMES WERE ON THE PANEL AND NOT IN THIS MANIFEST.
-#
-# v21.13 added training_gate_regime and v21.14b added occ_origin_regime,
-# both as columns, and neither was added here. This table is what
-# 00_compat_v21.R reads and what every downstream script prints, so a
-# regime key that is not in it is a key nobody is told about. The panel
-# carried the information and the manifest said eight restrictions.
-#
-# Both are the same class as firm_size: the variable is unchanged and the
-# thing it is measured on is not.
-#
-#   training_gate_position  jttrwrk is PQ E1 in waves 7-19 and PQ E6 in
-#       20-24, and every other training item moves with it, E1-E7 to
-#       E6-E12. The population reaching it does not change, so this is not
-#       a coverage break; the CONTEXT does, and wave 20 is also 2020, so
-#       the two cannot be separated. Declared so a design has to choose
-#       rather than inherit.
-#   occ_origin_coverage     pjoo62/pjoo6s end at wave 19, so the
-#       job-change route into occ2_origin disappears and coverage falls
-#       from about 6.8% of person-waves to 3.1%. Same column, different
-#       population either side.
+# Written to the console and attached to the saved panels, so a rebuild carries
+# its own rules and a downstream script can read them off the data rather than
+# from a version of this file it may not have.
 RESTRICTIONS <- data.frame(
   restriction = c("firm_size", "education_w24", "entrant_only",
                   "interruption", "superannuation", "wealth",
@@ -12124,7 +7671,7 @@ analysis_sample <- panel_full %>%
     hh_income_disposable, hh_income_gross, real_hh_income_disposable,
     
     # === Education ===
-    # v21.49: educ_years is the person's running maximum; educ_years_ref
+    # educ_years is the person's running maximum; educ_years_ref
     # is the per-wave value it replaced.
     educ_years, educ_years_ref, educ_sq, education_level, education_pathway,
     has_degree, has_postsecondary, has_diploma_plus, has_postgrad,
@@ -12144,7 +7691,7 @@ analysis_sample <- panel_full %>%
     olf_share, unemp_share, employment_share,
     nonemployment_years, history_components, history_residual,
     npq_total_discrepancy, has_interruption, has_olf_spell,
-    # v21: within-person increments, built once in the restriction block
+    # within-person increments, built once in the restriction block
     # above. These are what the scarring design reads. The LEVELS on the
     # two lines above are descriptive and within-person only, because
     # the base stock carries the entry cohort's recall vintage.
@@ -12154,7 +7701,7 @@ analysis_sample <- panel_full %>%
     
     # === Employment characteristics ===
     employed, fulltime, parttime, married_num, fulltime_num,
-    # v21.6: fulltime is esdtl_raw == 1, so it is 0 off the employed as
+    # fulltime is esdtl_raw == 1, so it is 0 off the employed as
     # well as for part-timers. fulltime_emp is the conditional rate, NA
     # off the employed. fulltime itself is unchanged.
     fulltime_emp,
@@ -12171,16 +7718,7 @@ analysis_sample <- panel_full %>%
     has_holiday_leave, has_sick_leave, leave_none,
     has_standard_hours, has_shift_work, has_irregular_hours,
     underemployed, overemployed,
-    # v21.45. precarious_n_components is CARRIED, not dropped. It is
-    # built at L5990 and was selected away, which left the score on the
-    # panel without the count that decides whether the score is NA at
-    # all. That mattered the moment has_irregular_hours stopped being an
-    # imputed zero: an employed person-wave with a missing jbmsch now
-    # loses one component, so the same score can rest on 4 components
-    # where it used to rest on 5, and a person-wave at the
-    # PRECARIOUS_MIN_COMPONENTS boundary can drop out entirely. Without
-    # this column that change is invisible from the panel, and a fall in
-    # coverage reads as attrition rather than as the fix arriving.
+    # precarious_n_components is CARRIED, not dropped.
     precarious_score, precarious_category, precarious_n_components,
     flexibility_any, treatment,
     
@@ -12198,20 +7736,20 @@ analysis_sample <- panel_full %>%
     industry_major, industry_major_code,
     
     # === Training ===
-    # v2: any_training and total_training_hours are now constructed
+    # any_training and total_training_hours are now constructed
     # explicitly upstream, so they are named rather than wrapped in
     # any_of(); a missing column is now an error rather than a silent drop.
     any_training, total_training_hours, total_training_hours_z,
-    # v21.21: NAMED, not any_of(). any_of() tolerates absence, which is
+    # NAMED, not any_of(). any_of() tolerates absence, which is
     # what let these two sit here unconstructed. Named, a missing
     # derivation is an error at the select rather than a column that
     # quietly is not there.
     promotion_training, maintenance_training,
     training_aim_getstarted, training_aim_maintain, training_aim_safety,
-    # v21.48: 1 where a trainee answered don't know or refused to the aim
+    # 1 where a trainee answered don't know or refused to the aim
     # battery. Those trainees are NA on all six aim items.
     training_aim_nonresponse,
-    # v21.29: gate, wide variants and unconditional twins. The _z pair is
+    # gate, wide variants and unconditional twins. The _z pair is
     # what an event study should use; the ungated pair is kept so a design
     # that wants to condition on training still can, but it must say so.
     aim_battery_asked,
@@ -12220,12 +7758,12 @@ analysis_sample <- panel_full %>%
     promotion_training_wide_z, maintenance_training_wide_z,
     training_aim_current_z, training_aim_general_z,
     total_training_days, avg_training_hours, total_courses,
-    # v21.48: the gated twins. Use these, not the pair above, for any
+    # the gated twins. Use these, not the pair above, for any
     # design that runs on everyone asked rather than on trainees alone.
     total_training_days_z, total_courses_z,
     training_own_time, training_paid_time,
     jttpewt_any, jttpeot_any,   # place-of-employment-only indicators
-    # v21.6: the gate and the NA-propagating twins. The _any pair above
+    # the gate and the NA-propagating twins. The _any pair above
     # is unchanged and still reads a never-asked person-wave as a zero;
     # the _obs pair is NA there. Pair a rate only with another rate on
     # the same side of that choice.
@@ -12249,7 +7787,7 @@ analysis_sample <- panel_full %>%
     care_own_children_hours, care_other_hours, total_unpaid_hours,
     total_unpaid_hours_raw, total_unpaid_hours_capped,
     commute_hours, volunteer_hours,
-    # v21: hh_super_balance, not super_balance. hwsupei is a household
+    # hh_super_balance, not super_balance. hwsupei is a household
     # aggregate and supports no individual comparison.
     hh_super_balance, hh_net_worth, hh_net_worth_pos, hh_net_worth_neg,
     in_wealth_module, wealth_module_wave,
@@ -12260,7 +7798,7 @@ analysis_sample <- panel_full %>%
     # === Fertility history (NEW — absorbing) ===
     total_children_ever_had,
     num_own_resident_children, num_own_nonresident_children, total_own_children,
-    # v21.42. The pre-fix value, carried ONLY so the impact diagnostic can
+    # The pre-fix value, carried ONLY so the impact diagnostic can
     # MEASURE what the NA fix moved rather than assert it. The diagnostic is
     # guarded on this column's presence, so leaving it out of the select
     # made its absence look like "no rows affected" - which is exactly how
@@ -12280,11 +7818,11 @@ analysis_sample <- panel_full %>%
     age_nonresident_child_1, age_nonresident_child_2,
     
     # === Absorbing parenthood indicators (NEW) ===
-    # Absorbing means never switching back. It does NOT mean constant
-    # within person: these are the status AT a wave, and a mother's
-    # pre-birth waves are correctly 0 here.
-    # v21.49: ever_parent counts own children only; ever_parent_ref keeps
-    # the old rule, which also counted household children under 15.
+    # Absorbing means never switching back. It does NOT mean constant within
+    # person: these are the status AT a wave, and a mother's pre-birth waves
+    # are correctly 0 here. ever_parent counts own children only;
+    # ever_parent_ref keeps the old rule, which also counted household children
+    # under 15.
     ever_parent, ever_parent_ref, ever_mother, ever_father,
     motherhood_status, fatherhood_status,
     approx_age_at_first_birth, age_oldest_child,
@@ -12322,11 +7860,11 @@ analysis_sample <- panel_full %>%
     birth_quarter, birth_quarter_multi,
     preg_q1, preg_q2, preg_q3, preg_q4, preg_q_declined,
     preg_quarter, preg_quarter_multi,
-    # v19: the strict "reported and carries no quarter" indicators. Use
+    # the strict "reported and carries no quarter" indicators. Use
     # these for event dating, not the NA-box flags above.
     birth_undated, birth_q_declined_dated, birth_q_n_set,
     preg_undated,  preg_q_declined_dated,  preg_q_n_set,
-    # v20: *_quarter_event is the reporter-restricted quarter and is the
+    # *_quarter_event is the reporter-restricted quarter and is the
     # one event-time code must read. *_quarter_orphan flags the dated
     # person-waves that never reported the event.
     birth_quarter_event, birth_quarter_orphan,
@@ -12336,9 +7874,9 @@ analysis_sample <- panel_full %>%
     # === v17 T-series arrivals ===
     nlf_reason_code, nlf_reason_maternity,
     enrolled_in_course, full_time_student,
-    # v21: NA at wave 24, where both study items change instrument.
+    # NA at wave 24, where both study items change instrument.
     enrolled_in_course_comparable, full_time_student_comparable,
-    # v21.3: 0/1 indicators. The two above them are raw 1/2 codes.
+    # 0/1 indicators. The two above them are raw 1/2 codes.
     enrolled_in_course_yes, full_time_student_yes,
     study_item_regime, educ_trend_comparable,
     # v21.14a FIX. training_gate_regime is written onto panel_full in the
@@ -12351,11 +7889,11 @@ analysis_sample <- panel_full %>%
     training_aim_general, training_aim_current,
     training_aim_future,
     occupation_2digit, occupation_status_score,
-    # v21.12: the origin of a move, plus which questionnaire answered.
+    # the origin of a move, plus which questionnaire answered.
     occ2_origin, occstat_origin, occ_origin_source, occstat_change,
     occ2_origin_unemp, occ2_origin_nonemp, occ2_origin_jobchange,
     occstat_origin_unemp, occstat_origin_nonemp, occstat_origin_jobchange,
-    # v21.12: paid parental leave. The first two resolve an ambiguity
+    # paid parental leave. The first two resolve an ambiguity
     # INSIDE the earnings measure and are the reason for this batch.
     ppl_in_wages, ppl_in_fy_income,
     ppl_entitled_mat, ppl_entitled_pat,
@@ -12364,7 +7902,7 @@ analysis_sample <- panel_full %>%
     ppl_howanswered_fy, ppl_howanswered_cur,
     weekly_earnings_inc_ss, salary_sacrificed_weekly,
     wage_imputed, wage_ss_imputed, fy_wage_imputed,
-    # v21.32: employer non-cash benefits, the third component of
+    # employer non-cash benefits, the third component of
     # compensation. Named explicitly rather than through any_of(),
     # because tolerating their absence here is edit site 3 of the six and
     # is how training_gate_regime was built and then not delivered.
@@ -12372,7 +7910,7 @@ analysis_sample <- panel_full %>%
     noncash_other_jobs_weekly, noncash_other_jobs_weekly_preimp,
     noncash_other_imputed, noncash_total_weekly,
     noncash_any_value, noncash_any, noncash_share_of_comp,
-    # v21.33: the gate and its twins. A design on the LEVEL of non-cash
+    # the gate and its twins. A design on the LEVEL of non-cash
     # benefits should use the _z family; the ungated columns mix a
     # measured zero with a DV zero assigned to the non-employed.
     noncash_module_asked,
@@ -12529,17 +8067,11 @@ if (length(EXPECTED_NEW_COLUMNS)) {
   rm(.want, .gone, .empty)
 }
 
-# v21: the build tag and the restriction manifest travel WITH the panel.
-# A script that reads a panel from disk should not have to infer which
-# build wrote it, and 00_compat_v21.R checks these before it guards
-# anything.
-# v21.28: the jbcasab scratch column is working state, not a deliverable.
-# Dropped here rather than in the select so it cannot be forgotten if the
-# select is reorganised.
+# the build tag and the restriction manifest travel WITH the panel.
 if (".jbcasab_num" %in% names(analysis_sample))
   analysis_sample$.jbcasab_num <- NULL
 
-# v21.29. THE AIM FAMILY, DECLARED, so a downstream script can check what
+# THE AIM FAMILY, DECLARED, so a downstream script can check what
 # it is getting rather than discover an absence as an all-NA column.
 attr(analysis_sample, "training_aim_cols") <- list(
   items      = c("training_aim_future", "training_aim_current",
@@ -12574,10 +8106,10 @@ stopifnot(all(c(attr(analysis_sample, "training_aim_cols")$indices,
                 attr(analysis_sample, "training_aim_cols")$nonresponse)
               %in% names(analysis_sample)))
 
-# v21.31: the precarious scratch column is working state.
+# the precarious scratch column is working state.
 if (".prec_n" %in% names(analysis_sample)) analysis_sample$.prec_n <- NULL
 
-# v21.32. THE COMPENSATION LADDER, DECLARED, for the same reason the aim
+# THE COMPENSATION LADDER, DECLARED, for the same reason the aim
 # family is: three outcomes differing by one component each is exactly
 # the arrangement in which a table silently mixes two of them. A
 # downstream script can read which rung it is standing on rather than
@@ -12612,31 +8144,26 @@ stopifnot(all(c(attr(analysis_sample, "compensation_cols")$rungs,
 
 attr(analysis_sample, "build_tag")      <- BUILD_TAG
 attr(analysis_sample, "restrictions")   <- RESTRICTIONS
-# v21.4: the measured verdict, so the compat guard reads what this build
+# the measured verdict, so the compat guard reads what this build
 # found rather than holding its own copy of the list.
 attr(analysis_sample, "entrant_only_cols") <- .v21_facts$entrant_only_cols
-# v21.6. Two declarations a loader can make and cannot enforce.
+# Two declarations a loader can make and cannot enforce.
 #
 # training_gate_cols names the pair that reads a never-asked person-wave
 # as a zero, so 00_compat_v21.R can require the declaration the same way
 # it does for the entrant-only columns.
 attr(analysis_sample, "training_gate_cols") <-
   c("jttpewt_any", "jttpeot_any", "training_own_time", "training_paid_time")
-# v21.7: the facts list now also carries the E6 consistency counts, the
+# the facts list now also carries the E6 consistency counts, the
 # E6 base rate among the employed, and structural_zero_note, which is
 # the sentence a design setting allow_structural_zero = TRUE has to
 # print. Reading it off the panel keeps one wording in circulation
 # instead of three.
 attr(analysis_sample, "training_gate_facts") <- .v21_facts$training_gate
-# experience_level_cols names every column carrying the ehtjb retrospect,
-# which shows a steep entry-cohort gradient: mothers 1.72 years in the
-# 2019 intake against 4.93 in the original one, part age composition and
-# part recall vintage. 00_compat's OLF_LEVEL_VARS knows about
-# actual_experience and does not know that experience_years IS
-# actual_experience wherever ehtjb resolves, nor that
-# 02_fte_experience.R's base_exp_cal is experience_years at the person's
-# first wave and that the four exp_hybrid_* stocks are built on it.
-# ADD THESE NAMES TO OLF_LEVEL_VARS IN 00_compat_v21.R.
+# experience_level_cols names every column carrying the ehtjb retrospect, which
+# shows a steep entry-cohort gradient: mothers 1.72 years in the 2019 intake
+# against 4.93 in the original one, part age composition and part recall
+# vintage.
 attr(analysis_sample, "experience_level_cols") <- c(
   "experience_years", "actual_experience", "years_since_education",
   "years_not_in_lf", "years_unemployed", "nonemployment_years",
@@ -12651,25 +8178,7 @@ attr(analysis_sample, "restriction_constants") <- list(
   olf_level_comparable  = OLF_LEVEL_COMPARABLE,
   super_is_household    = SUPER_IS_HOUSEHOLD)
 
-# (1) Full-window panel for MASTER_hh.R Parts A-F (name kept for
-#     drop-in compatibility with the master's readRDS call)
-# THE PATH, NOT JUST THE FILENAME. .out_path() resolves to PROJ_ROOT when the
-# contract is loaded and to getwd() otherwise, so where this lands depends on
-# which of those the session happens to have set. Reporting the bare
-# filename made that
-# invisible: on 5 September this printed "Saved hilda_panel_data_W12_W24
-# _slim.rds: 134,131 rows" while every copy the contract searches was still
-# dated 25 August, and the discrepancy only surfaced two stages later when
-# 03c compared timestamps. A run cannot be checked against a location it
-# does not print.
-#
-# WHY IT MATTERS BEYOND TIDINESS. 03_common resolves the panel through
-# TD_FRAME_FILES, which is file.path(c(DIR_DATA, PROJ_ROOT, "."), ...). If
-# this writes anywhere else, a script running in the SAME session still
-# works, because the panel is in memory; a script running as a separate
-# process does not, and RUN_ORDER runs them as separate processes. The
-# failure is therefore invisible in an interactive session and certain in a
-# batch one.
+# (1) The full-window panel, which every design reads.
 .pan_out <- .out_path("hilda_panel_data_W12_W24_slim.rds")
 saveRDS(analysis_sample, .pan_out)
 cat(sprintf("Saved hilda_panel_data_W12_W24_slim.rds: %s rows (waves %d-%d)\n",
@@ -12681,25 +8190,7 @@ cat("  .out_path resolved through ",
     "\n", sep = "")
 
 # =====================================================================
-# v21.45. PANEL FINGERPRINT, AND THE DIFF AGAINST THE PREVIOUS BUILD
-#
-# A forced re-extract under an unmoved tag is a claim: that the cache was
-# honest and the panel is unchanged. This block tests the claim instead
-# of asserting it. It is cheap enough to run on every build, and running
-# it on every build is what makes the comparison possible at all: the
-# fingerprint has to exist BEFORE the run you want to check.
-#
-# WHAT IS FINGERPRINTED. Per column, the missing count, and a summary
-# that suits the type: the sum for numerics, the distinct count for
-# everything else. Together those catch a column that gained rows, lost
-# observations, changed coding or silently became all-NA, which is the
-# family of failures a stale checkpoint produces. It is not a hash of
-# the data and does not need to be; a stale cache changes aggregates.
-# =====================================================================
-# A fingerprint must never be the thing that breaks a build, so every
-# column is wrapped. Logicals get summed rather than counted distinct: a
-# column flipping wholesale from TRUE to FALSE keeps two distinct values
-# and would otherwise pass.
+# PANEL FINGERPRINT, AND THE DIFF AGAINST THE PREVIOUS BUILD
 .fp_one <- function(x) tryCatch({
   if (is.numeric(x))
     c(n_missing = sum(is.na(x)), summary_stat = sum(as.numeric(x), na.rm = TRUE))
@@ -12766,15 +8257,10 @@ if (is.null(.fp_prev)) {
                        "summary_stat_prev", "summary_stat_now")], 30),
           row.names = FALSE)
   }
-  # v21.45. The verdict fires on a FULL extraction however it was forced.
-  # A tag bump and FORCE_REEXTRACT reach the same place by different
-  # routes, and the reading of the comparison is the same either way; a
-  # PARTIAL extraction is a different situation and gets no verdict,
-  # because a cached wave and a fresh one in the same panel means the
-  # comparison cannot attribute a difference to either.
+  # The verdict fires on a FULL extraction however it was forced.
   .full_extract <- length(.v21_facts$waves_processed) == length(WAVES)
   .partial_extract <- length(.v21_facts$waves_processed) > 0 && !.full_extract
-  # v21.48. Split the differences into the ones this build declared in
+  # Split the differences into the ones this build declared in
   # EXPECTED_PANEL_CHANGES and the rest. Only the rest can mean a stale
   # cache or an edit that reached further than intended.
   .diff_all   <- unique(c(.gone, .new, .moved))
@@ -12862,42 +8348,13 @@ rm(ext_sample)
 
 # =====================================================================
 # SLIM TRAINING PANEL (input for training_event_study.R)
-# =====================================================================
-# Only the columns the training event study needs: identifiers, cohort
-# inputs (female, ever_parent), employment, training outcomes, weights,
-# and a couple of context variables. Indicators/counts stored as integer
-# (halves in-memory size and compresses better); xz for smallest file.
-# =====================================================================
-# THE TRAINING EXTRACT IS NO LONGER WRITTEN  (v21.42)
-# =====================================================================
-# hilda_panel_data_training.rds was a ~133-column subset of analysis_sample,
-# built by a second select(any_of(training_vars)). It is gone, with
-# training_vars, the aim-battery check and the missing_tv note.
-#
-# WHY. It cost two silent failures. 00_contract.R listed it FIRST in
-# TD_FRAME_FILES, so td_frame() resolved it, persisted it to handoff/, and
-# every script inherited a frame with no education column: T8 resolved
-# schooling as NA, the DML swap refused to run, and 03training_designs.R
-# finished in six seconds. Before that the same select() had silently
-# dropped the aim battery, because any_of() does not complain about a name
-# it cannot find - correct for any_of, wrong for a specification.
-#
-# WHY NOT FIX IT. Each fix was sound and each left the trap: a second
-# artefact, narrower than the panel, that resolves first if present. Adding
-# missing columns one failure at a time converges on the full panel under a
-# different name.
-#
-# hilda_panel_data_W12_W24_slim.rds is analysis_sample and is now the only
-# frame. TD_FRAME_FILES names it alone.
+# Only the columns the training event study needs: identifiers, cohort inputs
+# (female, ever_parent), employment, training outcomes, weights, and a couple
+# of context variables.
 
 
 # =====================================================================
-# v2 VERIFICATION BLOCK
-# =====================================================================
-# Run once after the first v2 build. Each check corresponds to a claim
-# the redesign relies on; if one fails, the corresponding estimate is not
-# safe to report. Namespace protection first (avoid MASS/stats masking
-# dplyr verbs).
+# VERIFICATION: each check below tests a claim about the panel.
 select    <- dplyr::select;    filter    <- dplyr::filter
 mutate    <- dplyr::mutate;    slice     <- dplyr::slice
 recode    <- dplyr::recode;    rename    <- dplyr::rename
@@ -12910,12 +8367,6 @@ cat("# v2 VERIFICATION                                   #\n")
 cat("#####################################################\n")
 
 # ---- 1. New columns present -----------------------------------------
-# ---- item 16: COLUMN GUARD, RELOCATED --------------------------------
-# The previous guard sat at the FOOT of the file, after every check had
-# already executed, so a missing column surfaced as a confusing
-# downstream error inside a summarise() rather than as a clear failure.
-# This one runs BEFORE the checks and covers the columns the audit
-# actually depends on, so it fails fast and names what is missing.
 v7_audit_needs <- c(
   "hours_worked_clean", "hours_worked_main_job", "second_job_hours",
   "years_not_in_lf", "years_since_education", "olf_share",
@@ -12947,11 +8398,11 @@ v2_expected <- c(
   "nonemployment_years", "history_components", "history_residual",
   "has_interruption", "has_olf_spell",
   "total_training_hours", "total_training_hours_z", "any_training",
-  # v21.48: the gated days and courses twins and the aim non-response flag.
+  # the gated days and courses twins and the aim non-response flag.
   "total_training_days_z", "total_courses_z", "training_aim_nonresponse",
-  # v21.49: the per-wave values the parenthood and education fixes replace.
+  # the per-wave values the parenthood and education fixes replace.
   "ever_parent_ref", "educ_years_ref",
-  # v21.12. These are in v2_expected as the PERMANENT register;
+  # These are in v2_expected as the PERMANENT register;
   # EXPECTED_NEW_COLUMNS is the checklist for this build only and should
   # be cleared once it passes.
   "ppl_in_wages", "ppl_in_fy_income", "ppl_entitled_mat",
@@ -12959,7 +8410,7 @@ v2_expected <- c(
   "ppl_amount_fy", "ppl_weeks_fy", "paid_nonannual_leave_days",
   "occ2_origin", "occstat_origin", "occ_origin_source", "occstat_change",
   "ppl_howanswered_fy", "training_gate_regime",
-  # v21.30: the v21.29 aim columns. Derived and selected since v21.29 and
+  # the v21.29 aim columns. Derived and selected since v21.29 and
   # in no register, so a later select edit could have dropped any of them
   # without the build noticing.
   "aim_battery_asked",
@@ -12968,13 +8419,7 @@ v2_expected <- c(
   "promotion_training_wide_z", "maintenance_training_wide_z",
   "interview_date", "interview_month", "occ_origin_regime",
   "ref_window_start",
-  # v21.32: the non-cash family, permanent register. The conditional
-  # members (noncash_any, employer_childcare*, the other-jobs trio) are
-  # deliberately NOT here: this list is checked for PRESENCE, and a
-  # column that exists and is all-NA passes it, so listing them would
-  # assert nothing while a later select edit that dropped one would go
-  # unnoticed either way. The arrival contract is where populated-ness
-  # was tested, once, on the build that added them.
+  # the non-cash family, permanent register.
   "noncash_benefits_weekly", "noncash_benefits_weekly_preimp",
   "noncash_imputed", "noncash_total_weekly", "noncash_any_value",
   "noncash_share_of_comp", "weekly_compensation",
@@ -13105,14 +8550,9 @@ olf_by_wave <- analysis_sample %>%
             .groups = "drop")
 print(as.data.frame(olf_by_wave))
 
-# Entry-cohort check. The NPQ item number differs at the wave 11, 19 and
-# 24 refreshers, so the baseline stock is measured on a different
-# instrument vintage for each intake. If mean_olf differs sharply by
-# cohort conditional on sex, restrict the scarring design to WITHIN-PERSON
-# changes in ehto rather than using the level.
-# v21: entry_wave and entry_cohort are built in the restriction block and
-# read off the panel here. Recomputing them was a second definition of
-# the same quantity that could drift from the one the panel carries.
+# Entry-cohort check. The NPQ item number differs at the wave 11, 19 and 24
+# refreshers, so the baseline stock is measured on a different instrument
+# vintage for each intake.
 cat("\n--- ehto by entry cohort (recall-vintage check) ---\n")
 cohort_chk <- analysis_sample %>%
   group_by(cohort = entry_cohort, female) %>%
@@ -13124,15 +8564,8 @@ cohort_chk <- analysis_sample %>%
 print(as.data.frame(cohort_chk))
 
 # ---- 5b. Within-person interruption flow ------------------------------
-# The LEVEL of ehto carries all the base-stock recall error; the
-# year-on-year CHANGE does not. A person whose ehto rises by ~1 between
-# waves spent that year out of the labour force. These flow measures are
-# the preferred inputs to the scarring design and line up directly with
-# event-study horizons.
-# v21: the increments are columns on the panel now, so this reads them
-# rather than deriving them a second time. olf_flow_valid is the
-# consecutive-wave restriction; an increment across a gap year is not an
-# annual flow.
+# The LEVEL of ehto carries all the base-stock recall error; the year-on-year
+# CHANGE does not.
 cat("\n--- Within-person history flows (annual increments) ---\n")
 flows <- analysis_sample %>%
   filter(olf_flow_valid == 1) %>%
@@ -13256,13 +8689,13 @@ cat("measure self-employment, on different reference periods). A value\n")
 cat("near 85% means the bifhave binary is inverted: F42 uses 1=Yes,\n")
 cat("2=No, unlike many other HILDA binaries.\n")
 
-# (a3) Agreement between the two INDEPENDENT measures. esempdt is
-# CURRENT status; bifhave is LAST FINANCIAL YEAR, so perfect agreement
-# is not expected and disagreement is informative rather than an error:
-# someone self-employed last year but an employee now has business
-# income and no current self-employment. Gross disagreement, though,
-# would mean one of the two is being read wrongly, which is the failure
-# the jbmmply episode showed is easy to miss with a single measure.
+# (a3) Agreement between the two INDEPENDENT measures. esempdt is CURRENT
+# status; bifhave is LAST FINANCIAL YEAR, so perfect agreement is not expected
+# and disagreement is informative rather than an error: someone self-employed
+# last year but an employee now has business income and no current
+# self-employment. Gross disagreement, though, would mean one of the two is
+# being read wrongly, which is the failure the jbmmply episode showed is easy
+# to miss with a single measure.
 cat("\n--- esempdt vs bifhave cross-check ---\n")
 xchk <- analysis_sample %>%
   filter(employed == 1, !is.na(is_self_employed), !is.na(had_business_lfy)) %>%
@@ -13346,7 +8779,7 @@ tr <- analysis_sample %>%
   summarise(
     pct_any_training_obs = round(100 * mean(!is.na(any_training)), 1),
     pct_hours_obs        = round(100 * mean(!is.na(total_training_hours)), 1),
-    # v21.9: the same coverage on the structural-zero version. The first
+    # the same coverage on the structural-zero version. The first
     # is observed only where the dosage is POSITIVE, so it is selected on
     # the outcome; the second adds the measured zeros and is not.
     pct_hours_z_obs      = round(100 * mean(!is.na(total_training_hours_z)), 1),
@@ -13356,31 +8789,9 @@ tr <- analysis_sample %>%
 print(as.data.frame(tr))
 
 # ---- 7b. Precarious score, on how many components ---------------------
-# v21.45. The score is an available-case mean: a missing component leaves
-# the numerator and the denominator together, so it does not impute, and
-# a score below PRECARIOUS_MIN_COMPONENTS is NA rather than low. That
-# makes the component count, not the score, the thing that moves when an
-# input's missingness changes, and a build can shed thousands of scored
-# person-waves with the score's own distribution barely moving.
-#
-# It moved at v21.44. has_irregular_hours is no longer an imputed zero,
-# so every person-wave with a missing jbmsch now observes one component
-# fewer than it did. Two groups come out of that, and they need separating
-# because the table alone cannot tell them apart:
-#
-#   fell below the threshold   they were scored on a fabricated zero plus
-#                              casual and 1 - permanent, which are the same
-#                              instrument counted twice, then scaled by
-#                              5/3. NA is the right answer and the loss of
-#                              coverage is the fix working.
-#   still at or above it       the score survives on a smaller denominator,
-#                              so the same numerator is scaled up. The
-#                              value changes; the row does not disappear.
-#
-# The attribution assumes the guard cost exactly ONE component, which is
-# true of v21.44 and of nothing else. If a later fix makes a second
-# component NA-able, the arithmetic below undercounts and needs revising
-# rather than reusing.
+# The score is an available-case mean: a missing component leaves the numerator
+# and the denominator together, so it does not impute, and a score below
+# PRECARIOUS_MIN_COMPONENTS is NA rather than low.
 if ("precarious_n_components" %in% names(analysis_sample)) {
   cat("\n--- Precarious score: components observed ---\n")
   .pc_tab <- as.data.frame(table(
@@ -13417,17 +8828,7 @@ if ("precarious_n_components" %in% names(analysis_sample)) {
     cat("  cannot be attributed and the cell counts are an upper bound only.\n")
   }
 
-  # v21.45. WHO IS BELOW THE THRESHOLD, AND WHY. The guard accounts for
-  # almost none of it. jbcasab, jbmhl and jbmsl are EMPLOYEE items, so the
-  # self-employed lose contract type and leave entitlement, and because
-  # casual and 1 - permanent are the same item that is three of the five
-  # components at once. What is left, schedule and underemployment, is two,
-  # which is below the threshold by construction. The score is therefore
-  # NA for the self-employed as a class rather than through non-response,
-  # and it always has been. That matters for anything using the score as a
-  # control on an event sample: self-employment among mothers trebles after
-  # the birth, so the exclusion is concentrated in the treated group after
-  # the event and is not orthogonal to treatment.
+  # WHO IS BELOW THE THRESHOLD, AND WHY.
   if (all(c("is_self_employed", "employed") %in% names(analysis_sample))) {
     .emp_i  <- analysis_sample$employed == 1 & !is.na(analysis_sample$employed)
     .se_i   <- analysis_sample$is_self_employed == 1 &
@@ -13514,14 +8915,8 @@ cat("\nSource 00_compat_v21.R at the top of every downstream script.\n")
 
 # =====================================================================
 # INVALIDATE THE HANDOFF REGISTRY  (v21.41)
-# =====================================================================
 # This run just replaced the panel, so handoff/frame.rds holds a frame built
-# from data that no longer exists. 00_contract.R checks the registry BEFORE
-# any file, so every downstream script would keep resolving the old frame -
-# silently, and reporting agreement, because they would all agree with each
-# other on the stale one.
-#
-# frame.rds only. ev.rds and ledger.rds belong to the 03 design stage.
+# from data that no longer exists.
 .ld_handoff <- file.path("handoff", "frame.rds")
 if (file.exists(.ld_handoff)) {
   if (isTRUE(file.remove(.ld_handoff)))

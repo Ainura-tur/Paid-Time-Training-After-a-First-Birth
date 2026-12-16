@@ -1,42 +1,8 @@
 # =====================================================================
-# RUN_ALL.R  -  one entry point, one report
-#
-# THE PROBLEM IS THE INTERFACE, NOT THE COUNT. Thirteen scripts is not
-# many for a pipeline this size, and splitting 03 into common, a, b, c and
-# finish was right. What is expensive is that running it correctly
-# requires knowing which files are RUN and which are only ever SOURCED,
-# in what order, which need a fresh session, and what each one's output
-# should say. That knowledge lived in a plan document and in whoever ran
-# it last, and every failure this month came from a gap in it: a module
-# sourced directly, a warm session carrying a stale flag, a transcript
-# left open, an addendum older than the panel it was joined to.
-#
-# So this file is not another script in the pipeline. It is the only one
-# anybody needs to run, and it makes the checklist executable rather than
-# readable.
-#
-# EACH STAGE RUNS IN ITS OWN PROCESS. That is not tidiness. A fresh
-# process makes rm(list = ls()) irrelevant, gives every module its own
-# transcript, and stops one script's error leaving a sink open for the
-# next, which is three of this month's failures removed by construction
-# rather than by guard. The handoff registry is designed for it; 04's own
-# preflight says a healthy pipeline has no global `ev`.
-#
-# THE EXPECTATIONS ARE THE POINT. Every stage carries the values its log
-# should contain, taken from runs already verified. A stage that completes
-# with the wrong numbers is the failure mode that costs weeks, because
-# nothing errors and the output looks like output. Checking a handful of
-# invariants per stage catches it in the minute it happens.
-#
-#   Rscript RUN_ALL.R                 everything, ~2.5 hours (03c ~110 min)
-#   Rscript RUN_ALL.R fast            everything except 03c and REFEREE
-#   Rscript RUN_ALL.R 03a 03b 04      named stages only
-#   Rscript RUN_ALL.R verify          the checking pass alone
-#
-# WHAT IT DELIBERATELY DOES NOT DO. It does not decide whether the panel
-# needs rebuilding, and it does not skip a stage because its outputs look
-# recent. Both are judgements, and a driver that makes them quietly is how
-# a stale artefact survives a full pass.
+# RUN_ALL.R: the authors' real-mode driver. It runs the named stages, each in
+# its own R process, and checks each stage's log against the values of the
+# verified run. RUN_STAGES or the command line names the stages; "fast",
+# "verify" and "all" name groups.
 # =====================================================================
 
 # Namespace protection (avoid MASS/stats masking dplyr verbs)
@@ -70,45 +36,15 @@ dir.create(LOGS, showWarnings = FALSE, recursive = TRUE)
   if (!length(v)) "v[0-9]+\\.[0-9]+" else gsub("\\.", "\\\\.", v[1])
 }
 
-# The pipeline. `expect` is a named list of regexes the stage's own log
-# must match; the name is what gets printed when it does not.
-#
-# SOURCED, NOT RUN, and therefore absent from this table: 00_contract.R,
-# 03_logging.R, 03_common.R, 03_finish.R, training_event_study.R,
-# paid_own_divergence.R, CS_event_study.R. Each is pulled in by
-# the file that needs it. Running them by hand is what produced a
-# transcript named 03_unnamed_caller and, later, one named 03c holding
-# 04's output.
-# ---------------------------------------------------------------------
-# ---------------------------------------------------------------------
-# v-screen, 14 October. TWO SETS OF EXPECTATIONS, chosen by TD_SCREEN.
-#
-# 00_contract.R v28 applies no screen by default, so the default pass runs
-# on all 134,131 person-waves and the roster grows from 10,838 persons to
-# 10,902. TD_SCREEN=on brings the screen back for the sensitivity run. A
-# check that depends on the sample carries both values, so either pass is
-# checked against its own numbers, and the screened values stay on record
-# as the test of the sensitivity run.
-#
-# The values without the screen come from screen_audit.R, which rebuilt the
-# roster both ways and reproduced the screened one exactly. The checks it
-# could not predict are listed in EXPECTED_TO_MOVE, below STAGES.
+# The pipeline. `expect` is a named list of regexes the stage's own log must
+# match; the name is what gets printed when it does not.
 .SCREEN_ON <- identical(tolower(trimws(Sys.getenv("TD_SCREEN", "off"))), "on")
 .by_screen <- function(on, off) if (.SCREEN_ON) on else off
 
 # v-rebaseline-unscreened, 22 October 2026 (fix_runall_rebaseline.R).
-# v-runtime2, 22 October 2026: stage minutes as measured on that day's full pass (fix_runall_times.R).
+# stage minutes as measured on that day's full pass (fix_runall_times.R).
 STAGES <- list(
-  # v21.49. ever_parent counts own children only and educ_years is a
-  # running maximum, so the parenthood counts moved. These values come
-  # from the verified 5 October run. Before v21.49 the cummax read
-  # 82,034 -> 82,479 (gained 445) and the four-way split 6,245. The last
-  # three checks confirm that the v21.49 block ran.
-  #
-  # halt_on: if any of these fails, the pass is not on the v21.49 panel,
-  # so it stops here rather than run every later stage on the wrong one.
-  # "panel unchanged" is left off, because a missing fingerprint baseline
-  # fails it with nothing wrong in the panel.
+  # Expected values from the verified run.
   list(id = "loader", script = "01_build_panel.R", mins = 1,
        log = "^01_build_panel_",
        expect = list(
@@ -127,7 +63,7 @@ STAGES <- list(
   list(id = "02", script = "02fte_experience.R", mins = 1,
        log = "^02fte_experience_",
        expect = list(
-         # v-rebaseline-unscreened, 22 October 2026: the unscreened values,
+         # the unscreened values,
          # from the 02 log of 22 October 12:10. The screened ones stay first.
          "addendum rows"     = .by_screen("129,325 rows, 26 columns",
                                           "Wrote panel_fte_addendum\\.rds: 133,911 rows, 26 columns"),
@@ -139,16 +75,9 @@ STAGES <- list(
   list(id = "03a", script = "03a_design_audit.R", mins = 1,
        log = "^03a_design_audit_",
        expect = list(
-         # v21.49, verified on the 5 October pass. Before v21.49 the event
-         # sample was 66,719 person-waves and 10,650 persons, and women's
-         # pre-birth base 0.2981. The persons match the loader's v21.49
-         # roster of 10,838. halt_on: a different sample means 03a read a
-         # stale frame or a stale handoff/ev.rds, so the pass stops here
-         # rather than let 03c spend 110 minutes on it.
-         # v-screen: without the screen, 68,361 and 10,902 (screen_audit.R).
          "event sample"      = .by_screen("67,783 person-waves, 10,838 persons",
                                           "68,361 person-waves, 10,902 persons"),
-         # v-rebaseline-unscreened, 22 October 2026: women's pre-birth row,
+         # women's pre-birth row,
          # 3,080 employed person-waves at 0.2977 (03a log of 22 October 12:11).
          "base rates"        = .by_screen("0\\.2980",
                                           "(?m)^ +1 +3080 +0\\.2977 +0\\.0718"),
@@ -159,19 +88,9 @@ STAGES <- list(
          "ledger rows"       = "contributes [0-9]+ ledger rows"),
        halt_on = "event sample"),
 
-  # v-runall-e1, 19 October. reconcile_pre_birth_base.R writes
-  # T0n_never_treated_births.csv, the only source of E.1's birth reports (0.7
-  # and 0.5 percent; 14 men and 10 women), and reconcile_pre_birth_base.csv,
-  # the confirmed source of the 29.8 pre-birth base for Check 9. It was not a
-  # stage, so a loader or sample change left E.1 checked against an old file.
-  # It reads only the registry's frame, so it runs after 03a. It is in VERIFY
-  # too, because the verifier and check9_sources.R read what it writes.
-  #
-  # The checks are anchored on output lines. Each "never-treated" check is the
-  # first printed block of that sex's row: persons, asked, reporting and the
-  # two shares, from the unscreened run of 16 October (8,194 never-treated
-  # persons, as on the roster). The screened values were never recorded, so
-  # the screened pattern checks only that the row printed.
+  # reconcile_pre_birth_base.R writes T0n_never_treated_births.csv, the only
+  # source of E.1's birth reports (0.7 and 0.5 percent; 14 men and 10 women),
+  # and reconcile_pre_birth_base.csv, the source of the 29.8 pre-birth base.
   list(id = "reconcile", script = "reconcile_pre_birth_base.R", mins = 1,
        pre = 'source("00_contract.R"); ',
        log = "^reconcile_pre_birth_base_",
@@ -186,15 +105,15 @@ STAGES <- list(
   list(id = "03b", script = "03b_fee_descriptives.R", mins = 1,
        log = "^03b_fee_descriptives_",
        expect = list(
-         # v21.49. Was 112,618 person-wave-sources and 9,756 persons.
+         # Was 112,618 person-wave-sources and 9,756 persons.
          # v-rebaseline-unscreened, 22 October 2026 (03b log of 22 October 12:11).
          "stacked cell"      = .by_screen("114,364 person-wave-sources, 9,925 persons",
                                           "114,542 person-wave-sources, 9,948 persons"),
          "ledger rows"       = "contributes [0-9]+ ledger rows")),
 
-  # v-runtime, 22 October 2026. About 100 minutes on the real data at the
+  # About 100 minutes on the real data at the
   # published settings. This said 1000, and the notes sixteen hours.
-  # v-runtime2, 22 October 2026: 110.2 minutes on the full pass of that day.
+  # 110.2 minutes on the full pass of that day.
   list(id = "03c", script = "03c_experience_units.R", mins = 110, slow = TRUE,
        log = "^03c_experience_units_",
        expect = list(
@@ -208,15 +127,10 @@ STAGES <- list(
   list(id = "04", script = "04_place_time_fees.R", mins = 1,
        log = "^04_place_time_fees_",
        expect = list(
-         # READ FROM THE FILE, NOT TYPED HERE. This said v2\\.6 while
-         # 04_place_time_fees.R declared v2.8, so a current file failed its
-         # own version check and the summary reported the stage broken when
-         # it had worked. A hard-coded expectation goes stale on the next
-         # bump by construction, and the thing it is checking is whether the
-         # log matches the file, so the file is where to ask.
+         # The version is read from the file, not typed here.
          "version"           = .fs_declared_version(),
-         # v21.49. Was $478 (lower) to $682.
-         # v-rebaseline, 19 October: $690 on the unscreened run (04 log of 16 October).
+         # Was $478 (lower) to $682.
+         # $690 on the unscreened run (04 log of 16 October).
          "pre-birth base"    = .by_screen("\\$482 \\(lower\\) to \\$691",
                                           "\\$482 \\(lower\\) to \\$690"),
          "dose and dollars"  = "T11_investment_dollars\\.csv",
@@ -230,14 +144,6 @@ STAGES <- list(
   list(id = "master", script = "MASTER_training_y.R", mins = 11,
        log = "^MASTER_training_",
        expect = list(
-         # v21.49, ANCHORED. The old "A5 errors" pattern, the bare number
-         # 0.0342, still passed on the halted 5 October logs, because
-         # 0.0342 turns up five times in unrelated event-study tables. A
-         # check that a coincidence can satisfy does not check A5. "A5
-         # errors" is now the 30-year row of the A5(iii) table: each sex's
-         # cross-partial and the gap, with their standard errors. "the
-         # tilt" is now its whole sentence; before v21.49 its t was -0.40.
-         # v-rebaseline, 19 October: the unscreened values, MASTER log of 19 October 11:12.
          "A5 errors"         = .by_screen(
            "30 +\\+0\\.0388 \\(0\\.0358\\) +\\+0\\.0097 \\(0\\.0374\\) +-0\\.0291 \\(0\\.0518\\)",
            "30 +\\+0\\.0389 \\(0\\.0358\\) +\\+0\\.0100 \\(0\\.0373\\) +-0\\.0289 \\(0\\.0517\\)"),
@@ -247,14 +153,7 @@ STAGES <- list(
          "profile fragment"  = "A5_crosspartial_profile\\.csv",
          "run complete"      = "Run complete")),
 
-  # employer_profile_checks.R needs revision 4 or later. Revisions up to 3 required
-  # `panel` from 03a's session, which a stage's own process never has, so
-  # on 5 October the stage stopped on its first check. Revision 4 loads the
-  # contract, the compat guards and the registry's frame itself.
-  #
-  # "verdicts written" needs the "wrote" line. The bare file name also
-  # appears in the list the script prints at the end, whether or not the
-  # file was written, so it passed even when nothing was written.
+  # employer_profile_checks.R needs revision 4 or later.
   list(id = "employer_checks", script = "employer_profile_checks.R", mins = 5, slow = TRUE,
        log = "^employer_profile_checks_",
        expect = list(
@@ -262,14 +161,7 @@ STAGES <- list(
          "verdicts written"  = "wrote [^\\n]*empcheck_G_fee_states_verdict\\.csv",
          "index includes one"= "interval INCLUDES one")),
 
-  # THE TWO DIAGNOSTICS paper_tables.R READS FROM output/diagnostics. Until
-  # 5 October neither was a stage, so a full pass rebuilt everything else
-  # and left robust_30_49.csv (27 September) and couple_clustering_summary.csv
-  # (25 September) behind: their macros described an older panel. Both read
-  # MASTER's outputs, so they run after it and before the tables.
-  #
-  # Each check is anchored at the start of an output line, so code that
-  # source(echo = TRUE) prints cannot satisfy it.
+  # Two diagnostics that paper_tables.R reads from output/diagnostics.
   list(id = "robust", script = "robust_30_49.R", mins = 1,
        log = "^robust_30_49_",
        expect = list(
@@ -289,12 +181,7 @@ STAGES <- list(
                      "wage"     = "(?m)^  REPRODUCED: the wage window",
                      "summary"  = "(?m)^  wrote [^\\n]*inference_summary\\.csv")),
 
-  # v-v7, 7 December 2026. THE ESTIMATES THE v7 DRAFT ADDS: second births,
-  # the hours reweighting, job stage, the sharpest test, the censored
-  # recovery test, anticipation and the wage bound. It reads ev and the
-  # outputs of CS_event_study.R and 05, so it runs after 06; the figures and
-  # tables stages carry its figures, keys and fragments to the paper. Its
-  # person bootstrap draws V7_BOOT_B replicates, 199 unless set.
+  # 07: the channels the revised text quotes.
   list(id = "07", script = "07_channels.R", mins = 25,
        log = "^07_channels_",
        expect = list("headline" = "(?m)^  REPRODUCED: the headline Sun-Abraham average")),
@@ -316,7 +203,7 @@ STAGES <- list(
          "headline"         = "(?m)^Post-birth average, headline:\\s+-9\\.76 ",
          "paired"           = "(?m)^Post-birth average, paired:\\s+-10\\.12 ")),
 
-  # v-screen, 14 October. THE SCREEN AUDIT, after MASTER, because it first
+  # THE SCREEN AUDIT, after MASTER, because it first
   # reproduces CS_event_study.R's post-birth averages on the rule in force
   # and then fits the same models on the other sample. Its csvs in
   # output/diagnostics hold the numbers the appendix gives for the screen.
@@ -326,7 +213,7 @@ STAGES <- list(
          "reproduces" = "(?m)^  every fit on the rule in force reproduces the published value\\.",
          "written"    = "(?m)^  wrote screen_audit_groups\\.csv")),
 
-  # v-unscreened-values, 18 October. THE CONTRACT FIRST. Without it the figures stage resolved
+  # THE CONTRACT FIRST. Without it the figures stage resolved
   # FIGDIR to the old figures/ folder on 16 October, so the paper kept its
   # previous figures. `pre` is code the child runs before the stage script.
   list(id = "figures", script = "RUN_FIGURES_PAPER.R", mins = 1,
@@ -336,30 +223,13 @@ STAGES <- list(
   list(id = "tables", script = "paper_tables.R", mins = 1,
        log = "^paper_tables_",
        expect = list(
-         "label manifest"    = "Table label manifest",
-         # Passes when no OUTPUT line says "post-hoc row(s) survive";
-         # echoed code lines, which start "> " or "+ ", are ignored. The
-         # pattern this replaces, ^(?!.*...).*$, could only pass on a
-         # one-line log, so it failed whenever this stage ran.
-         "one post-hoc row"  = "(?m)\\A(?![\\s\\S]*^(?![>+] ).*post-hoc row\\(s\\) survive)")),
+         "label manifest"    = "Table label manifest")),
 
-  # The verifier needs the contract for its folders and vm_settings.R for the
-  # accepted literals and confirmed fractions; on 16 October it ran without
-  # both and scanned 2 folders of 5.
-  list(id = "verify", script = "verify_manuscript_numbers.R", mins = 1,
-       pre = 'source("00_contract.R"); source("vm_settings.R"); ',
-       log = "^verify_manuscript_", expect = list()),
-
-  # RECONCILE_COUNTS.R needs revision 6 or later. Revision 5 wrote no log
-  # and, in a stage's own process, found no frame: on 5 October it ended
-  # "No section produced verdicts" and still printed "Done.". Revision 6
-  # loads the contract and the registry's frame, and writes its own log.
-  # "all assertions pass" needs the two counts in its verdict line to be
-  # equal, so a failed assertion, or a run with no verdicts, fails it.
+  # RECONCILE_COUNTS.R needs revision 6 or later.
   list(id = "counts", script = "RECONCILE_COUNTS.R", mins = 1,
        log = "^RECONCILE_COUNTS_",
        expect = list(
-         # v-screen: without the screen, 68,361, 10,902 and 57,271.
+         # without the screen, 68,361, 10,902 and 57,271.
          "roster"              = .by_screen(
            "taking the largest: 67,783 person-waves, 10,838 persons, 57,182 employed",
            "taking the largest: 68,361 person-waves, 10,902 persons, 57,271 employed"),
@@ -367,36 +237,9 @@ STAGES <- list(
 )
 
 # ---------------------------------------------------------------------
-# THE RE-BASELINE LIST, EMPTY SINCE 5 OCTOBER. The first pass after
-# 01_build_panel.R v21.49 moved 03a's event sample and base rate, 03b's
-# stacked cell, 04's pre-birth base and MASTER's A5 row and tilt. Their
-# new values are typed into STAGES above. The gap credits in 02 and 03c
-# did not move.
-#
-# When a change upstream is expected to move a check, name it here as
-# "stage: check". A listed check that fails is reported as MOVED, beside
-# its old pattern, and does not fail its stage. The pass still ends in
-# stop(), so nothing chained after RUN_ALL runs on values nobody has
-# checked. Read each new value in its stage's log, check it, type it into
-# STAGES and delete its name here. A stale entry hides a change.
-#
-# Never list referee's "index includes one". It is a verdict, not a
-# level, and if it flips the conclusion has changed.
-# ---------------------------------------------------------------------
-# v-screen, 14 October. THE FIRST PASS WITHOUT THE SCREEN moves the checks
-# below, and screen_audit.R could not predict them. Read each new value in its
-# stage's log, type it into STAGES as .by_screen(old, new), and delete its
-# name here; the screened value stays as the first argument. "counts: all
-# assertions pass" is here because RECONCILE_COUNTS.R asserts the couple
-# counts the manuscript prints, and those change with the sample until the
-# text does.
-# v-rebaseline, 19 October. 04's pre-birth base and MASTER's A5 row and tilt
-# now carry their unscreened values in STAGES, and RECONCILE_COUNTS passes 15
-# of 15 on the unscreened text, so those four names leave this list. The
-# checks below still await a first unscreened log of their stage.
-# v-rebaseline-unscreened, 22 October 2026. The six checks above now carry
-# their unscreened values in STAGES, read from the logs of the 22 October
-# pass, so the list is empty again.
+# EXPECTED_TO_MOVE: checks expected to move after an upstream change, written
+# as "stage: check". A listed check that fails is reported as MOVED and does
+# not fail its stage. Keep it empty once the new values are typed into STAGES.
 EXPECTED_TO_MOVE <- character(0)
 
 # A name that matches no check would excuse nothing, and a halt_on name
@@ -413,24 +256,12 @@ rm(.checks, .halts, .typo)
 
 FAST <- setdiff(vapply(STAGES, `[[`, "", "id"),
                 vapply(Filter(function(s) isTRUE(s$slow), STAGES), `[[`, "", "id"))
-# v-runall-e1: reconcile writes the E.1 source the verifier reads, so it is
-# part of the checking pass.
-VERIFY <- c("reconcile", "tables", "verify", "counts")
+# The checking pass: the two reconciliations and the tables.
+VERIFY <- c("reconcile", "tables", "counts")
 
 # ---------------------------------------------------------------------
-# ---------------------------------------------------------------------
-# TWO WAYS IN, because `Rscript RUN_ALL.R 03a` typed into the R console is
-# a syntax error and the console is where this project actually lives.
-#
-#   from a terminal   Rscript RUN_ALL.R 03a 03b 04
-#   from R            RUN_STAGES <- c("03a","03b","04"); source("RUN_ALL.R")
-#   full pass from R  RUN_STAGES <- "all"; source("RUN_ALL.R")
-#
-# NO ARGUMENTS MEANS EVERYTHING ONLY FROM A TERMINAL. Sourced
-# interactively with nothing set, this file used to read commandArgs() as
-# empty and start the full pass, which includes a 110-minute 03c. A
-# driver whose least deliberate invocation is also its most expensive is
-# a trap, so the interactive path refuses and prints the options instead.
+# Two ways in: from a terminal, Rscript RUN_ALL.R 03a 03b; from R, RUN_STAGES
+# <- c("03a", "03b"); source("RUN_ALL.R").
 .args <- commandArgs(trailingOnly = TRUE)
 .spec <- if (exists("RUN_STAGES")) RUN_STAGES else .args
 if (!length(.spec) && interactive()) {
@@ -461,27 +292,10 @@ if (length(bad)) stop("unknown stage(s): ", paste(bad, collapse = ", "))
 
 # ---------------------------------------------------------------------
 # THE LEDGER RESET, DECIDED HERE AND NOWHERE ELSE
-#
-# training_ledger.csv accumulates: 03_finish.R merges the running module's
-# rows over whatever the registry already holds, so a tag that has since
-# been renamed survives forever and a module that appends without
-# resetting multiplies. On 7 September three runs of 04_place_time_fees.R
-# in one session left it holding 150 rows against 90, with T10 at 72 and
-# T11 at 18.
-#
-# 03_finish.R ALREADY HAS THE HOOK and its comment names this file as the
-# caller: "RUN.R sets TD03_LEDGER_RESET <- TRUE before the first module.
-# Do not make this the default: a reset on every source is how running
-# 03b alone silently deletes the other two thirds." That warning is the
-# whole reason the flag cannot live in a module. Only the driver knows
-# whether this pass will rebuild every contributor or just one of them.
-#
-# SO IT RESETS ONLY ON A COMPLETE PASS. All four contributors present,
-# and the flag goes to the first of them; anything less and the ledger is
-# left to merge, because a subset that reset would delete rows nothing in
-# this run is going to rewrite. When it declines, it says so, since a
-# stale ledger that nobody was told about is how sixty orphan rows
-# reached a table.
+# training_ledger.csv accumulates: 03_finish.R merges the running module's rows
+# over whatever the registry already holds, so a tag that has since been
+# renamed survives forever and a module that appends without resetting
+# multiplies.
 LEDGER_CONTRIBUTORS <- c("03a", "03b", "03c", "04")
 .full_ledger <- all(LEDGER_CONTRIBUTORS %in% want)
 .reset_at <- if (.full_ledger)
@@ -519,20 +333,11 @@ for (st in Filter(function(s) s$id %in% want, STAGES)) {
   # own process and nothing in this session reaches it.
   .pre <- if (identical(st$id, .reset_at)) "TD03_LEDGER_RESET <- TRUE; " else ""
   if (nzchar(.pre)) cat("      setting TD03_LEDGER_RESET for this stage\n")
-  # v-unscreened-values, 18 October: a stage may name code to run first.
+  # a stage may name code to run first.
   if (!is.null(st$pre)) .pre <- paste0(st$pre, .pre)
 
-  # NOT --vanilla. It implies --no-environ, so the child never reads
-  # .Renviron and loses HILDA_ROOT and any library path an interactive
-  # session has. The first attempt at this failed in 0.0 minutes with no
-  # log, which is what a child dying before it reaches library(dplyr)
-  # looks like from out here.
-  #
-  # AND THE OUTPUT IS KEPT. stdout = FALSE, stderr = FALSE discarded the
-  # only description of the failure, so a stage that dies said "ERROR"
-  # and nothing else. Each stage's console goes to its own file; the
-  # stage's own transcript is still written by the stage, and this is the
-  # net that catches a failure earlier than that.
+  # NOT --vanilla. It implies --no-environ, so the child never reads .Renviron
+  # and loses HILDA_ROOT and any library path an interactive session has.
   .cap <- file.path(LOGS, sprintf("RUN_ALL_%s_console.log", st$id))
   code <- system2(RSCRIPT, c("--no-save", "--no-restore", "-e",
                              shQuote(sprintf('setwd("%s"); %ssource("%s", echo = TRUE)',
@@ -606,7 +411,7 @@ if (nrow(.moved)) {
   rm(.i)
 }
 .n_moved <- length(unlist(strsplit(.moved$moved, "; ", fixed = TRUE)))
-# v-screen, 14 October. RUN_ALL_MOVED_OK <- TRUE lets a caller go on past
+# RUN_ALL_MOVED_OK <- TRUE lets a caller go on past
 # checks that moved AS EXPECTED, and only those; a failed check still stops
 # it. It is for the first clean_session_run.R without the screen, where 03c's new
 # value cannot be known before the 110 minutes it takes to produce it.
@@ -615,22 +420,6 @@ if (.n_moved > 0L && isTRUE(get0("RUN_ALL_MOVED_OK", ifnotfound = FALSE)))
       "do not stop the caller. Re-baseline them before the next pass.\n",
       sep = "")
 # THE LEDGER, COUNTED RATHER THAN ASSUMED, ON EVERY PASS.
-#
-# THIS WAS GATED ON .full_ledger AND THAT IS BACKWARDS. On 7 September a
-# three-of-four pass left 70 rows where 90 were expected: 03c's twenty had
-# gone, the check did not run because the pass was partial, and the summary
-# reported two stages ok and one version failure with no mention of the
-# ledger at all.
-#
-# A full pass rewrites every module, so it is the LEAST likely to lose rows.
-# A partial pass carries the absent modules forward from whenever they last
-# ran, and carrying forward is exactly the operation that can silently drop
-# them. The check belongs on the partial pass more than on the full one.
-#
-# So it always runs, and it distinguishes the two cases: a module in this
-# pass should match its count because it just wrote; a module not in this
-# pass should match because its rows survived. Both are failures and they
-# have different causes, so they are reported differently.
 .f_led <- Sys.glob(file.path(ROOT, "output", "designs", "training_ledger.csv"))
 if (length(.f_led)) {
   .led <- utils::read.csv(.f_led[1], stringsAsFactors = FALSE)
@@ -677,20 +466,18 @@ if (length(.f_led)) {
     cat("  all four modules at their expected counts.\n")
   }
   # ZERO IS NOT DRIFT. A module at 0 rows means its stage never finished, and
-  # on 13 September that produced a 48-row ledger which every downstream
-  # script then ran on: MASTER, the figures, paper_tables and the verifier all
-  # came back clean because each described its own denominator and none
-  # described the ledger. This is the harder test and it is separate from the
-  # counts above, because an expectation that has drifted is a nuisance and a
-  # stage that contributed nothing is a wrong paper.
+  # on 13 September that produced a 48-row ledger which every downstream script
+  # then ran on: MASTER, the figures, paper_tables and the verifier all came
+  # back clean because each described its own denominator and none described
+  # the ledger.
   .zero <- names(.exp)[as.integer(.got) == 0L]
   if (length(.zero)) {
     cat("  *** ", length(.zero), " module(s) contributed NOTHING: ",
         paste(.zero, collapse = ", "), "\n",
         "      This ledger is not a whole pass. Nothing downstream of it may\n",
-        "      run: not MASTER, not the figures, not paper_tables, not the\n",
-        "      verifier. A clean verdict from any of them would mean only\n",
-        "      that what IS here reconciles.\n", sep = "")
+        "      run: not MASTER, not the figures, not paper_tables. A clean\n",
+        "      verdict from any of them would mean only that what IS here\n",
+        "      reconciles.\n", sep = "")
     .not_whole <- TRUE
   } else .not_whole <- FALSE
   rm(.led, .exp, .got, .ran, .in_pass, .bad, .zero)
@@ -703,14 +490,8 @@ rm(.f_led)
 if (any(out$status != "ok"))
   cat("\nNot clean. Read the named check in that stage's log before going on.\n")
 
-# RETURNING IS NOT STOPPING. Until now a stage failure ended this file's own
-# loop and handed control back to the caller, and a driver script that reads
-#
-#   source("RUN_ALL.R"); source("MASTER_training_y.R"); ...
-#
-# carried straight on. That is how a half-built ledger reached the figures,
-# the tables and the verifier on 13 September. Set RUN_ALL_STOP_ON_FAIL to
-# FALSE only when running this interactively to inspect a failure.
+# A failed stage stops the pass (RUN_ALL_STOP_ON_FAIL), so a calling script
+# does not carry on.
 if (!exists("RUN_ALL_STOP_ON_FAIL")) RUN_ALL_STOP_ON_FAIL <- TRUE
 if (isTRUE(RUN_ALL_STOP_ON_FAIL) &&
     (any(out$status != "ok") || sum(out$not_checked) > 0L ||

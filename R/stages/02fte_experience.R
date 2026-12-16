@@ -1,414 +1,7 @@
 # =====================================================================
-# 02_FTE_EXPERIENCE.R    revision 5
-#
-# Experience measured in hours, not in calendar years.
-#
-# WHY. experience_years is ehtjb, total years in paid work. It is a count
-# of years and weights a twelve-hour year the same as a fifty-hour year.
-# The descriptive table says mothers' dominant post-birth margin is
-# intensive rather than extensive: full-time incidence falls 68.5 -> 36.0
-# while employment falls 89.8 -> 75.1, so roughly eighteen of the
-# thirty-two points of lost full-time work is a move into part-time
-# employment. By construction ehtjb records none of that, which is why
-# the estimated experience gap (2.3 years at k = +10) is close to what
-# the extensive margin alone would generate, and why the 29% attribution
-# built from it is a count-based lower bound on the accumulation channel.
-#
-# WHAT THIS DOES NOT DO. Re-expressing experience in FTE units is not a
-# free increase in the attributed share. A CONSTANT rescaling of a
-# regressor rescales its coefficient inversely and leaves the product
-# return x gap untouched. The gain is real only because the FTE weight is
-# person-and-wave-specific rather than constant, so it changes which
-# variation identifies the return. Which way the product moves is an
-# empirical question, and both sides of the multiplication have to be
-# re-estimated in the same units. That is the point of Section D below.
-#
-# UNITS. The FTE weight can only be built where hours are observed, so
-# in-panel. The pre-panel base stock stays in calendar years. This is
-# coherent for every fixed-effects and event-study design, because the
-# person effect absorbs the base stock and its entry-cohort recall error;
-# it is NOT coherent for the descriptive level comparisons in
-# tab:interruption, which must stay in calendar years with the unit
-# stated.
-#
-# ---------------------------------------------------------------------
-# TWO THINGS EVERY STOCK IN THIS SCRIPT IS INDEXED BY
-#
-# Revision 3 exists because revision 2 varied two things at once and
-# reported the result as though it had varied one. Every cumulative stock
-# here is defined by a pair of choices, and the pair has to be stated
-# whenever two stocks are compared:
-#
-#   THE WEIGHT        what one employed wave contributes
-#     calendar        1 for anyone employed
-#     one-sided       min(h / FT_HOURS, 1), part-time discounted, no
-#                     overtime credit
-#     two-sided       the WEIGHT_RULE weight, which also CREDITS overtime
-#                     up to FTE_CAP
-#
-#   THE GAP TREATMENT what an unobserved interior wave contributes
-#     _obs            nothing
-#     _int            the linear interpolation of the weight across the gap
-#
-# A comparison is only a comparison of weights if both sides share a gap
-# treatment. Revision 2's headline, exp_fte_int against exp_cal_obs, did
-# not: it was a two-sided interpolated stock against a calendar gap-blind
-# one, so the ratio it reported mixed the weight with the gap credit.
-# Every reported pair in revision 3 is gap-consistent, and the size of the
-# confound is measured and printed rather than assumed small.
-#
-# ---------------------------------------------------------------------
-# REVISION 5. A review of the revision 4 log. The arithmetic reconciled
-# throughout; what it found was in control flow, in claims the code did
-# not enforce, and in one printed conclusion that did not depend on the
-# estimate it was a conclusion about. Tagged Y1 to Y6.
-#
-#  Y1 THE D2 BOUND DID NOT LOOK AT THE ESTIMATE. The condition was
-#     mde(se_fte) < req_min, which is a statement about precision alone,
-#     and the sentence it printed was "the gendered-price account is
-#     excluded by the bound". Had fte_f been +0.03 with the same standard
-#     error, the account would have been strongly CONFIRMED and this
-#     block would have printed the identical sentence, with BLIND hiding
-#     the estimate from anyone reading the log. That is the one item here
-#     that could have put a wrong sentence in the paper.
-#
-#     A bound needs the confidence limit, not the minimum detectable
-#     effect. The condition is now |estimate| + z * SE < req_min, read
-#     from the object the estimates are already stored in, so nothing is
-#     printed that BLIND withholds and the claim is about the interval
-#     rather than about the design.
-#
-#     The wording is corrected too. req_min is the SMALLER of the two
-#     required price gaps, so ruling it out is the harder test and the
-#     conservative choice; calling it "the tighter of those" without
-#     saying which way was ambiguous.
-#
-#  Y2 THE WEIGHTING GRID'S BASELINE CELL DID NOT REPRODUCE THE HEADLINE.
-#     sens_one() accumulated on the panel joined to the cohorts, while
-#     the D1 path accumulates on the panel joined to the ADDENDUM and
-#     then the cohorts. So the (cap, 38, 1.25) cell reported -4.70 where
-#     D1 reports -4.691. One rounding step in size, but a grid whose
-#     entire purpose is to vary one thing at a time was varying the
-#     sample as well as the weight. It now runs on the same
-#     weight-observed frame, and the baseline cell is asserted against
-#     the headline rather than left for a reader to notice.
-#
-#  Y3 THE WITHIN-COUPLE SAMPLE WAS ANNOUNCED AND NOT IMPOSED. The block
-#     computes cw_pairs, prints its size, says "the printed sample is the
-#     one the estimates come from", and then fits on cw. The printed
-#     count matched the fitted n only because fixest drops singleton
-#     couple_id^wave cells by default and no cell happened to survive
-#     with one partner. Fitting on cw_pairs costs nothing and makes the
-#     sentence true.
-#
-#  Y4 exp_ftna_obs IS NOT WHAT ITS LABEL SAYS. It is built from
-#     employed == 1 & is.na(fulltime), and fulltime is never missing in
-#     this build while hours are missing on 220 employed waves, so the
-#     column is identically zero. The identity still closes, because it
-#     is an identity in fulltime rather than in hours. What was wrong was
-#     the printed line "residual, employed with hours missing", which
-#     told the reader that the hours-missing waves contribute nothing to
-#     the decomposition. They are not in the decomposition at all: they
-#     sit inside exp_ft_obs or exp_pt_obs and are removed from Section D
-#     by the addendum join. Two mechanisms, one label.
-#
-#  Y5 SECTION E'S "RETURN" COLUMNS DO NOT MEASURE A RETURN.
-#     first_return_k is the minimum k over employed post-birth waves, so
-#     it is 0 for anyone who never left, and return_ft is full-time
-#     status at that wave. med_return_k = 0 for both sexes is therefore
-#     mostly "most people are employed at k = 0", and pct_return_ft =
-#     90.3 for fathers is "fathers are full-time at k = 0". The script
-#     names pct_return_ft one of the two columns to quote, so the wording
-#     carries weight: both are renamed to what they measure, and the
-#     conditional version, restricted to those who actually left, is
-#     reported beside them.
-#
-#  Y6 TWO COMMENTS THAT DENIED WHAT THE CODE DOES. interp_one() said it
-#     "never extrapolates beyond the data" because the first and last
-#     waves of a span are observed by construction. What is observed by
-#     construction is a PANEL ROW, not a non-missing weight: a person
-#     whose first or last panel wave is employed with hours missing gets
-#     flat extrapolation from the nearest observed weight, and a person
-#     with one observed weight gets it replicated across the span. Small
-#     in this build and it feeds exp_fte_int, which D3 rests on entirely.
-#     Spells, separately, are counted in observed ROWS rather than in
-#     waves, so an unobserved interior wave welds two spells into one;
-#     9.7% of persons have such a gap.
-#
-# ---------------------------------------------------------------------
-# REVISION 4. Three changes, all of them consequences of the loader
-# reaching v21.5 rather than of anything in the argument here.
-#
-#  H1 THE INCREMENTS ARE READ, NOT REBUILT. Section C derived d_paid and
-#     d_olf from actual_experience and years_not_in_lf with a group_by and
-#     a lag. The loader has built exactly those since v21, as
-#     d_paid_years, d_unemp_years, d_olf_years and d_exposure_years, with
-#     d_wave beside them and olf_flow_valid marking the consecutive-wave
-#     restriction. Two definitions of the same quantity in two files is
-#     how they drift, and the loader's version is the one the wage
-#     designs read, so this reads it too. On a panel that predates v21 the
-#     compat helper rebuilds them, so the script still runs against an
-#     older build; it says which it did.
-#
-#  H2 THE COMPAT GUARDS ARE SOURCED AND THE PANEL IS CHECKED. This script
-#     reads a panel and estimates on it, which is exactly the position
-#     00_compat_v21.R exists to guard. It now checks the build tag, prints
-#     the restriction manifest the loader stamped on the panel, and uses
-#     require_cols so that a column present and ALL-NA fails as loudly as
-#     one absent. The panel fingerprint block stays: it answers a
-#     different question, which is whether two scripts read the same file.
-#
-#  H3 THE WITHIN-PERSON EXEMPTION IS DECLARED RATHER THAN ASSUMED. The
-#     compat guard stops an interruption or experience LEVEL entering a
-#     specification, because the base stock carries the entry cohort's
-#     recall vintage: 4.93 years out of the labour force for the original
-#     and 2011 intakes against 1.72 for the 2019-plus intake. Every wage
-#     equation in Section D carries person fixed effects, which absorb
-#     that base stock, and the UNITS note at the top of this file has said
-#     so since revision 1. The guard is called with
-#     allow_within_person = TRUE immediately before those specs, so the
-#     claim is on the log next to the estimates that depend on it rather
-#     than in a comment three hundred lines away. The descriptive level
-#     comparisons remain outside the exemption, which is what the same
-#     note has always said.
-#
-# ---------------------------------------------------------------------
-# REVISION 3. What changed, and why. Tagged G1 to G9 and cited inline.
-#
-#  G1 THE HEADLINE RATIO IS GAP-CONSISTENT. Section D led with gap_fte
-#     over gap_cal and with d_fte / d_cal, where the FTE series was
-#     exp_fte_int and the calendar series was exp_cal_obs. Those differ in
-#     the weight AND in whether interior wave gaps are credited, so the
-#     ratio was not a comparison of weights. exp_fte_obs is now the
-#     primary FTE series, gap-consistent with the calendar series, and
-#     exp_fte_int is reported beside it as the gap-treatment sensitivity.
-#     Both ratios are printed. The identity in D1b closed correctly in
-#     revision 2 only because its three components were all gap-blind; the
-#     FTE row sat outside that family without saying so.
-#
-#     HOW BIG THE CONFOUND IS, IS AN EMPIRICAL QUESTION AND THIS SCRIPT
-#     ANSWERS IT RATHER THAN ASSUMING IT. Interior wave gaps could plausibly
-#     be correlated with motherhood, which would make the credit larger for
-#     women and inflate the ratio; they could equally be correlated with
-#     job mobility, which runs the other way. The gap credit is therefore
-#     measured by sex in Section B and printed, and the ratio is printed
-#     under both gap treatments in Section D. Read those two numbers before
-#     writing anything about the size or the sign of this confound. On the
-#     build this script was last run against it came back SMALL and
-#     REVERSED, larger for men than for women, but that is a property of
-#     the build and not of the argument, and a different panel could give a
-#     different answer.
-#
-#  G2 THE ONE-SIDED STOCK IS BUILT HERE AND SHIPPED IN THE ADDENDUM. The
-#     WEIGHT_RULE weight is two-sided: it discounts a part-time year and
-#     CREDITS an overtime year up to FTE_CAP. The hypothesis the paper
-#     makes is one-sided, that a mother's calendar year holds fewer hours
-#     than a father's, so the arm that answers it caps the weight at one.
-#     Revision 2 of 03 built that stock locally over observed panel rows,
-#     which silently made it the analogue of exp_fte_obs while it was
-#     being compared against exp_fte_int. It is now built here, on the
-#     same span grid as every other stock, in both gap treatments, and
-#     written to the addendum so there is one definition and not two.
-#     Note the name: exp_pt_obs is ALREADY TAKEN in this script for the
-#     count of part-time calendar years, so the one-sided stocks are
-#     exp_one_obs and exp_one_int. Do not call them pt.
-#
-#  G3 THE ADDENDUM'S SAMPLE RESTRICTION IS NAMED. observed was defined as
-#     !is.na(fte_w), which is FALSE both for a wave the person was not
-#     interviewed in and for a wave they were interviewed in while
-#     employed with hours missing. The addendum filters on it, so those
-#     rows were dropped from the addendum, from Section D here, and from
-#     every arm of T8 in 03, without appearing in any row count as a
-#     restriction. The two conditions are now separate flags, in_panel and
-#     weight_obs, both carried, and the count dropped is printed.
-#
-#  G4 THE DEPRECIATION SPLIT DECLARES ITS DEPENDENCE ON INTERPOLATION. The
-#     recency split needs a value at every wave, so it is built on the
-#     interpolated stock by necessity rather than by choice. That is now
-#     stated, a gap-blind version is estimated beside it, and the fact
-#     that exp_fte_distant is mechanically zero for the first RECENT_K
-#     waves of a person's span is printed with the share of the sample it
-#     applies to.
-#
-#  G5 THE ONE-SIDED WEIGHT IS ALREADY A CELL OF THE B2 GRID. cap = 1.00
-#     under the "cap" rule IS the one-sided weight, so the grid already
-#     prices the choice G2 makes primary. That cell is now labelled, and
-#     the grid reports it against the FTE_CAP cell so the overtime credit
-#     is visible as the difference between two rows of an exhibit that was
-#     already being produced.
-#
-#  G6 A RATIO IS NOT FORMED ON A DENOMINATOR THAT CAN BE ZERO. A2's
-#     composition decomposition divided by its own total with no guard, so
-#     a total near zero would have printed percentages of arbitrary size.
-#     The same fault was fixed twice in 03 and in the audit; it is guarded
-#     here.
-#
-#  G7 THE WEDGE VARIABLES ARE NAMED FOR WHAT THEY HOLD. wm held the
-#     female value and wf the male one. The printed sentence was correct
-#     and the names were inverted, which is the kind of thing that stays
-#     correct until someone edits the line.
-#
-#  G8 A CONCAVE RULE WITH A CEILING AT OR BELOW ONE FALLS BACK TO THE HARD
-#     CAP SILENTLY. That is right as arithmetic and wrong as a log: the
-#     run would report rule = concave while applying a cap. It now says so.
-#
-#  G9 THE CLOSING INSTRUCTION POINTED AT THE WRONG COLUMN. Item 6 told the
-#     reader to put exp_fte_int into the DML specification, which is the
-#     gap-inconsistent choice G1 exists to correct. It now names the
-#     gap-blind one-sided stock, which is what 03's T8 reads.
-#
-# ---------------------------------------------------------------------
-# REVISION 3.1. Faults in revision 3 itself, found by reading its log
-# against its own code. Tagged G10 to G16.
-#
-# G10 THE EVENT-SAMPLE ROW ACCOUNTING MISATTRIBUTED ITS OWN LOSS. G3 added
-#     a line reporting that the join to the addendum drops the rows where
-#     the FTE weight could not be computed, and it printed the difference
-#     between the panel and the event sample as though the whole of it were
-#     that. It is not: ev joins the addendum AND the cohort frame, and the
-#     cohort frame drops left-censored parents, which is two orders of
-#     magnitude larger. Attributing a loss to whichever restriction happens
-#     to be named is the exact fault the two-order waterfall in 03's T8
-#     exists to prevent, reintroduced here. The loss is now decomposed.
-#
-# G11 SECTION A REPORTS THE WEDGE UNDER BOTH WEIGHTS. The per-employed-year
-#     wedge, which the section calls the mechanical source of everything in
-#     Section D, was computed on the two-sided weight alone. Under that
-#     weight a father's employed year is credited at more than one, so part
-#     of the differential is an overtime credit to long male weeks rather
-#     than a discount to short female ones. Both weights are now in the
-#     table and the share of the differential that is the credit is
-#     printed, because the paper's mechanism sentence is written from this
-#     table and the one-sided figure is the defensible one.
-#
-# G12 A2's CONCLUSION DID NOT PARSE IN ONE BRANCH AND OVERSTATED IN THE
-#     OTHER. The sentence was assembled from two cat() calls that only fit
-#     together on one path, and the claim that ehtjb "measures a part-time
-#     year the same way for both sexes" is not what the table shows: the
-#     within-state wedges differ by sex in both states. The conclusion is
-#     now written per branch and quotes the within-state differences.
-#
-# G13 THE HEADLINE READ THE ROUNDED DISPLAY TABLE. The identity residual
-#     printed as +0.001 in the headline and as -0.000000 in D1b, on the
-#     same decomposition, because the headline was built from the
-#     three-decimal display frame. Same fault as the one fixed for
-#     d_cal_hi twenty lines below it.
-#
-# G14 THE FE CONTRAST TABLE'S n MIXED TWO QUANTITIES. Fitted rows came from
-#     m$nobs and the constant-outcome branch returned nrow(d), so one row
-#     of the table counted supplied rows and the others counted used rows,
-#     and the difference between them, which is singleton dropping, looked
-#     like a larger sample. Both are now columns.
-#
-# G15 ord_chk's max WAS UNINFORMATIVE. Most rows sit at zero on both sides
-#     of each ordering, so the maximum of the difference confirms the
-#     ordering and says nothing about magnitude. The share nonzero and the
-#     conditional mean are reported with it.
-#
-# G16 THE WITHIN-COUPLE BLOCK PRINTED A SAMPLE IT DID NOT FIT ON.
-#     couple_id^wave silently drops couple-waves with only one partner
-#     present, so the announced sample was a third larger than the fitted
-#     one. The both-partners subset is now counted before the fit, the way
-#     03's T6 does it explicitly.
-#
-# ---------------------------------------------------------------------
-# REVISION 3.2. Faults in 3.1, again found by reading its log against its
-# own code. Tagged G17 to G20.
-#
-# G17 THE CROSS-CHECK G11 ASKS FOR WAS NORMALISED SO THAT IT COULD NOT
-#     PASS. Section A reports the overtime credit as a share of a per-
-#     employed-year wedge, which is a purely INTENSIVE quantity, and it
-#     came out near 30%. Section D reported it as a share of the whole
-#     FTE-over-calendar ratio, and that ratio carries the EXTENSIVE margin
-#     in both its numerator and its denominator, which dilutes the share to
-#     17%. The script then told the reader those two should agree. The
-#     comparable quantity in D is the credit as a share of the ratio's
-#     excess over one, because that excess IS the intensive margin, and it
-#     is 35%. Both sections now print the intensive share, D also prints the
-#     extensive and intensive margins in years, and the comparison states
-#     what residual difference to expect from the three estimands rather
-#     than implying they should coincide.
-#
-#     The extensive and intensive margins turn out to be almost exactly
-#     equal, so that decomposition is printed as a first-class line: it
-#     needs no ratio and no normalisation beyond the weight, which is the
-#     same reason gap_ft and gap_pt lead the table.
-#
-# G18 THE ONE-SIDED RATIO WAS ANNOUNCED TWICE. G11 inserted a share
-#     sentence directly above a sentence that already reported the same
-#     ratio, and left both.
-#
-# G19 SECTION A's DIFFERENTIALS WERE DIFFERENCED FROM ROUNDED VALUES. A
-#     reported 0.267 and A2 reported 0.268 for the same quantity on the
-#     same rows, because A differenced two figures already rounded to three
-#     decimals. Same fault as G13, one section earlier.
-#
-# G20 ord_chk's max COLUMN BECAME REDUNDANT. When the ordering holds and any
-#     rows are tied, the maximum of the difference is exactly zero by
-#     construction, and the viol column already reports violations. It is
-#     replaced by the median of the difference where the two stocks differ,
-#     which says whether the typical gap is like the mean or the mean is
-#     carried by a tail.
-#
-# ---------------------------------------------------------------------
-# REVISION 2. What changed, and why.
-#
-#  R1 PRESENTATION. The event-time table now leads with gap_ft and gap_pt.
-#     The full-time and part-time year counts make the point with no
-#     full-time-week normalisation and no cap, so they establish the
-#     result; the FTE series prices it. Column order follows that logic.
-#
-#  R2 NORMALISATION. Every gap is also reported as a CHANGE from k = -1.
-#     The pre-birth gaps are not zero, so the level ratio fte_over_cal
-#     reads 2.3 to 3.4 before the birth purely because both gaps are
-#     small there. The ratio is now formed from changes and is suppressed
-#     where the calendar change is too small to divide by.
-#
-#  R3 THE CAP IS DOING REAL WORK. Roughly a quarter of male person-waves
-#     sit exactly at the 1.25 ceiling, and the weighting grid moves the
-#     headline gap by more than half its own size. Two responses, both
-#     implemented: the grid is reported as a first-class exhibit rather
-#     than a footnote, and a concave weight is offered as an alternative
-#     to the hard cap. The concave rule is the identity below a full-time
-#     week and approaches the same ceiling asymptotically above it, so it
-#     has no mass point and no kink for the estimator to sit on, and it
-#     leaves the part-time region, where the substantive action is,
-#     untouched.
-#
-#  R4 THE INTERNAL IDENTITY IS CHECKED, NOT ASSERTED. Calendar years are
-#     full-time plus part-time years (plus the employed waves where hours
-#     are missing). The decomposition of the calendar contrast into its
-#     two components is therefore arithmetic, and the residual is printed
-#     so that it can be seen to be arithmetic.
-#
-#  R5 THE SHAPE TEST IS DROPPED. Its MDE is far larger than any plausible
-#     convexity in the ten-year penalty, and the support table shows why:
-#     only a few hundred mothers occupy the rows where concentrated and
-#     fragmented histories coexist. It is dropped the way the audit
-#     dropped D7. The fit is still run so the MDE can be quoted as the
-#     reason, but the estimate is withheld unconditionally, not under
-#     BLIND, so it cannot be recovered and reported after the fact.
-#
-#  R6 THE DEPRECIATION TEST IS THE SURVIVING ONE. It needs no interrupted
-#     men, and the two stocks are correlated loosely enough to separate.
-#
-#  R7 THE REPRICING SECTION IS RESTATED AS A BOUND. This specification is
-#     less precise than the paper's DML, so it cannot detect the pooled
-#     gap in the return to experience, let alone a change in it. What it
-#     can do is bound the FTE version well inside what a gendered-price
-#     account of the ten-year penalty would require. That is a stronger
-#     null than a p-value, and it is what is now printed.
-#
-#  R8 PANEL FINGERPRINT. 02 and 03 must read the same build. Both now
-#     resolve the panel the same way and print an identical fingerprint
-#     block, including the counts the manuscript quotes, so two logs can
-#     be compared directly instead of inferred to agree from one matching
-#     number.
-#
-# Input : hilda_panel_data_W12_W24_slim.rds
-# Output: output/fte_experience/panel_fte_addendum.rds   keys person_id, wave
-#         output/fte_experience/*.csv                    diagnostics
-#         output/fte_experience/fte_log.txt
+# 02fte_experience.R measures experience in full-time-equivalent hours rather
+# than calendar years, and writes the addendum (panel_fte_addendum.rds) that
+# 03c reads.
 # =====================================================================
 
 # Namespace protection (avoid MASS/stats masking dplyr verbs)
@@ -429,12 +22,8 @@ FT_HOURS <- 38          # Australian standard full-time week
 FTE_CAP  <- 1.25        # a sixty-hour week is not 1.6 years of accumulation
 WEIGHT_RULE <- "cap"    # "cap" (hard ceiling) or "concave" (smooth, R3)
 # The gap treatment for every PRIMARY series and for the addendum's hybrid
-# stocks (G1). "obs" credits an unobserved interior wave with nothing;
-# "int" credits it with the linear interpolation of the weight. Whichever is
-# chosen, the other is built as well and reported beside it, because the
-# difference between them is a quantity in its own right and not a nuisance.
-# "obs" is the default because it makes the FTE series gap-consistent with
-# the calendar series, which is what the headline ratio compares it to.
+# stocks (G1). "obs" credits an unobserved interior wave with nothing; "int"
+# credits it with the linear interpolation of the weight.
 GAP_TREATMENT <- "obs"
 RECENT_K <- 3           # waves counted as "recent" in the depreciation split
 K_LO     <- -5L
@@ -455,37 +44,13 @@ FT_GRID   <- c(35, 38, 40)
 CAP_GRID  <- c(1.00, 1.25, Inf)
 RULE_GRID <- c("cap", "concave")
 
-# Manuscript quantities, used only as printed benchmarks. Nothing is
-# estimated against them; they are here so the log states what the
-# published numbers are next to what this build produces.
-#
-# SCOPE, v21.11. These constants were reproduction targets. If the
-# analysis is not matching a published figure, most of them have no
-# object, and a comparison against a target that is not being pursued
-# frames disagreement as failure. They are kept, with what each is now
-# FOR written beside it, because deleting them would silently remove the
-# checks that are still worth running.
-#
-# EXPECTED-BUILD constants. Not a paper: what this loader produced when
-# the pipeline was last known good. A fingerprint that checks nothing is
-# worse than no fingerprint, so these stay whatever the framing.
+# Manuscript quantities, used only as printed benchmarks. Nothing is estimated
+# against them; they are here so the log states what the published numbers are
+# next to what this build produces.
 MS_ROWS      <- 134131   # expected build, W12-W24 broad sample
 MS_PERSONS   <- 20205    # expected build
-#
-# The two figures below are the manuscript's introduction, which
-# disagrees with its own Data section. Worth knowing, because 116,729
-# sits 129 rows from 116,600, the count of person-waves the training
-# module was put to, so it is probably a training-sample definition and
-# not an error. Retire them once that is settled.
-# v21.46. RETIRED, per the note above. The introduction no longer reports
-# these figures directly: it takes them from \PanelRows and \PanelPersons in
-# data_section_numbers.tex. So the literals described a state of the text
-# that has since been fixed, and this block was reporting a manuscript error
-# that no longer existed. The macro file is read instead, in the same form
-# 03_common.R reads it, so the check tracks the manuscript rather than a
-# memory of it.
 .ms_intro <- local({
-  # v29. THE FRAGMENT LIVES IN THE TABLES FOLDER, not the project root, so
+  # THE FRAGMENT LIVES IN THE TABLES FOLDER, not the project root, so
   # this check has never found it and has never run. PAPER_TABLES is where
   # paper_tables.R syncs it and where the manuscript \inputs it from;
   # DIR_TABLES is where it is built. Both are tried before the two roots,
@@ -509,68 +74,26 @@ MS_PERSONS   <- 20205    # expected build
   list(rows = .num("PanelRows"), persons = .num("PanelPersons"),
        src = hit[1], tried = cand)
 })
-#
-# v21.11. ONE QUESTION 02 NO LONGER HAS TO LEAVE OPEN.
-#
-# base_exp_cal is the pre-panel base stock in CALENDAR years, and every
-# hybrid stock in the addendum inherits that: the FTE weight can only
-# touch the in-panel part, which is 33.7% of the stock for men and 36.7%
-# for women. Whether an FTE base stock could ever be built was the highest
-# -value question in the discovery output, and 01 has closed it NEGATIVELY
-# and twice over: ehtft, ehtpt, ehtft1 and ehtpt1 are absent from all
-# thirteen waves, and the months-and-years components add nothing because
-# the History totals are already fractional, with ehtse taking 5,855
-# distinct values inside one wave.
-#
-# The retrospective labour-force calendar, which would have refined the
-# in-panel weight instead, is also closed: 207 mnemonics exist and every
-# one reads a median non-missing rate of 0.0.
-#
-# So the hybrid construction below is FINAL, not provisional. Neither
-# route to extending the weight exists in this release. That is a sentence
-# for the paper rather than an absence, and it means T8's divergence gate
-# can never be cleared on the full sample: do not re-open either question,
-# and do not read the gate as something a better base stock would fix.
 
 # RETIRED AS A TARGET. Used once, at the calendar-gap table, printed
 # beside this build's own gap purely so the two can be compared. That is a
 # reproduction comparison and nothing else, so with no target it has no
 # role. Keep the constant, ignore the comparison.
 MS_EXP_GAP   <- 2.28
-#
-# POWER BENCHMARKS, and I had these two the wrong way round on the first
-# pass. Neither is a reproduction comparison. Each is a MAGNITUDE the
-# design is asked to have power against, and that question survives the
-# reframing intact: "can this specification detect an effect the size of
-# X" is about power, not about matching anybody.
-#
-#   MS_PENALTY10  the denominator of the calibration at the price-gap
-#                 block (what per-year price gap a gendered-price account
-#                 of a 0.14 log-point ten-year penalty would require) and
-#                 the yardstick the shape test uses to declare its own
-#                 MDE uninformative. Both are scale uses.
-#   MS_POOLED_BX  the power target at the FTE specification: if the MDE
-#                 exceeds it, the design cannot detect the pooled gap and
-#                 therefore cannot detect a change in it. That reasoning
-#                 does not depend on the number being published.
+# POWER BENCHMARKS: magnitudes the design should be able to detect, not results
+# to reproduce.
 MS_PENALTY10 <- 0.14
 MS_POOLED_BX <- 0.0026
-#
-# PLAUSIBILITY BENCHMARK. The Mincer return to experience near 1.2 to 1.5%
-# per year is a literature magnitude rather than one paper's estimate, so
+# PLAUSIBILITY BENCHMARK. The Mincer return to experience near 1.2 to 1.5% per
+# year is a literature magnitude rather than one paper's estimate, so
 # expressing an MDE as a share of it is a sanity check on the wage and
-# experience construction. The depreciation block does exactly that and
-# reads correctly: an MDE of 0.0087 is 64% of the return.
+# experience construction.
 MS_RETURN_X  <- 0.0135
 MIN_D_CAL    <- 0.05     # below this the change ratio is not formed (R2)
 
 # ---------------------------------------------------------------------
-# PATHS. Identical resolution logic in 02 and 03 (R8).
-# ---------------------------------------------------------------------
-# THE ROOT COMES FROM paths.R OR THE CONTRACT, NEVER FROM A LITERAL HERE.
-# This used to fall back to a hard-coded HILDA_project path that is not even
-# this tree, so running 02 without paths.R wrote its addendum into another
-# project and said nothing. A wrong root has to stop, not default.
+# PATHS. The root comes from the contract (PROJ_ROOT or HILDA_ROOT), never from
+# a literal.
 if (!exists("project_dir")) {
   if (exists("PROJ_ROOT")) {
     project_dir <- PROJ_ROOT
@@ -587,69 +110,12 @@ if (!exists("project_dir")) {
 }
 
 data_dir   <- if (exists("data_dir")) data_dir else file.path(project_dir, "dta_files")
-# v27. THE DESTINATION IS CALLED FTE_DIR, NOT OUTDIR, AND THAT IS THE FIX.
-# OUTDIR is one of the three back-compat aliases 00_contract.R leaves
-# unsealed. This script set it here, opened its log at line 595, and then
-# sourced the guards at line ~780; the contract loaded behind them and
-# assigned OUTDIR <- DIR_DESIGNS. Everything written before the guards
-# landed in fte_experience and everything after landed in output/designs.
-# On 1 September that put fte_log.txt alone in one folder and the addendum
-# beside training_ledger.csv in another, and 03c could not find it, because
-# an addendum has no business in a designs directory and 03c does not look
-# there.
-#
-# Renaming rather than reordering is deliberate. Moving the guard block
-# above the log would work and would also move the point at which a guard
-# failure is reported, which is a bigger change than this bug warrants. A
-# name the contract has never heard of cannot be reassigned by it, whenever
-# it loads.
-# UNDER output/, WHERE EVERY READER LOOKS. This was
-# file.path(project_dir, "fte_experience"), one level above
-# output/fte_experience, which is where paths.R sets ADDENDUM and where 03c
-# searches. So 02 wrote the addendum, 03c reported it missing, and the answer
-# was always to go and find the file by hand.
-#
-# AND THE ROOT IS AN OUTPUT ROOT, NOT project_dir. That was the second half
-# of the same bug. project_dir is where the raw dta_files live: the loader
-# builds data_dir from it, and on 5 September it resolved to
-# Documents - Copy/Y2025/HILDA_project while the contract searched
-# Desktop/WG/TG. Hanging the addendum off it puts the file beside the source
-# data, one root away from every reader, which is the same shape as the
-# one-level-up bug this comment already describes and just as invisible.
-#
-# PROJ_ROOT is the contract's root and getwd() is what TD_FRAME_FILES
-# searches as ".", so either can be found by a later process. project_dir
-# only can when it happens to coincide with one of them, which is what made
-# this look fine for as long as it did.
-#
-# FTE_OUT overrides for a one-off; unset it, this is the destination.
+# FTE_DIR: where the addendum and its csvs go.
 .fte_root <- if (exists("PROJ_ROOT")) PROJ_ROOT else getwd()
 FTE_DIR    <- if (exists("FTE_OUT")) FTE_OUT else
   file.path(.fte_root, "output", "fte_experience")
 
-# v28. THE TRANSCRIPT BELONGS IN run_logs, NOT BESIDE THE ADDENDUM.
-#
-# FTE_DIR is a DATA destination: the addendum 03c reads and the ten csvs
-# Section B and D write. The transcript is not data, and putting it there
-# meant the one directory a downstream script searches for a .rds also
-# accumulated a timestamped .log per run. Every other stage writes
-# <module>_<timestamp>.log to run_logs under the project root and this one
-# sat outside that for no reason beyond FTE_DIR being the variable that
-# happened to be in scope when the sink was opened.
-#
-# THE ROOT IS RESOLVED THE SAME WAY, WHICH MEANS IT INHERITS THE SAME
-# CAVEAT. This runs BEFORE the guards are sourced, so PROJ_ROOT may not
-# exist yet and .fte_root may be getwd(). That was survivable when the log
-# sat next to outputs written under the same guess; it is a live problem
-# once the log has its own destination, because a log written under a
-# guessed root is a log nobody finds. So the close block at the foot of
-# this file re-resolves the path once the contract has loaded and copies
-# the transcript across if the guess was wrong. Guessing and then checking
-# is the only order available while the sink opens before the guards.
-#
-# FTE_LOG_OUT overrides for a one-off; DIR_LOGS is honoured if the
-# contract ever defines one, so this stops being a local decision the
-# moment there is a central one.
+# THE TRANSCRIPT BELONGS IN run_logs, NOT BESIDE THE ADDENDUM.
 .fte_logdir <- if (exists("FTE_LOG_OUT")) FTE_LOG_OUT else
   if (exists("DIR_LOGS")) DIR_LOGS else file.path(.fte_root, "run_logs")
 
@@ -699,27 +165,7 @@ cat("  is not, stop now rather than after the run.\n")
 
 dir.create(FTE_DIR, showWarnings = FALSE, recursive = TRUE)
 
-# A FIXED FILENAME IS NOT A LOG, IT IS A SCRATCH FILE. This wrote
-# fte_log.txt and overwrote it on every run, so there was no record of what
-# any earlier run did and nothing to diff when a number moved. Every other
-# stage writes <module>_<timestamp>.log and keeps a companion copy; this one
-# sat outside that and it showed, because the way to see what 02 had done was
-# to have kept the console.
-#
-# IT DOES NOT USE 03_logging.R, AND A FIRST ATTEMPT THAT DID BROKE 03c.
-# That module only opens the sink; 03_finish.R closes it, guarded on
-# .t_owns_sink, and 03_finish.R also writes the ledger, which is not this
-# script's to write. So 02 could open the transcript and had no way to close
-# it. The sink stayed open, and the next module to source 03_logging.R saw a
-# live sink, took its "inheriting the caller's sink" branch, and wrote no log
-# of its own. 03c then ran for its tens of minutes with its entire output
-# appended to 02's file.
-#
-# A sink this script opens is a sink this script can close, which is the
-# whole reason for doing it by hand here. The naming convention matches the
-# rest of the pipeline; the companion copy and the accumulators do not exist,
-# and that is the price of not owning the closing half of someone else's
-# mechanism.
+# Each run writes a new, dated log.
 while (sink.number() > 0) sink()
 dir.create(.fte_logdir, showWarnings = FALSE, recursive = TRUE)
 .fte_log <- file.path(.fte_logdir, paste0(
@@ -728,28 +174,6 @@ sink(.fte_log, split = TRUE)
 cat(strrep("=", 78), "\n02fte_experience.R  started ",
     format(Sys.time(), "%Y-%m-%d %H:%M:%S"), "\n", strrep("=", 78), "\n", sep = "")
 cat("  log: ", .fte_log, "\n", sep = "")
-
-# v26. THE LOCAL mde() IS DELETED. It came from 00_contract.R, sealed, and
-# defining it here shadowed the sealed copy. td_check_seals() then fired at
-# the foot of 00compat.R, inside this script's own guard probe, and the
-# probe reported the failure as "00compat.R matched the name but does not
-# define the guards". Both halves of that sentence were false: 00compat.R
-# defines all three guards, at lines 502, 567 and 895, and it does not
-# define mde at all. A seal failure names the file it was called FROM.
-#
-# THE SEAL WAS RIGHT TO FIRE, and 03_common.R deleted the identical
-# definition at v24 for the same reason:
-#
-#     contract  ifelse(is.finite(se) & se > 0, (z) * se, NA_real_)
-#     here      ifelse(is.na(se),  NA_real_,   (z) * se)
-#
-# so for se = 0 this file returned 0 and the contract returns NA; for
-# se = Inf, Inf against NA; for a negative se, a negative MDE against NA. A
-# minimum detectable effect of zero grades every benchmark OK, which is the
-# direction that turns a power failure into a pass.
-#
-# POWER and ALPHA are still assigned above and that is fine: they hold the
-# same values the contract does, so identical() is TRUE and no seal fires.
 
 .blind <- list()
 
@@ -773,13 +197,8 @@ cat("=====================================================================\n")
 
 panel <- readRDS(PANEL)
 
-# TAKEN AT READ TIME, NOT AT WRITE TIME. The stamp attached to the addendum
-# at the foot of this file has to describe the panel this run actually
-# opened. Reading the mtime again after Section E would describe whatever is
-# on disk then, and a loader running in another window during a long 02 is
-# exactly the case a provenance stamp exists to catch. build_tag is the
-# loader's own content marker, so a stamp carrying it can answer whether two
-# artefacts came from the same panel rather than merely which is newer.
+# TAKEN AT READ TIME, NOT AT WRITE TIME. The stamp attached to the addendum at
+# the foot of this file has to describe the panel this run actually opened.
 .pan_mtime_at_read <- file.mtime(PANEL)
 .pan_tag_at_read   <- {
   .t <- attr(panel, "build_tag")
@@ -794,10 +213,8 @@ if (is.na(.pan_tag_at_read))
       sep = "")
 
 # ---------------------------------------------------------------------
-# PANEL FINGERPRINT (R8). Print this block in both 02 and 03 and compare
-# the two logs line for line. Agreement on one derived count, such as the
-# number of treated persons, is not evidence that two scripts read the
-# same file.
+# PANEL FINGERPRINT (R8). Print this block in both 02 and 03 and compare the
+# two logs line for line.
 # ---------------------------------------------------------------------
 fingerprint <- function(path, p) {
   cat("\n--- Panel fingerprint ---\n")
@@ -846,27 +263,7 @@ fingerprint(PANEL, panel)
 
 # ---------------------------------------------------------------------
 # THE ESTIMATION-STAGE GUARDS (H2)
-#
-# Sourced rather than optional. The restrictions this panel carries are
-# not visible in the data: firm size cannot cross wave 22, wave 24 is a
-# composition break, interruption enters as a flow, superannuation is a
-# household aggregate, wealth is three waves, and several columns are put
-# only to new entrants. A script that estimates without them can be
-# wrong in ways no error message reports, which is the whole reason the
-# file exists, so a missing copy stops the run.
-# ---------------------------------------------------------------------
-# FOUND BY SEARCH, NOT BY NAME. Revision 4 first wrote this as a literal
-# "00_compat_v21.R" and it failed on the first run, because the file is
-# saved as 00compat.R. That is exactly the failure 01_discovery_extended.R
-# revision 3 fixed for the loader path, made again one file later: a
-# script that names a sibling goes wrong the moment the sibling is renamed
-# or versioned, and this one carries a version in its name.
-#
-# The version belongs INSIDE the file, in COMPAT_BUILD_TAG, which is
-# checked against the panel a few lines below. So the search is loose on
-# the name and strict on the contents: any file matching compat is a
-# candidate, the newest is taken, and it is only accepted if it defines
-# the functions a guard file must define.
+# Sourced rather than optional.
 GUARD_PATTERNS <- c("^00[_]?compat.*\\.[Rr]$", "compat.*\\.[Rr]$")
 GUARD_MUST_DEFINE <- c("compat_panel_check", "require_cols",
                        "assert_no_olf_level")
@@ -886,30 +283,8 @@ if (length(.guard_hits)) {
                    modified = as.character(file.mtime(.guard_hits)),
                    row.names = NULL), row.names = FALSE, right = FALSE)
 }
-# Each candidate is PROBED in a throwaway environment before it is
-# sourced for real. Two reasons. A file that matches the name and then
-# throws would otherwise take the run down with it, and exists() consulted
-# in the global environment would accept a decoy outright whenever the
-# guards happened to be loaded already from an earlier source() in the
-# same session.
-# v26. THE PROBE ASKED TWO QUESTIONS AND REPORTED ONE ANSWER. It read
-#
-#   .ok <- tryCatch({ ... sys.source(...) ...
-#                     all(vapply(GUARD_MUST_DEFINE, exists, ...)) },
-#                   error = function(e) FALSE)
-#
-# so a candidate that THREW and a candidate that LACKS THE GUARDS both
-# came out FALSE, and the message below blamed the contents either way.
-# The verdict is unchanged and both still reject. What changes is that the
-# two are told apart and the error is printed in full.
-#
-# THE REJECTION IS DELIBERATELY KEPT. An earlier version of this patch
-# accepted a file that threw, on the reasoning that the guards were bound
-# and a late failure elsewhere should not stop the run. Applied to the
-# case that prompted the patch it would have suppressed a correct seal
-# failure and let this script estimate with a shadowed mde(). A guard file
-# that cannot load cleanly is a session that cannot be trusted, whatever
-# is bound in it.
+# Each candidate is PROBED in a throwaway environment before it is sourced for
+# real.
 .guard_used  <- NA_character_
 .guard_error <- NULL
 
@@ -987,40 +362,9 @@ if (is.na(.guard_used)) {
 cat("  guards      :", .guard_used, "\n")
 panel <- compat_panel_check(panel)
 
-# v27. THE ESTIMATION SCREEN, APPLIED HERE AND NOT BEFORE.
-#
-# WHY THIS MATTERS MORE THAN THE PATH. Line 639 reads the panel with a bare
-# readRDS, so this script has been running on the raw 134,131-row extract
-# while 03 runs on the 129,544 the contract screens to on resolve. The
-# addendum written at the foot inherits that: 133,911 rows against the
-# 129,325 a screened build produces. Every stock in it is accumulated over
-# a person's whole observed span, so a row the screen removes still
-# contributes to the stock every later row carries, and 03c's inner_join
-# cannot withdraw that contribution. Fixing the destination WITHOUT fixing
-# this would have written a wrong-frame addendum over the only
-# frame-consistent one on disk, which is why the two changes ship together.
-#
-# td_frame() IS THE CANONICAL ROUTE and is preferred when the contract has
-# supplied it; the explicit rule is the fallback, and it is the same rule
-# Section 5.6 states: age minus years of experience between ten and
-# thirty-five. Either way the count is printed, because a screen that
-# removes a different number than expected is a finding.
-# v29. td_frame(panel) WAS A MISCALL, AND THE FALLBACK CONCEALED IT.
-# td_frame's first argument is need_cols, not a frame, so this errored on
-# every run. The log said so and the message was read as a routing problem:
-# "td_frame() failed (`x` and `y` are not compatible...); falling back to the
-# explicit rule." The explicit rule then screened at a hard-coded 10 to 35
-# and the answer matched the contract by coincidence, for as long as the
-# contract's bounds were 10 and 35. They are settings now, so a sensitivity
-# run would have screened this stage at the default while every other stage
-# used the new bound, and the addendum 03c reads would have come from a
-# different sample than the arms fitted on it.
-#
-# AN ERROR HERE STOPS THE RUN. The fallback existed to keep a standalone run
-# working without a contract, and that case is kept below. What is removed is
-# the path where the contract IS loaded and its rule fails silently.
+# THE ESTIMATION SCREEN, APPLIED HERE AND NOT BEFORE.
 .n_raw <- nrow(panel)
-# v30, 14 October. NO SCREEN BY DEFAULT. The contract's rule is "none" unless
+# NO SCREEN BY DEFAULT. The contract's rule is "none" unless
 # TD_SCREEN=on, and the hand rule below follows the same setting, so a run
 # without the contract cannot screen while the rest of the pipeline does not.
 .scr_on <- if (exists("TD_SCREEN_ON")) isTRUE(TD_SCREEN_ON) else
@@ -1082,13 +426,8 @@ coh <- panel %>%
   arrange(person_id, wave) %>%
   group_by(person_id) %>%
   summarise(first_wave = min(wave),
-            # ALREADY A PERSON-LEVEL SUMMARY, so this is not the
-            # wave-varying trap. `ever` is max(ever_parent) within person,
-            # which is the lifetime status; `ep_at_entry` and `birth_wave`
-            # need the value AT a wave and would be wrong on anything else.
-            # The summarise() collapses to one row per person before any
-            # grouping happens, which is what a cohort definition requires
-            # and what a cross-sectional cut on the raw column does not do.
+            # ALREADY A PERSON-LEVEL SUMMARY, so this is not the wave-varying
+            # trap.
             ep_at_entry = ever_parent[which.min(wave)],
             ever = max(ever_parent, na.rm = TRUE),
             birth_wave = if (any(ever_parent == 1))
@@ -1202,14 +541,7 @@ write.csv(wedge, file.path(FTE_DIR, "A_fte_wedge.csv"), row.names = FALSE)
 
 wp <- wedge %>% filter(ever_parent == 1)
 if (nrow(wp) == 2) {
-  # Named for what they hold (G7). Revision 2 called the female value wm and
-  # the male value wf; the printed sentence was right and the names were
-  # inverted, which stays correct only until someone edits the line.
-  # From the UNROUNDED means, not by differencing the display columns (G19).
-  # Revision 3.1 differenced wedge_two_sided, which is rounded to three
-  # decimals, and printed 0.267 where A2 computes 0.268 for the same quantity
-  # on the same rows. Two figures in one log that are meant to be the same
-  # number must not differ because one of them went through round().
+  # Named for what they hold.
   wedge_mother <- 1 - wp$mean_fte_raw[wp$female == 1]
   wedge_father <- 1 - wp$mean_fte_raw[wp$female == 0]
   one_mother   <- 1 - wp$mean_one_raw[wp$female == 1]
@@ -1266,19 +598,6 @@ if (nrow(wp) == 2) {
 
 # ---------------------------------------------------------------------
 # A2. IS THE WEDGE GENDERED WITHIN STATE, OR ONLY THROUGH OCCUPANCY?
-#
-# This matters for how the measurement error has to be described. If the
-# per-year wedge is the same for mothers and fathers conditional on
-# working full-time or part-time, then ehtjb is not a gender-biased
-# instrument in any direct sense; it is an unbiased instrument applied to
-# a state distribution that differs sharply by sex. The error is then
-# non-classical purely through composition, which is both the weaker
-# claim about the survey and the stronger claim about the mechanism.
-#
-# Exact two-way decomposition at midpoint weights, so it closes with no
-# residual:
-#   wedge_f - wedge_m = SUM_s (p_fs - p_ms) wbar_s   composition
-#                     + SUM_s pbar_s (w_fs - w_ms)   within state
 # ---------------------------------------------------------------------
 ws <- panel %>%
   filter(employed == 1, !is.na(fte_w), !is.na(fulltime),
@@ -1358,25 +677,7 @@ if (length(sts) >= 2) {
 
 # =====================================================================
 # SECTION B. IN-PANEL ACCUMULATION SPINE
-#
-# Cumulative stocks over the person's observed span. Interior wave gaps
-# are a real problem: a stock that skips an unobserved wave understates
-# accumulation. Every stock is therefore built in both gap treatments,
-# _obs crediting a gap with nothing and _int crediting it with the linear
-# interpolation of the weight, and the difference is reported rather than
-# assumed away.
-#
-# Three weights, not two (G2). The calendar weight is 1 for anyone
-# employed. The two-sided weight is the WEIGHT_RULE weight, which
-# discounts a part-time year AND credits an overtime year up to FTE_CAP.
-# The one-sided weight caps at one, so it discounts part-time and credits
-# nothing, and it is the weight the paper's hypothesis actually names. It
-# is built here rather than in 03 so that there is one definition of it.
-#
-# NAMING. exp_pt_obs in this script is the count of PART-TIME CALENDAR
-# YEARS and has nothing to do with the one-sided weight. The one-sided
-# stocks are exp_one_obs and exp_one_int. Do not introduce a third meaning
-# for pt.
+# Cumulative stocks over the person's observed span.
 # =====================================================================
 cat("\n--- B. In-panel accumulation ---\n")
 
@@ -1406,12 +707,7 @@ grid <- data.frame(person_id = rep(span$person_id, len),
   mutate(in_panel = as.integer(!is.na(in_panel)))
 
 # Y6. What is observed by construction is a PANEL ROW, not a non-missing
-# weight. A person whose first or last panel wave is employed with hours
-# missing has no weight there, so rule = 2 extrapolates flat from the
-# nearest observed weight, and a person with exactly one observed weight
-# has it replicated across the whole span. Both feed exp_fte_int, and D3's
-# depreciation split rests entirely on the interpolated stock. It is 220
-# rows in this build; the comment used to deny that it happens at all.
+# weight.
 interp_one <- function(w, y) {
   ok <- !is.na(y)
   if (!any(ok)) return(y)
@@ -1426,14 +722,7 @@ grid <- grid %>%
   arrange(person_id, wave) %>%
   group_by(person_id) %>%
   mutate(
-    # TWO FLAGS, NOT ONE (G3). Revision 2 had a single `observed`, defined
-    # as !is.na(fte_w), which is FALSE for a wave the person was not
-    # interviewed in AND for a wave they were interviewed in while employed
-    # with hours missing. The addendum filters on it, so the second group was
-    # dropped from the addendum, from Section D here and from every arm of
-    # T8 in 03, without ever appearing as a restriction in a row count.
-    #   in_panel    the person has a row in the panel for this wave
-    #   weight_obs  the FTE weight could be computed for this wave
+    # TWO FLAGS, NOT ONE (G3).
     weight_obs = as.integer(!is.na(fte_w)),
     observed   = weight_obs,   # retained so nothing downstream breaks
     fte_obs    = coalesce(fte_w, 0),                 # gaps contribute nothing
@@ -1450,13 +739,9 @@ grid <- grid %>%
     exp_cal_obs = cumsum(coalesce(as.numeric(employed), 0)),
     exp_ft_obs  = cumsum(coalesce(as.numeric(employed == 1 & fulltime == 1), 0)),
     exp_pt_obs  = cumsum(coalesce(as.numeric(employed == 1 & fulltime == 0), 0)),
-    # Employed waves with hours missing. Carried so that
-    # exp_cal_obs = exp_ft_obs + exp_pt_obs + exp_ftna_obs holds exactly
-    # and the decomposition in D closes to machine precision (R4).
-    # Y4: employed with FULL-TIME STATUS missing, which is what closes the
-    # identity, and not employed with hours missing, which is the 220-row
-    # addendum restriction reported in B. In this build the first is
-    # empty and the second is not.
+    # Employed waves with hours missing. Carried so that exp_cal_obs =
+    # exp_ft_obs + exp_pt_obs + exp_ftna_obs holds exactly and the
+    # decomposition in D closes to machine precision (R4).
     exp_ftna_obs = cumsum(coalesce(as.numeric(employed == 1 & is.na(fulltime)), 0)),
     waves_in    = row_number(),
     waves_seen  = cumsum(weight_obs)
@@ -1503,20 +788,8 @@ if (n_lost > 0) {
 }
 
 # Orderings that hold by construction. The one-sided stock cannot exceed the
-# two-sided one at the same gap treatment, and neither can exceed the
-# calendar stock when both are gap-blind. Asserted rather than assumed,
-# because every contrast in Section D and in 03's T8 rests on them.
-# The maximum of the difference confirms the ORDERING and says nothing about
-# MAGNITUDE, because most rows sit at zero on both sides of each comparison
-# and the max is then taken over a mass of exact ties (G15). The share of
-# rows where the two differ at all, and the mean difference among those, are
-# what say whether the two stocks are actually distinguishable.
-# viol is the check. The three columns after it are the magnitude, which the
-# check itself does not give: the maximum of the difference is exactly zero
-# whenever the ordering holds and any rows are tied, so it repeated viol and
-# is gone (G20). mean and median together say whether the typical gap between
-# two stocks is like the average or the average is carried by a tail, and
-# differ says on how many rows the two are distinguishable at all.
+# two-sided one at the same gap treatment, and neither can exceed the calendar
+# stock when both are gap-blind.
 ord_chk <- function(a, b, la, lb) {
   d <- grid[[a]] - grid[[b]]
   v <- sum(d > 1e-8, na.rm = TRUE)
@@ -1604,19 +877,10 @@ base_stock <- panel %>%
 # The addendum. Both gap treatments and all three weights are shipped, so a
 # consumer can form any gap-consistent pair without rebuilding anything, and
 # the two flags travel with the rows so the restriction is visible (G2, G3).
-#
-# v21.11 CORRECTION. in_panel does travel and does vary. weight_obs does
-# NOT: filter(weight_obs == 1) runs two lines below, so the column is
-# constant at 1 in everything written out, and the filter is exactly what
-# makes the restriction invisible. Kept in the select because 03 names it
-# and a silent removal is worse, but read it as a marker that the filter
-# ran, not as a variable. The row count it removed is reported at the
-# write.
-#
-# exp_hybrid_fte keeps its revision-2 definition, base plus the INTERPOLATED
-# two-sided stock, because 03 and any earlier run read that name and a
-# silent change of meaning under a stable name is worse than an extra
-# column. The gap-consistent partners are named _obs and are new.
+# v21.11 CORRECTION. in_panel does travel and does vary. weight_obs does NOT:
+# filter(weight_obs == 1) runs two lines below, so the column is constant at 1
+# in everything written out, and the filter is exactly what makes the
+# restriction invisible.
 addendum <- grid %>%
   filter(weight_obs == 1) %>%
   select(person_id, wave, fte_w, one_w, in_panel, weight_obs,
@@ -1633,16 +897,7 @@ addendum <- grid %>%
 
 # ---------------------------------------------------------------------
 # B2. WEIGHTING SENSITIVITY (R3)
-#
-# Reported on two quantities, not one. The mean terminal stock gap is a
-# level and is sensitive to who is in the panel and for how long. The
-# event-time change from k = -1 to k = K_HI is the object the paper
-# actually quotes, so it is the one whose stability matters.
-# ---------------------------------------------------------------------
-# Y2. The grid runs on the WEIGHT-OBSERVED frame, the same one D1
-# accumulates on. Revision 4 built it on the full panel, so the baseline
-# cell differed from the headline by the 220 rows the addendum drops, and
-# a grid whose purpose is to vary one thing at a time was varying two.
+# Reported on two quantities, not one.
 sens_one <- function(ft, cap, rule) {
   .base <- panel %>% filter(!is.na(hours_worked_clean) | employed != 1)
   w <- fte_weight(.base$hours_worked_clean, .base$employed, ft, cap, rule)
@@ -1732,13 +987,8 @@ cat("the one to lead with.\n")
 
 # =====================================================================
 # SECTION C. ehtjb GRANULARITY
-#
 # The threat this section tests is differential measurement error in the
-# OUTCOME of the central event study. If ehtjb increments in whole years,
-# a part-year or part-time year is rounded, and the rounding falls
-# overwhelmingly on mothers. The audit's A4 checks the Mincer-proxy
-# share, which is a different question: it asks WHICH instrument measured
-# experience, not how coarsely the chosen one measures it.
+# OUTCOME of the central event study.
 # =====================================================================
 cat("\n--- C. ehtjb increment granularity ---\n")
 
@@ -1833,14 +1083,7 @@ cat("does not attenuate towards zero.\n")
 # =====================================================================
 cat("\n--- D. Event time ---\n")
 
-# TWO INNER JOINS, AND THEY COST DIFFERENT AMOUNTS (G10). The addendum join
-# drops rows where the FTE weight could not be computed; the cohort join
-# drops left-censored parents, who are excluded from the event design by the
-# same absorbing ever_parent rule 03 uses. The second is two orders of
-# magnitude larger than the first, so the two are counted separately below.
-# Revision 3 printed the whole difference between the panel and the event
-# sample as though it were the weight, which is the misattribution the
-# two-order waterfall in 03's T8 exists to prevent.
+# TWO INNER JOINS, AND THEY COST DIFFERENT AMOUNTS (G10).
 ev_add <- panel %>%
   inner_join(addendum %>% select(person_id, wave,
                                  exp_fte_obs, exp_fte_int,
@@ -1882,20 +1125,6 @@ cat("either as the other.\n")
 
 # ---------------------------------------------------------------------
 # D1. THE RAW PATH (R1, R2)
-#
-# Column order is the argument. gap_ft and gap_pt come first because they
-# are counts of years and require no full-time week, no cap and no
-# weighting rule: a mother holds so many fewer full-time years and so
-# many more part-time years than a father, and those two numbers net to
-# the calendar gap. The FTE column then prices that substitution. The d_
-# columns are changes from k = KBASE, which is how every one of these
-# should be quoted, because the pre-birth gaps are not zero.
-# ---------------------------------------------------------------------
-# fte is the PRIMARY series and is gap-consistent with cal, ft and pt: all
-# four credit an unobserved interior wave with nothing (G1). fti is the
-# interpolated two-sided stock, which is what revision 2 put in this column,
-# and one is the one-sided stock. Carrying all four means the weight and the
-# gap treatment can be varied one at a time.
 path_raw <- ev %>%
   filter(treated == 1, k >= K_LO, k <= K_HI) %>%
   group_by(k, female) %>%
@@ -1965,12 +1194,7 @@ if (nrow(h) == 1) {
   cat(sprintf("  the two summed                     : %+.2f\n", h$d_ft + h$d_pt))
   cat(sprintf("  change in the calendar-years gap   : %+.2f\n", h$d_cal))
   # Y4: this residual is the exp_ftna_obs term, which is
-  # employed-with-fulltime-missing, NOT employed-with-hours-missing. The
-  # two are different: fulltime is never missing in this build, so the
-  # term is identically zero, while the 220 hours-missing waves sit
-  # inside exp_ft_obs or exp_pt_obs and are removed from this section
-  # altogether by the addendum join. The row accounting in B is where
-  # those 220 appear.
+  # employed-with-fulltime-missing, NOT employed-with-hours-missing.
   cat(sprintf("  residual, employed with full-time status missing: %+.6f\n",
               h$d_cal - h$d_ft - h$d_pt))
   cat(sprintf("  change in the FTE-years gap        : %+.2f  (%.2f times the\n",
@@ -2010,14 +1234,9 @@ if (nrow(h) == 1 && is.finite(h$ratio_chg) && is.finite(h$ratio_chg_int)) {
   
   # -------------------------------------------------------------------
   # THE TWO MARGINS, IN YEARS, WHICH NEED NO RATIO AT ALL (G17)
-  #
   # The calendar change IS the extensive margin: a calendar stock only
   # accumulates in a wave the person was employed, so the women-minus-men
-  # change in it is the accumulated employment difference. The FTE change
-  # less the calendar change is therefore the intensive margin, the part
-  # that comes from the hours inside those employed years. Stating the two
-  # in years is cleaner than any ratio, because a ratio of the two invites
-  # the share error this block was fixed for.
+  # change in it is the accumulated employment difference.
   # -------------------------------------------------------------------
   ext_m  <- h$d_cal
   int_two <- h$d_fte - h$d_cal
@@ -2042,14 +1261,6 @@ if (nrow(h) == 1 && is.finite(h$ratio_chg) && is.finite(h$ratio_chg_int)) {
   
   # -------------------------------------------------------------------
   # THE OVERTIME CREDIT, NORMALISED SO IT IS COMPARABLE TO SECTION A (G17)
-  #
-  # Revision 3.1 divided the credit by the whole ratio, which carries the
-  # extensive margin in numerator and denominator alike, and then told the
-  # reader the result should match Section A's share of a per-employed-year
-  # wedge. It cannot: the two shares have different denominators by
-  # construction, and the D figure is diluted by exactly the extensive
-  # margin. The comparable share is of the INTENSIVE margin, which is the
-  # ratio's excess over one.
   # -------------------------------------------------------------------
   if (is.finite(h$ratio_chg_one) && is.finite(int_two) && abs(int_two) > 1e-9) {
     credit_int <- (int_two - int_one) / int_two
@@ -2183,25 +1394,6 @@ if (isTRUE(abs(est_of("exp_cal_obs")) > 1e-8)) {
 
 # ---------------------------------------------------------------------
 # D2. REPRICING THE RETURN TO EXPERIENCE, STATED AS A BOUND (R7)
-#
-# The earlier framing of this section was wrong and is corrected here.
-# The claim was that FTE re-measurement should shrink the POOLED gender
-# gap in the return to experience, and that this would distinguish
-# measurement from the sorting explanation. It would, but not in this
-# specification: the MDE here is larger than the pooled gap itself, so
-# the design cannot see the object it was supposed to move. Testing the
-# shrinkage hypothesis means putting exp_hybrid_one_obs into the DML
-# specification that produced the pooled gap, not into a two-way
-# fixed-effects regression (G9). exp_hybrid_one_obs and not
-# exp_hybrid_fte, because the latter is gap-interpolated while the
-# calendar arm it would be compared against is not, and because the
-# hypothesis is one-sided.
-#
-# What this section CAN do is bound. A gendered-price account of the
-# ten-year penalty requires a per-year price gap of roughly penalty
-# divided by the experience gap it works through. If the MDE is far below
-# that, the account is excluded by the bound whatever the point estimate
-# is, and that is a stronger statement than a non-rejection.
 # ---------------------------------------------------------------------
 cat("\nGender gap in the return to experience, by unit:\n")
 # The FTE interaction is built on the PRIMARY gap-blind stock, so the
@@ -2233,16 +1425,10 @@ show <- function(tag, m, term, unit, blind_this) {
   invisible(se)
 }
 
-# H3. The declaration, made once, immediately before the specifications
-# that rely on it. Every equation below carries person fixed effects,
-# which absorb the pre-panel base stock and with it the entry-cohort
-# recall vintage that makes an interruption or experience LEVEL
-# incomparable across people. That is the UNITS note at the top of this
-# file, stated to the guard rather than only to the reader.
-#
-# The exemption does NOT extend to the descriptive level comparisons in
-# tab:interruption. Those stay in calendar years with the unit stated,
-# and nothing here changes that.
+# H3. The declaration, made once, immediately before the specifications that
+# rely on it. Every equation below carries person fixed effects, which absorb
+# the pre-panel base stock and with it the entry-cohort recall vintage that
+# makes an interruption or experience LEVEL incomparable across people.
 assert_no_olf_level(c("actual_experience", "years_not_in_lf"),
                     context = "Section D wage equations, person FE",
                     allow_within_person = TRUE)
@@ -2318,13 +1504,7 @@ cat(sprintf("  %.4f per FTE year\n", req_fte))
 # choice. Say which, because "the tighter of those" reads both ways.
 cat(sprintf("  The harder of those to exclude is the smaller: %.4f.\n", req_min))
 
-# THE BOUND IS ABOUT THE INTERVAL, NOT ABOUT THE DESIGN. Revision 4
-# tested mde(se_fte) < req_min, which is a statement about precision and
-# says nothing about where the estimate sits. An estimate of +0.03 with
-# this standard error would CONFIRM the gendered-price account and print
-# the same sentence, and BLIND would hide the estimate from the reader.
-# The estimate is read from .blind, where show() has already stored it,
-# so the condition uses it without printing it.
+# THE BOUND IS ABOUT THE INTERVAL, NOT ABOUT THE DESIGN.
 .es_fte <- tryCatch(unname(.blind[["betaX_gap_fte_obs"]][, "Estimate"]),
                     error = function(e) NA_real_)
 .ucl_fte <- if (is.finite(.es_fte) && is.finite(se_fte))
@@ -2353,15 +1533,9 @@ if (is.finite(.ucl_fte) && is.finite(req_min) && .ucl_fte < req_min) {
 }
 rm(.es_fte, .ucl_fte)
 
-# Separate prices for full-time and part-time years. This is the
-# Costa Dias, Joyce and Parodi decomposition, which the paper cites as
-# its closest comparison and does not implement.
-#
-# Reparameterised so that EQUALITY of the two prices is a single t-test
-# rather than a joint restriction. With exp_total = ft + pt on the right
-# hand side alongside exp_pt, the coefficient on exp_total is the
-# full-time price and the coefficient on exp_pt is the part-time price
-# MINUS the full-time price.
+# Separate prices for full-time and part-time years. This is the Costa Dias,
+# Joyce and Parodi decomposition, which the paper cites as its closest
+# comparison and does not implement.
 wg <- wg %>% mutate(exp_total_obs = exp_ft_obs + exp_pt_obs)
 m_ftpt <- fixest::feols(ln_hourly_wage_real ~ exp_total_obs + exp_pt_obs |
                           person_id + wave, data = wg, cluster = ~person_id,
@@ -2372,29 +1546,8 @@ show("price_parttime_minus_fulltime", m_ftpt, "exp_pt_obs",
      "log points, part-time less full-time", BLIND)
 
 # ---------------------------------------------------------------------
-# D3. DEPRECIATION. The surviving test of atrophy (R6).
-#
-# If the stock depreciates, recent accumulation prices higher than
-# distant accumulation, and a mother's stock is disproportionately
-# distant after a spell. The identification concern is that the two
-# stocks move together within person; they diverge precisely for the
-# interrupted, which is the variation used. This design needs no
-# interrupted men and no spell-shape variation, which is why it survives
-# where the shape test in Section E does not.
-# ---------------------------------------------------------------------
-# THIS TEST DEPENDS ON THE INTERPOLATED STOCK, BY NECESSITY (G4). A recency
-# window needs a value at every wave of the span, so exp_fte_recent and
-# exp_fte_distant are differences of exp_fte_int and there is no gap-blind
-# version of the split that means the same thing. That is a defensible
-# choice and it is not the choice G1 corrects, but it has to be stated: the
-# gap credit measured in Section B sits inside both stocks here.
-#
-# Two further properties of the split, printed rather than left implicit.
-# exp_fte_distant is zero for the first RECENT_K waves of a person's span,
-# by construction, so early rows contribute no distant variation at all; and
-# the pre-panel calendar base is in NEITHER stock, so "distant" means
-# in-panel but more than RECENT_K waves ago and the person effect absorbs
-# everything earlier.
+# D3. DEPRECIATION: if the stock depreciates, recent accumulation prices higher
+# than distant accumulation.
 zero_distant <- mean(wg$exp_fte_distant <= 1e-8, na.rm = TRUE)
 cat(sprintf(paste("\n  Person-waves with no distant stock at all: %.1f%%.",
                   "Those are the first\n  %d waves of each person's span",
@@ -2418,13 +1571,7 @@ show("distant_stock_price", m_dep, "exp_fte_distant", "log points per FTE year",
 
 # The hypothesis is that the two prices DIFFER, and the specification above
 # cannot test that: it gives two standard errors and no covariance, so the
-# difference has no standard error of its own. Reparameterised the same way
-# as the full-time and part-time prices. By construction the recent and
-# distant stocks sum to exp_fte_int, so regressing on exp_fte_int alongside
-# exp_fte_distant makes the coefficient on exp_fte_int the recent price and
-# the coefficient on exp_fte_distant the distant price MINUS the recent
-# price. Depreciation is then a single negative t-statistic rather than an
-# eyeball comparison of two intervals.
+# difference has no standard error of its own.
 m_dep2 <- fixest::feols(ln_hourly_wage_real ~ exp_fte_int + exp_fte_distant |
                           person_id + wave, data = wg, cluster = ~person_id,
                         notes = FALSE, warn = FALSE)
@@ -2455,10 +1602,7 @@ if (!is.null(se_dep) && !is.na(se_dep)) {
     # WHO THE BOUND IS ESTIMATED ON. A person-wave with no distant stock
     # contributes to the recent price only, and those are the first RECENT_K
     # waves of each span, so the distant price is identified off the
-    # longer-observed. Longer observation is not random with respect to
-    # attachment, and attachment is correlated with the wage. With an MDE
-    # already this large relative to the return, that is a clause the bound
-    # needs rather than a separate caveat.
+    # longer-observed.
     cat(sprintf(paste("  The distant price is identified off the %.0f%% of",
                       "person-waves that have\n  any distant stock at all,",
                       "which are the longer-observed. Longer\n  observation",
@@ -2478,12 +1622,9 @@ if ("partner_id" %in% names(wg)) {
     mutate(couple_id = paste0(pmin(person_id, partner_id), "_",
                               pmax(person_id, partner_id)))
   # THE ANNOUNCED SAMPLE AND THE FITTED ONE ARE NOT THE SAME (G16).
-  # couple_id^wave gives a fixed effect per couple-wave, and a couple-wave
-  # with only one partner present is perfectly fitted by its own effect, so
-  # fixest drops it. Roughly a third of the rows here are in that position.
-  # 03's T6 imposes the both-partners requirement explicitly with a
-  # count(couple_id, wave) filter on n == 2; the same thing is counted here
-  # so the printed sample is the one the estimates come from.
+  # couple_id^wave gives a fixed effect per couple-wave, and a couple-wave with
+  # only one partner present is perfectly fitted by its own effect, so fixest
+  # drops it.
   cw_both <- cw %>% count(couple_id, wave) %>% filter(n == 2)
   cw_pairs <- cw %>% semi_join(cw_both, by = c("couple_id", "wave"))
   cat(sprintf("\nWithin-couple frame: %s person-waves, %s couples\n",
@@ -2524,15 +1665,6 @@ if ("partner_id" %in% names(wg)) {
 
 # =====================================================================
 # SECTION E. INTERRUPTION GEOMETRY
-#
-# The descriptive half of this section is a finding in its own right and
-# belongs in the paper whatever happens to the tests built on it: two
-# thirds of mothers have a post-birth non-employed wave against a fifth
-# of fathers, and fewer than half return to full-time work against nine
-# tenths of fathers.
-#
-# The inferential half, the atrophy-against-forgone-accumulation contrast
-# on spell SHAPE, is dropped (R5). See the power statement below.
 # =====================================================================
 cat("\n--- E. Interruption geometry ---\n")
 
@@ -2570,12 +1702,7 @@ geom_tab <- geom %>% filter(n_post_waves >= 4) %>%
             pct_multi_spell = round(100 * mean(fragmented == 1), 1),
             mean_longest = round(mean(longest_spell), 2),
             mean_spell_len = round(mean(mean_spell), 2),
-            # Y5: renamed to what they measure. first_return_k is the
-            # minimum k over EMPLOYED post-birth waves, which is 0 for
-            # anyone who never left, so this is the first post-birth
-            # employed observation and not a return. The conditional
-            # versions beside them restrict to those who did leave, which
-            # is what the word return implies.
+            # first_return_k is the minimum k over employed post-birth waves.
             med_first_emp_k = stats::median(first_return_k, na.rm = TRUE),
             pct_ft_at_first_emp = round(100 * mean(return_ft, na.rm = TRUE), 1),
             med_return_k_if_left = stats::median(
@@ -2583,12 +1710,10 @@ geom_tab <- geom %>% filter(n_post_waves >= 4) %>%
             pct_return_ft_if_left = round(100 * mean(
               return_ft[n_nonemp > 0], na.rm = TRUE), 1),
             .groups = "drop")
-# Y6. Spells are counted over OBSERVED ROWS, not over waves: both the
-# rle() longest-spell and the lag() spell counter walk the within-person
-# row sequence, so an unobserved interior wave welds two spells into one
-# and shortens the measured gap. About 9.7% of persons have an interior
-# gap, and the addendum removes a further 220 rows. Read longest_spell
-# and n_spells as observed-row counts rather than as wave counts.
+# Y6. Spells are counted over OBSERVED ROWS, not over waves: both the rle()
+# longest-spell and the lag() spell counter walk the within-person row
+# sequence, so an unobserved interior wave welds two spells into one and
+# shortens the measured gap.
 cat("Post-birth interruption shape, by sex:\n")
 print(as.data.frame(geom_tab), row.names = FALSE)
 write.csv(geom, file.path(FTE_DIR, "E_interruption_geometry.csv"),
@@ -2626,12 +1751,8 @@ if (length(both_cols) == 2) {
 }
 
 # ---------------------------------------------------------------------
-# E2. THE SHAPE TEST IS NOT REPORTED (R5).
-#
-# It is still fitted, because the MDE is the reason for dropping it and
-# the reason has to be quotable. The estimate is withheld unconditionally
-# rather than under BLIND, so that a later decision to report it cannot
-# be made after seeing it. This mirrors the audit's treatment of D7.
+# E2. THE SHAPE TEST IS NOT REPORTED (R5). It is still fitted, because the MDE
+# is the reason for dropping it and the reason has to be quotable.
 # ---------------------------------------------------------------------
 shp <- ev %>%
   filter(treated == 1, female == 1, k >= 5, k <= 8,
@@ -2669,28 +1790,8 @@ if (nrow(shp) > 200) {
     cat(sprintf("  Ten-year penalty for comparison: %.3f log points\n",
                 MS_PENALTY10))
     cat(sprintf("  Ratio: %.2f\n", mde(se_shape) * ml / MS_PENALTY10))
-    # v21.11. TWO THINGS THAT RATIO GETS WRONG, both in the same
-    # direction, so the decision below is safe and understated.
-    #
-    # THE SCALE. longest_spell enters beside n_nonemp, so its coefficient
-    # is identified holding total non-employment FIXED: it is the effect
-    # of concentrating a given amount of absence into one longer spell.
-    # The relevant scale is therefore the WITHIN-cell spread in
-    # longest_spell, not its mean. Multiplying by the mean compares a
-    # mother at the average spell against one with no spell at all, which
-    # is a level contrast the design does not identify.
-    #
-    # THE EFFECTIVE SAMPLE. The MDE is computed on every row in the cell,
-    # and only the cells holding BOTH a single-spell and a multi-spell
-    # mother contribute identifying variation. The block above counted
-    # those: 9 cells, 354 mothers. The rest are in cells with no contrast
-    # and inflate the apparent precision.
-    #
-    # THE READING THAT NEEDS NEITHER. The coefficient is per wave, so the
-    # MDE IS the answer without any multiplication: it says the design
-    # cannot see an atrophy rate below that many log points per wave of
-    # continuous absence. Read it that way and the ratio near one stops
-    # inviting "close enough to try harder".
+    # TWO THINGS THAT RATIO GETS WRONG, both in the same direction, so the
+    # decision below is safe and understated.
     if (exists("ident_n") && is.data.frame(ident_n) && nrow(ident_n))
       cat(sprintf(paste("  Effective sample for the CONTRAST: %s mothers in",
                         "%d cells, not the\n  %s in the cell above. The",
@@ -2717,37 +1818,8 @@ if (nrow(shp) > 200) {
 
 # =====================================================================
 # WRITE THE ADDENDUM
-# Keyed on person_id and wave so it left-joins onto the slim panel
-# without touching the loader. The event studies in 02_cs_event_study.R
-# can then be re-run with exp_fte_obs in place of experience_years, and
-# 03's T8 reads exp_hybrid_one_obs and exp_hybrid_fte_obs from here rather
-# than rebuilding them (G2).
-#
-# The join is on rows with a computable weight only, so a consumer that
-# left-joins gets NA on the person-waves counted in Section B and a
-# consumer that inner-joins silently drops them. Either way the count
-# belongs in the sample definition (G3).
-# =====================================================================
-# v29. THE ADDENDUM RECORDS WHICH PANEL IT WAS BUILT FROM.
-#
-# 03c compares the addendum's mtime against the panel's and warns when the
-# addendum is older, which is the right question asked with the wrong
-# instrument. mtime answers "which file was written last", not "were these
-# two built from the same data". On 9 September it reported the addendum as
-# predating the panel, and it could not say whether that mattered: the panel
-# had been rewritten the day before, and a rewrite that changes nothing but
-# the timestamp looks identical from outside to one that changes a screen.
-#
-# THE FILE KNEW AND DID NOT SAY. This script opens the panel, so it is the
-# one place that can record what it opened. Three fields settle it: the path,
-# the panel's mtime AT THE TIME OF READING, and its build_tag, which the
-# loader stamps and 00compat.R already checks its guards against. A reader
-# comparing build_tags is comparing content; a reader comparing mtimes is
-# comparing clocks.
-#
-# ATTRIBUTES, NOT COLUMNS. They survive saveRDS, cost nothing per row, and
-# are invisible to every consumer that reads this frame by column name, so
-# nothing downstream changes until something chooses to look.
+# Keyed on person_id and wave so it left-joins onto the slim panel without
+# touching the loader.
 attr(addendum, "panel_source")    <- normalizePath(PANEL, winslash = "/",
                                                    mustWork = FALSE)
 attr(addendum, "panel_mtime")     <- .pan_mtime_at_read
@@ -2765,12 +1837,8 @@ cat("  provenance stamped on the addendum:\n",
 saveRDS(.blind, file.path(FTE_DIR, "BLIND_fte_estimates.rds"))
 cat(sprintf("\nWrote panel_fte_addendum.rds: %s rows, %d columns\n",
             format(nrow(addendum), big.mark = ","), ncol(addendum)))
-# v21.11. THE ADDENDUM IS SHORTER THAN THE PANEL AND SAID SO NOWHERE.
-# addendum applies filter(weight_obs == 1), so the rows where the FTE
-# weight is not observed are absent rather than flagged. 03 LEFT-JOINS
-# this onto the panel, which gives those person-waves NA on all 26
-# columns, and T8's complete-case step then drops them without comment.
-# Small, and it should be a known number rather than an inferred one.
+# The addendum is shorter than the panel, because it keeps only rows with an
+# FTE weight; say so.
 .add_gap <- nrow(panel) - nrow(addendum)
 cat(sprintf(paste("  %s of the panel's %s person-waves are ABSENT, not NA:",
                   "weight_obs\n  is 0 or missing for them, so the",
@@ -2846,21 +1914,7 @@ cat("\n", strrep("=", 78), "\n02fte_experience.R  completed ",
     sep = "")
 while (sink.number() > 0) sink()
 
-# v28. RE-RESOLVE THE DESTINATION NOW THAT THE GUARDS HAVE LOADED.
-#
-# The sink opened before 00_contract.R, so .fte_logdir was built from
-# whatever root existed at that moment, which is getwd() when this script
-# is run on its own. By here the contract has set PROJ_ROOT, so the
-# question "where should this transcript be" has an answer it did not
-# have at the top of the file. If the two disagree the log is copied to
-# the right place and both paths are named, because a transcript in the
-# wrong run_logs is worse than one in a data directory: at least the data
-# directory is somewhere a person looks.
-#
-# COPY RATHER THAN MOVE. The file was just closed but the platform may
-# still hold it, and a failed rename at the last line of a long run is a
-# poor trade for tidiness. The stray copy under the guessed root is
-# obvious and harmless.
+# RE-RESOLVE THE DESTINATION NOW THAT THE GUARDS HAVE LOADED.
 .fte_logdir_final <- if (exists("FTE_LOG_OUT")) FTE_LOG_OUT else
   if (exists("DIR_LOGS")) DIR_LOGS else
     file.path(if (exists("PROJ_ROOT")) PROJ_ROOT else .fte_root, "run_logs")
@@ -2890,10 +1944,4 @@ if (sink.number() != 0)
 rm(.fte_log, .fte_logdir)
 cat("=====================================================================\n")
 
-# v28. The bare sink() that used to close this file is removed. The loop
-# above has already popped every sink, so this called sink() with nothing
-# to remove and R errors on that. At the last line of a script it turns a
-# completed run into a non-zero exit under Rscript, which is exactly the
-# wrong signal from a block whose entire purpose is leaving the sink stack
-# clean. Guarded rather than deleted, in case a caller opened one.
 if (sink.number() > 0) sink()

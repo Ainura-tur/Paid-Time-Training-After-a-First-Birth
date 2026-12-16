@@ -1,75 +1,14 @@
 # =====================================================================
-# v-ledger-trwin, 19 October: k = 1 to 3 window (apply_ledger_trwin.R).
-# training_event_study.R
-# Heterogeneity-robust staggered event study of TRAINING around the
-# first birth, via Sun & Abraham (2021), fixest::sunab.
-#
-# Design mirrors CS_event_study.R exactly: treatment = wave the absorbing
-# ever_parent indicator turns 0 -> 1; never-treated = always-childless;
-# left-censored parents dropped; endpoints binned at |event time| = K;
-# women and men estimated separately; women-minus-men gap reported.
-#
-# Outcomes (linear probability / counts):
-#   training_paid_time   employer-time job-related training (jttopwt+jttpewt>0)
-#   training_own_time    own-time job-related training      (jttopot+jttpeot>0)
-#   any_training         either of the two above: the loader's any_training.
-#       Added for Section 6.1, which sets the fall beside studies that do
-#       not split training by who finances it.
-#   total_training_days_z  days of training, last 12 months    (jttdays)
-#   total_courses_z        number of courses, last 12 months   (jttnum)
-#       Both gated, from loader v21.48: NA if never asked, 0 if asked and
-#       did not train, the reported count otherwise. On an older panel the
-#       ungated total_training_days and total_courses are used instead,
-#       and the log says so; those read a missing count as 0.
-#   jttpewt_any / jttpeot_any   PLACE-OF-EMPLOYMENT-ONLY variants, used
-#       automatically when present. The amended loader (HILDA_LOADIND_IV.R)
-#       now derives and carries both. HILDA coding confirmed: 1 = Yes,
-#       2 = No, available from wave 7; all indicators use == 1 (the former
-#       "> 0" rule misclassified 2 = No as training).
-#
-# Two estimands per outcome, run for both sexes:
-#   (a) UNCONDITIONAL: non-employed coded 0 (the loader's coalesce), so the
-#       path is the TOTAL effect including employment exit at birth. This is
-#       the policy-relevant incidence path.
-#   (b) EMPLOYED-ONLY: conditional on employment, subject to the same
-#       post-birth selection caveat as wages (positive selection => the
-#       conditional training drop is a lower bound). Comparison object for
-#       Blundell, Costa-Dias, Goll & Meghir (2021).
-#
-# Run after MASTER_hh.R with the broad person-wave frame `panel` in the
-# workspace, or standalone with the slim rds. Training variables exist
-# from the W15-W24 loader; W12-W14 rows (if present) are dropped from the
-# training sample with a message.
-# Writes training_event_study_results.rds, training_post_att.csv and
-# training_window_att.csv; figure only on standalone run
-# (or set options(training_estimation_only = TRUE) when sourcing).
+# training_event_study.R: the Sun-Abraham event study of training outcomes by
+# sex, unconditional and employed-only, with the women-minus-men gaps on common
+# cohort weights. It writes the post-birth aggregates, and the window averages
+# as shares of the pre-birth rate.
 # =====================================================================
 stopifnot(requireNamespace("fixest", quietly = TRUE))
 suppressPackageStartupMessages({ library(dplyr); library(fixest) })
 
 # ---------------------------------------------------------------------------
-# WHERE THIS SCRIPT WRITES, said once. Every saveRDS and write.csv below used
-# a bare filename, so the destination was getwd(): the same call put the file
-# in WG when run from the project root and in WG/TG once the scripts moved
-# into a subdirectory. That is how two copies of the panel and two of
-# train_ledger.csv came to exist a directory apart, neither obviously current,
-# and why paper_tables.R needs a four-path search to find one .rds file.
-#
-# project_dir is where these landed when the working directory WAS the root,
-# so naming it changes nothing about the layout and makes the layout explicit.
-# v-route. THE LOCAL DEFINITION WAS SHADOWING THE CONTRACT'S AND POINTING
-# SOMEWHERE ELSE. 00_contract.R defines .out_path() as td_out("results", f)
-# and seals DIR_RESULTS at PROJ_ROOT/output/results. This file redefined
-# the same name to file.path(PROJ_ROOT, f), and because it is sourced AFTER
-# the contract its version won: every saveRDS below read as routed and
-# landed in the project root instead. On 9 September six .rds files sat
-# beside the scripts at 11:01 while the master's own eight csv files, using
-# the contract's helper, went to output/results in the same run.
-#
-# The contract's own note says it: use td_out() or a local NAME, do not
-# reassign these. So the contract's helper is preferred when it is loaded,
-# and the fallback below routes to the same place rather than to the root,
-# so a standalone run puts files where a driven one does.
+# Where this script writes: through .out_path().
 .out_path <- if (exists("td_out", mode = "function")) {
   function(f) td_out("results", f)
 } else {
@@ -109,16 +48,6 @@ arrange <- dplyr::arrange;     count     <- dplyr::count;  lag <- dplyr::lag
 K <- 8L   # bin |event time| >= K into the endpoints
 
 # A FALL STATED AS A SHARE OF THE PRE-BIRTH RATE NEEDS BOTH HALVES FROM HERE.
-# Section 6.1 sets the fall in any training over the birth wave and the two
-# years after it beside studies that report a share of the pre-birth rate.
-# The average over those horizons needs their joint covariance, which only
-# the fitted model holds, and the base must come from the people the event
-# study uses. So both are computed in this file and written together.
-# TR_PRE is 03_common.R's PRE_LO to PRE_HI.
-# v-trwin-13, 19 October. A SECOND WINDOW, k = 1 to 3, the window of
-# Ma, Nakab, Navajas-Ahumada and Vidart (2026), who leave out the birth year
-# because parental leave dominates it. Section 6.1 sets their 17 to 21
-# percent beside the k = 1 to 3 average; the k = 0 to 2 rows are kept.
 TR_WINDOWS <- list(c(0L, 2L), c(1L, 3L))   # windows to average over; each within 0 to 9
 TR_PRE     <- c(-3L, -1L)       # the pre-birth base: k = -3 to -1
 if (exists("PRE_LO") && exists("PRE_HI") &&
@@ -132,17 +61,7 @@ if (exists("PRE_LO") && exists("PRE_HI") &&
 .tr_names <- c("training_paid_time","training_own_time",
                "total_training_days_z","total_courses_z",
                "total_training_days","total_courses","jttpewt_any","jttpeot_any")
-# v2. THE FALLBACK RESOLVED A BARE FILENAME AND DID NOT SCREEN.
-#
-# Both disk branches tested a bare name against getwd(), so with two copies of
-# the panel on disk they took whichever was nearer, and neither applied the
-# estimation screen. A frame loaded here therefore had 134,131 rows where the
-# master hands in 129,544, and every event study built on it was on a
-# different sample from the rest of the pipeline with nothing saying so.
-#
-# THE IN-MEMORY BRANCH IS UNCHANGED and is still first. When the master has
-# already resolved and screened `panel`, that is the frame, and nothing below
-# runs. This only governs a stand-alone run.
+# Find the panel when no frame is handed in.
 .tr_find <- function(nm) {
   .roots <- unique(as.character(unlist(list(
     if (exists("PROJ_ROOT")) PROJ_ROOT,
@@ -177,21 +96,7 @@ if (exists("panel") && any(.tr_names %in% names(panel))) {
   tr_data <- readRDS(.src)
 
   # The screen, so a stand-alone run is on the rows the master would have
-  # handed in. Reported either way, because a count that does not move means
-  # this is the raw extract and its estimates are not comparable.
-  #
-  # v-screen. td_frame(tr_data) WAS A MISCALL, the one CS_event_study.R found
-  # at its v13. td_frame's first argument is need_cols, not a frame, so the
-  # call errored on every run, the tryCatch swallowed it, and a filter with
-  # 10 and 35 typed in ran instead. That agreed with the contract only while
-  # its bounds were 10 and 35. Under TD_SAMPLE_HI=60, every other stage would
-  # drop the screen and this one would keep it, with nothing to say so.
-  # td_apply_sample_rule() takes a frame and applies the contract's bounds;
-  # without the contract, its bounds are read if set and 10 and 35 otherwise.
-  # v-screen, 14 October (apply_screen_off.R). NO SCREEN BY DEFAULT. The
-  # contract's rule is "none" unless TD_SCREEN=on. Without the contract, the
-  # hand rule below follows the same setting, with its bounds from
-  # TD_SAMPLE_LO and TD_SAMPLE_HI, so a stand-alone run is on the same rows.
+  # handed in.
   .n_raw  <- nrow(tr_data)
   .scr_on <- if (exists("TD_SCREEN_ON")) isTRUE(TD_SCREEN_ON) else
     identical(tolower(trimws(Sys.getenv("TD_SCREEN", "off"))), "on")
@@ -229,12 +134,7 @@ if (exists("panel") && any(.tr_names %in% names(panel))) {
 stopifnot(all(c("person_id","wave","female","ever_parent","employed") %in% names(tr_data)))
 
 # --- outcome set: use what the panel actually carries ----------------
-# v21.48. THE GATED DOSAGE TWINS, when the panel has them. The ungated
-# pair reads a missing count as 0, so a trainee who gave no count and a
-# person the module never reached both count as no training. The _z pair
-# is NA for both, as total_training_hours_z has been since v21.9. On the
-# unconditional frame the never-asked therefore drop out of the two
-# dosage outcomes, while the incidence outcomes keep their declared zero.
+# THE GATED DOSAGE TWINS, when the panel has them.
 .dose_pick <- function(z, raw) {
   if (z %in% names(tr_data)) return(z)
   if (raw %in% names(tr_data)) {
@@ -313,12 +213,7 @@ es_tab <- function(m) {
   ct <- coef(m); s <- se(m); nm <- names(ct)
   rt <- suppressWarnings(as.numeric(sub(".*::(-?\\d+).*", "\\1", nm)))
   k <- !is.na(rt) & grepl("::", nm)
-  # v25. SIX DECIMALS, NOT FOUR. training_decomposition.csv and the timing
-  # figure are both built from this object, and the manuscript quotes three
-  # decimals off the back of them. A coefficient stored as -0.1165 sits on
-  # the three-decimal boundary and the printed figure then depends on which
-  # rounding ran second. Six decimals decide the third; nothing else about
-  # the table changes.
+  # Six decimals, because the manuscript quotes values from this object.
   data.frame(event_time = rt[k], att = round(unname(ct[k]), 6),
              se = round(unname(s[k]), 6))[order(rt[k]), ]
 }
@@ -351,15 +246,7 @@ data.frame(event_time = e,
 # THE POST-BIRTH AGGREGATE IS KEPT, not just printed. att_overall() already
 # computes it and line 265 prints it, and until now that was the end of it:
 # Section 7.4 quotes -0.1086 (SE 0.0220) and no artefact carried either, so
-# both were typed into the .tex and stayed there. The point estimate could
-# arguably be rebuilt downstream from the per-horizon series; the standard
-# error could not, because an average of correlated horizon estimates needs
-# their joint covariance and the saved tables keep only the diagonal. This is
-# the one place both exist.
-# v-cw. COMMON COHORT WEIGHTS. sa_common_weights.R, beside this script, forms
-# each women-minus-men contrast inside the cohort-by-event-time cells and
-# averages it on one set of weights. sa_try() returns one fit's cells, or
-# NULL with a note when it cannot read them.
+# both were typed into the .tex and stayed there.
 if (!exists("sa_common_gap", mode = "function")) {
   .sa_f <- c("sa_common_weights.R",
              file.path(if (exists("PROJ_ROOT")) PROJ_ROOT else ".", "sa_common_weights.R"))
@@ -406,7 +293,7 @@ for (cond in c("unconditional","employed_only")) {
     print(gap(w, m))
   }
 }
-# v-cw. THE GAP PATHS ON COMMON WEIGHTS, stored as "<frame> gap <outcome>"
+# THE GAP PATHS ON COMMON WEIGHTS, stored as "<frame> gap <outcome>"
 # beside the per-sex series. MASTER's 8.2 and 8.2b and mpn_side() in
 # MASTER_paper_numbers.R read them. The gap() prints above still difference
 # the two arms on their own weights; they are log lines only.
@@ -424,12 +311,7 @@ cat("\nSaved training_event_study_results.rds\n")
 
 # --- the post-birth aggregate, written --------------------------------
 # One row per frame, sex and outcome, plus a derived women-minus-men row so
-# nothing downstream has to decide how the two combine. The variance rule is
-# the paper's standing one and the same gap() uses for the per-horizon
-# series: the two arms are fitted on disjoint persons, so the variances add.
-# It is named in a column rather than left to a reader, because a gap row
-# whose SE rule is implicit is the kind of number that gets quoted and then
-# cannot be defended.
+# nothing downstream has to decide how the two combine.
 if (length(.post)) {
   .pa <- do.call(rbind, .post); rownames(.pa) <- NULL
   .pa$rule <- "estimated"
@@ -444,7 +326,7 @@ if (length(.post)) {
                  rule = "women - men; variances added, arms on disjoint persons",
                  stringsAsFactors = FALSE)
     }))
-  # v-cw. The gap rows on common weights; the old ones become gap_separate.
+  # The gap rows on common weights; the old ones become gap_separate.
   .sch <- if (is.null(.g)) NULL else do.call(rbind, lapply(seq_len(nrow(.g)), function(i) {
     cw <- .cells[[paste(.g$frame[i], "women", .g$outcome[i])]]
     cm <- .cells[[paste(.g$frame[i], "men",   .g$outcome[i])]]
@@ -476,11 +358,10 @@ if (length(.post)) {
 rm(.post)
 
 # --- the window average, as a share of the pre-birth base ---------------
-# One row per frame, sex, outcome and window. pct is 100 * att / base, and
-# its interval treats the base as fixed: the base is a mean over many
-# person-waves (n_base), so its own sampling error is small beside the
-# estimate's. There is no women-minus-men row, because the two shares have
-# different bases.
+# One row per frame, sex, outcome and window. pct is 100 * att / base, and its
+# interval treats the base as fixed: the base is a mean over many person-waves
+# (n_base), so its own sampling error is small beside the estimate's. There is
+# no women-minus-men row, because the two shares have different bases.
 if (length(.win)) {
   .wa <- do.call(rbind, .win); rownames(.wa) <- NULL
   .ok <- is.finite(.wa$base) & .wa$base > 0

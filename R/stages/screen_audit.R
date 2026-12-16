@@ -1,61 +1,15 @@
 # =============================================================================
-# screen_audit.R   Where the experience screen bites, and what it moves
-#
-# A REVIEWER ASKS that the training results be estimated without the screen
-# that keeps person-waves with age minus experience between 10 and 35. The
-# loader caps experience at age minus 13, so only the upper bound ever binds.
-# It removes people whose years in paid work fall far short of their age, that
-# is, long career interruptions. This script measures the screen before
-# anything is rerun, and answers three questions.
-#
-#   WHO. The removals and their rate under every grouping the project uses,
-#        side by side, so the paper quotes one set of counts and names the
-#        grouping behind them.
-#   WHERE. Each removed row placed against the event-study roster: outside it
-#        (people already parents when first seen, whom the design never uses)
-#        or inside it, by sex, event time and employment. Only rows inside the
-#        roster can move an event-study or difference-in-differences estimate.
-#   HOW MUCH. The Sun-Abraham post-birth averages that CS_event_study.R
-#        publishes, women less men, fitted on the roster with and without the
-#        screen. The fit on the rule in force must reproduce the published
-#        values first, so the comparison uses the paper's own specification
-#        and rows.
-#
-# v2, 14 OCTOBER. THE SCREEN IS OFF BY DEFAULT NOW (00_contract.R v28), so the
-# published values are the ones without it. The audit reproduces them on the
-# rule in force, whichever it is, and fits the other sample beside them. The
-# screen it describes is the contract's, TD_SAMPLE_LO to TD_SAMPLE_HI, 10 to
-# 35 unless they are set. RUN_ALL.R runs it as the stage "screen", after
-# MASTER, so its csvs are rebuilt on every pass.
-#
-# v3, 14 OCTOBER. TWO ESTIMATORS. With the common-weight patch
-# (sa_common_weights.R, sa_patches.R), CS_event_study.R's gap row is the
-# women-minus-men difference formed inside each cohort-by-event cell and
-# averaged on pooled weights, and the earlier estimator, each arm on its own
-# weights, moves to the gap_separate row. The audit forms both from the same
-# two fits, so the screen's effect is measured on each, and it reproduces
-# whichever rows CS published. Without sa_common_weights.R beside the
-# scripts it measures the separate weights alone, as v2 did.
-#
-# "WITHOUT THE SCREEN" keeps every person-wave in the extract. The screen also
-# drops rows whose age or experience is missing. None of the designs here uses
-# experience, so those rows come back too, and the tables count them
-# separately.
-#
-# It changes nothing the paper reads. It writes to output/diagnostics:
-#   screen_audit_groups.csv     removals and rates under each grouping
-#   screen_audit_location.csv   removed rows by roster status, sex, event time
-#                               and employment
-#   screen_audit_roster.csv     the roster with and without the screen, and
-#                               the people whose status the screen changes
-#   screen_audit_sa.csv         the Sun-Abraham averages with and without,
-#                               one row per outcome and estimator;
-#                               `published_estimator` marks the one CS
-#                               published as its gap row
-#
-# RUN from the project root, after CS_event_study.R:
-#   source("screen_audit.R")
-# It fits 24 Sun-Abraham models, which takes a few minutes.
+# screen_audit.R: where the experience screen bites, and what it moves. The
+# screen keeps person-waves with age minus experience between TD_SAMPLE_LO and
+# TD_SAMPLE_HI (10 and 35 by default). It is off by default, so the published
+# values are the ones without it.
+# The script answers three questions. WHO: the removals and their rate under
+# every grouping the project uses. WHERE: each removed row placed against the
+# event-study roster, by sex, event time and employment. HOW MUCH: the
+# Sun-Abraham post-birth averages, women less men, with and without the screen;
+# the fit on the rule in force must first reproduce the published values.
+# It changes nothing the paper reads. It writes its csvs to output/diagnostics,
+# and paper_tables.R reads screen_audit_sa.csv for the screen macros.
 # =============================================================================
 
 suppressPackageStartupMessages({
@@ -103,10 +57,7 @@ tryCatch(local({
 
 # =============================================================================
 # SETTINGS
-# =============================================================================
-# The contract's screen, applied or not, compared with none. Which of the two
-# samples must reproduce the published values depends on the rule in force:
-# the screened one under TD_SCREEN=on, the whole extract otherwise.
+# The contract's screen, applied or not, compared with none.
 SCREEN_LO <- get0("TD_SAMPLE_LO", ifnotfound = 10)
 SCREEN_HI <- get0("TD_SAMPLE_HI", ifnotfound = 35)
 RULE_ON   <- isTRUE(get0("TD_SCREEN_ON", ifnotfound = FALSE))
@@ -431,10 +382,9 @@ rm(ch, fem_p)
 
 # =============================================================================
 # HOW MUCH: THE SUN-ABRAHAM AVERAGES WITH AND WITHOUT THE SCREEN
-# =============================================================================
 # CS_event_study.R's fit(): endpoint bins at |k| >= K where fixest accepts
 # them, the unbinned estimator where it does not, which fixest 0.14 always
-# does. Person and wave effects, clustered on the person.
+# does.
 BIN <- stats::setNames(list((-200):(-K), K:200), c(as.character(-K), as.character(K)))
 .fit <- function(d, y, fe = "id + wave") {
   m <- tryCatch(feols(stats::as.formula(paste0(y, " ~ sunab(cohort, wave, bin.rel = BIN) | ", fe)),

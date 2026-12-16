@@ -1,68 +1,7 @@
 # =====================================================================
-# RECONCILE_COUNTS.R   revision 6
-#
-# Prints every count the manuscript still has two values for, on one
-# frame and under one convention, and matches each manuscript figure to
-# the cell that produced it.
-#
-# WHAT REVISION 1 GOT WRONG, both worth stating because both are the same
-# mistake in different places.
-#
-#   IT TRUSTED A NAME. Section A read `ev` from the session and reported
-#   6,960 person-waves, 4,293 persons and 0 employed against a roster of
-#   66,719, 10,650 and 56,309. The designs module rebinds `ev` after the
-#   T0 blocks, so a warm session holds a later, narrower object under that
-#   name, and Section C then failed on three absent columns. This is the
-#   argument verify_manuscript_numbers.R makes about OUTDIR at its line 57:
-#   a value inherited by name was diagnosed as a wrong moment rather than a
-#   wrong place.
-#
-#   REVISION 3 ASKS THE REGISTRY FIRST. The contract persists the roster at
-#   handoff/ev.rds and td_get() is the resolver, so the frame has a stable
-#   address that survives a rebinding and a process boundary both. Content
-#   resolution is kept as the fallback for a session where the contract has
-#   not loaded, and every candidate is printed either way.
-#
-#   THE LADDER OMITTED A RESTRICTION THE MANUSCRIPT NAMES. Section 4.5
-#   says "restricting to heterosexual couples where both partners appear
-#   in the panel" and revision 1 applied only the second half. On the
-#   first run the manifest sat 1.95 per cent below the ladder on
-#   couple-waves and 1.94 per cent below it on person-waves, the same
-#   ratio to three decimals, which is a restriction on the frame rather
-#   than a counting difference. The ladder is now crossed with it so the
-#   difference is measured instead of inferred.
-#
-# RUN IT AFTER 03a_design_audit.R, in the same session, or in any session
-# where 00_contract.R has loaded and the registry carries `frame` and `ev`,
-# OR IN A FRESH PROCESS, as RUN_ALL.R runs it (revision 6, below). It writes
-# nothing unless WRITE_REPORT is TRUE and modifies nothing.
-#
-# WHAT REVISION 6 CHANGES, and why.
-#
-#   A FRESH PROCESS FOUND NOTHING. RUN_ALL.R runs every stage in its own
-#   Rscript child, so the session had no contract, no `panel` and no `ev`.
-#   On 5 October Section A fell back to content and found no roster, B and
-#   C could not run, and the script ended "No section produced verdicts".
-#   It still said "Done.", so the run looked finished while every assertion
-#   in it had gone unchecked. The script now sources 00_contract.R when the
-#   session lacks it, and takes the analysis sample from td_frame() when no
-#   `panel` is in scope. A session after 03a is unchanged: what is already
-#   in scope is used as before.
-#
-#   IT WRITES ITS OWN TRANSCRIPT. Revision 5 opened no sink, so RUN_ALL.R,
-#   which checks each stage's newest log, reported "no new log" and could
-#   not read the verdicts. The pattern is employer_profile_checks.R's: open a log only
-#   when nothing else is recording, and close only what was opened, on
-#   every exit.
-#
-#   THE ROSTER IT EXPECTS IS v21.49's: 67,783 person-waves, 10,838 persons
-#   and 57,182 employed, against 66,719, 10,650 and 56,309 before.
-#
-# BLOCKS ARE NAMED, NOT NUMBERED, because line numbers into the 03 stage
-# went stale when it became five modules. The blocks this script reconciles
-# against are: cov_wave and the T0 coverage table in 03_common.R, the T0b
-# missingness table and nonemp_zero in 03a_design_audit.R, and the
-# dual-earner stacked panel in 03c_experience_units.R.
+# RECONCILE_COUNTS.R computes the couple and sample counts that the text
+# quotes, asserts each against the cell it should come from, and writes
+# reconcile_counts.csv.
 # =====================================================================
 
 # Namespace protection (avoid MASS/stats masking dplyr verbs)
@@ -125,11 +64,7 @@ suppressPackageStartupMessages(library(dplyr))
 }
 
 # ---------------------------------------------------------------------
-# REVISION 6. THE TRANSCRIPT, opened only if nothing else is recording.
-# The body below runs inside tryCatch(finally = ...), so an error anywhere
-# in it cannot leave this file's sink open. tryCatch evaluates the body in
-# the calling environment, which for a sourced file is the global one, so
-# reconcile_report and reconcile_ok still land in the session.
+# The transcript, opened only if nothing else is recording.
 # ---------------------------------------------------------------------
 .rcl_sink0 <- sink.number()
 .rcl_owns  <- (.rcl_sink0 == 0L)
@@ -204,8 +139,8 @@ if (!is.null(.rost))
   cat(sprintf("\n  taking the largest: %s person-waves, %s persons, %s employed\n",
               .fmt(nrow(.rost)), .fmt(dplyr::n_distinct(.rost$person_id)),
               .fmt(sum(.rost$employed == 1, na.rm = TRUE))))
-# v21.49, 5 October: the roster moved with the parenthood rule.
-# v-screen, 14 October: no screen by default, so the roster is larger.
+# the roster moved with the parenthood rule.
+# no screen by default, so the roster is larger.
 if (isTRUE(get0("TD_SCREEN_ON", ifnotfound = FALSE))) {
   cat("\n  Expected 67,783 / 10,838 / 57,182, the screened roster (TD_SCREEN=on).
   A smaller object means the registry was bypassed and a rebound `ev` was
@@ -225,9 +160,8 @@ cat("  sample. Neither note should call its frame the estimation sample.\n")
 
 # =====================================================================
 # B. THE COUPLE LADDER, CROSSED WITH THE HETEROSEXUAL RESTRICTION
-#
-# A COUPLE-WAVE is a distinct couple_id-by-wave cell and a PERSON-WAVE is
-# a row. pw_per_cw is the diagnostic: near 2 on a reciprocal frame, and 1
+# A COUPLE-WAVE is a distinct couple_id-by-wave cell and a PERSON-WAVE is a
+# row. pw_per_cw is the diagnostic: near 2 on a reciprocal frame, and 1
 # wherever a person-wave count has been given a couple-wave label.
 # =====================================================================
 .hdr("B. Couple counts, one convention, both sex rules")
@@ -281,25 +215,12 @@ if (is.null(.panel) || !"partner_id" %in% names(.panel)) {
                  .cnt(s2, "2. partner a respondent somewhere", rule),
                  .cnt(s3, "3. partner a respondent same wave", rule),
                  .cnt(s4, "4. both partners employed", rule))
-    # 3w EXISTS FOR ONE FIGURE. Appendix A.4 says "of 76,220 partner-matched
-    # person-waves, 59,312 carry an observed wage", which is the same-wave
-    # frame filtered on the index person's wage WITHOUT requiring either
-    # partner employed. Revision 2's ladder had no such cell, so that figure
-    # matched step 4 at 3.19 per cent and looked like the one A.4 number that
-    # would not reconcile. It was the ladder that was missing a rung.
+    # 3w: partner-matched person-waves that carry an observed wage.
     .w3 <- intersect(c("hourly_wage_clean", "hourly_wage", "ln_wage"), names(s3))[1]
     if (!is.na(.w3))
       out <- rbind(out, .cnt(s3 %>% filter(!is.na(.data[[.w3]])),
                              "3w. partner same wave, index waged", rule))
-    # TWO DUAL-EARNER READINGS, because the manuscript and the code do not
-    # agree on which one it is. Section 4.5 says "both partners appear in
-    # the wage sample", which is 5b. The stacked construction in
-    # 03c_experience_units.R filters employed == 1, p_employed == 1 and
-    # !is.na(ln_wage), where the wage test applies to the index person
-    # only, which is 5a. Both are printed rather than one chosen, and on
-    # the first run neither reproduced the manuscript's pair: every cell
-    # built on the analysis sample sits below it, so the stacked panel's
-    # base is wider than `panel` and that is the thing to identify first.
+    # Two dual-earner readings.
     .wcol <- intersect(c("hourly_wage_clean", "hourly_wage", "ln_wage"),
                        names(s4))[1]
     if (!is.na(.wcol)) {
@@ -323,22 +244,9 @@ if (is.null(.panel) || !"partner_id" %in% names(.panel)) {
   print(.all, row.names = FALSE)
 
   # ---- the manuscript's counts, and the cell each is asserted against --
-  #
-  # REVISION 4 ASSERTS RATHER THAN SUGGESTS. Revisions 2 and 3 printed the
-  # nearest cell to each figure, which found the couple triple and the
-  # dual-earner error but left a reader to judge what "1.29 per cent off"
-  # meant. Every figure now names the cell it should come from, so the run
-  # returns PASS or FAIL and a changed sample shows up as a failure rather
-  # than as a slightly worse nearest neighbour.
-  #
-  # TOLERANCES DIFFER BY SECTION AND THAT IS THE POINT. Section 4.5 is
-  # computed on this panel and must be exact. Appendix A.4 is built from
-  # the full-time-equivalent addendum rather than the panel, so it sits a
-  # consistent tenth to a third of a per cent below every cell here; 0.5
-  # per cent admits that and nothing more.
   .tex <- tibble::tribble(
     ~where,         ~quantity,                     ~value, ~rule,          ~step, ~field,          ~tol,
-    # v-unscreened-values-2, 18 October: the unscreened sample. 76,220, 51,877 and 5,554 are no
+    # the unscreened sample. 76,220, 51,877 and 5,554 are no
     # longer in the manuscript, so their rows are gone; 59,312 is now 60,932 in E.1.
     "Section 4.5",  "couples",                       6762, "heterosexual", "3.",  "couples",       0,
     "Section 4.5",  "couple-waves",                 39150, "heterosexual", "3.",  "couple_waves",  0,
@@ -395,21 +303,11 @@ if (is.null(.panel) || !"partner_id" %in% names(.panel)) {
 
 # =====================================================================
 # C. THE ASKED-POPULATION TRAINING RATE
-#
-# 7.9 per cent in Section 4.3 against 0.087 in Section 5.4. The quantity
-# is rate_obs in the nonemp_zero block: the training rate among
-# NON-EMPLOYED person-waves that were nonetheless asked the gate item.
-# Both counts that depend on it are recomputed, because Section 4.3
-# quotes all three and they have to multiply.
 # =====================================================================
 .hdr("C. The asked population among the non-employed")
 
-# The two values were never rivals. Both are the training rate among
-# NON-EMPLOYED person-waves that were nonetheless asked the gate item, and
-# each is right on the frame its own section describes: 0.087 on the
-# unconditional arm's roster and 0.080 on the wider analysis sample. What was
-# stale was the triple in Section 4.3, which multiplied on a frame no current
-# object builds. Both sites are now asserted, so a repeat of that cannot pass.
+# The training rate among non-employed person-waves that were asked the gate
+# item.
 .rate_block <- function(d, nm) {
   ne <- d %>% filter(employed == 0)
   n_asked <- sum(ne$training_module_asked == 1, na.rm = TRUE)
@@ -436,8 +334,7 @@ if (!length(.out)) {
   .rt <- do.call(rbind, .out)
   print(.rt, row.names = FALSE)
 
-  # TOLERANCE FROM THE QUOTED PRECISION, which is the rule
-  # verify_manuscript_numbers.R applies at its .tol_for(): a figure written to
+  # TOLERANCE FROM THE QUOTED PRECISION: a figure written to
   # three decimals is asserted to three, and one written as an integer has to
   # be the integer. Comparing 0.0801 against a manuscript's 0.080 at machine
   # precision would fail every rounded number in the paper.
@@ -448,7 +345,7 @@ if (!length(.out)) {
   }
   .tex <- tibble::tribble(
     ~where,        ~quantity,                    ~value, ~frame,            ~field,
-    # v-unscreened-values-2, 18 October: 17,514 and 1,390, which the text prints as \NeverAsked
+    # 17,514 and 1,390, which the text prints as \NeverAsked
     # and \ImputationUnderstates. With the screen they were 14,466 and 1,159.
     "Section 4.3", "routed-out person-waves",     17514, "analysis sample", "never_asked",
     "Section 4.3", "rate among those asked",      0.080, "analysis sample", "rate_among_asked",
@@ -496,14 +393,7 @@ if (!length(.out)) {
 }
 
 # =====================================================================
-# THE VERDICTS, IN ONE OBJECT
-#
-# The script printed and returned nothing, which is fine for a one-off and
-# wrong for a check. A FAIL was visible only to whoever read the transcript,
-# and the runbook's own history is a list of things that were in a transcript
-# and not noticed. `reconcile_report` is left in the session so a caller can
-# test it, and WRITE_REPORT writes it beside the other artefacts, which is
-# the convention verify_manuscript_numbers.R uses for its own output.
+# THE VERDICTS, IN ONE OBJECT (reconcile_ok), which the driver reads.
 # =====================================================================
 .hdr("Verdicts")
 

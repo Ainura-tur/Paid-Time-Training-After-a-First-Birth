@@ -1,77 +1,8 @@
 # =============================================================================
-# v-usspell, 22 October 2026: US spelling in the R16 table notes (fix_us_spelling_05.R).
-# v-posthoc-ledger, 23 October 2026: Appendix I describes post-hoc analyses as the paper does (fix_posthoc_wording_05.R).
-# v-notes-trwin13, 19 October: R16 notes for Tables I.1 and I.3 (apply_notes_trwin13.R).
-# 05_mechanisms.R  -  estimates requested by the pre-submission review
-#
-# WHAT THIS ADDS. One block per item in the review-response plan:
-#   R1  the paid-time margin among full-time women with k = 0 and 1 dropped,
-#       the Sun-Abraham path for full-time returners, and a recovery test
-#   R2  the financing contrast in proportions on the same samples, with a
-#       person bootstrap that carries the uncertainty in the pre-birth bases
-#   R3  exposure: the calendar's share of the last financial year in jobs
-#   R4  the worker margin at any place (own time anywhere, own time alone),
-#       with formal study beside it
-#   R5  an earnings event study with non-employed person-waves kept as zeros
-#   R6  the pre-specified and the age-absorbed wage paths, drawn together
-#   R6b the wage window contrast and lead test, from the full covariance
-#   R7  hours accounting: the fall that the change in hours would predict,
-#       removed from each margin (transport and sequential g-estimation)
-#   R8  two clocks: the change at the birth and at the switch to part time
-#   R9  the proportional gap year by year, beside mothers' part-time share
-#   R10 quick checks: weights, Wave 20, never-mothers as the only comparison,
-#       the interview clock where it exists, and the experience screen
-#   R11 exit expectations: whether mothers' stated chance of leaving moves,
-#       and whether the fall depends on her own pre-birth chance
-#   R12 birth-wave exposure: the fall by the share of the window after birth
-#   R13 part time by choice or constraint: the hours preference split
-#   R14 where hours did not change, against fathers: R8 on the identified
-#       comparison
-#   R15 days of leave in the last twelve months: paid and unpaid leave as the
-#       exposure measure the calendar cannot give
-#   R16 appendix tables: LaTeX tables and a section file for the analyses the
-#       revised text quotes, built from every result in the handoff
-#
-# EVERYTHING HERE IS POST-HOC. It was designed after unblinding, in response
-# to a review. It writes to output/diagnostics/mechanisms/ and touches
-# neither the ledger, output/results/ nor the manuscript's tables folder, so
-# no number reaches the paper by accident. Move one in deliberately, marked
-# post-hoc. The one exception is R16, which writes the adopted appendix
-# tables to the build folder, output/tables/, beside every other fragment;
-# paper_tables.R then syncs them to the manuscript through its \tofill gate.
-# Run R16 before paper_tables.R.
-#
-# INPUTS
-#   handoff/ev.rds                  03a_design_audit.R, for R1 to R5
-#   the analysis frame              td_frame(), only for columns ev lacks
-#   cs_event_study_results.rds      CS_event_study.R, for R6
-# A block that lacks its input says so and skips; the others still run.
-#
-# SETTINGS are environment variables, so RUN_ALL.R's child processes see them:
-#   RR_BOOT_B        bootstrap replicates for R2 (default 199; 0 skips)
-#   RR_BOOT_CELLS    which sample:window cells R2 bootstraps. Default: all
-#                    eight, so every row of Table I1 uses one method
-#                    (k0 and k2 are accepted for k>=0 and k>=2). Each cell
-#                    takes about three minutes at 199 replicates.
-#   RR_BLOCKS        which blocks to run: all (default), or a list such as
-#                    R2 or R7,R8,R9,R10. The reproduction check always runs.
-#                    R7's bootstrap uses RR_BOOT_B and takes about eight
-#                    minutes at 199 replicates.
-#   RR_EXPOSURE_COL  the exposure column for R3. Unset, R3 reads the
-#                    loader's fy_share_employed (the calendar's capj, per
-#                    cent of the last financial year spent in jobs)
-#   RR_STUDY_COL     formal-study indicator for R4. Unset, it is resolved as
-#                    T9 resolves it (full_time_student, from edfts, in the
-#                    current loader), never from the entrant-only edcqen
-#                    columns (enrolled_in_course*)
-#   RR_EARN_COL      annual earnings for R5. Unset, the loader's
-#                    real_annual_income is used: coalesce(fy_wages_inc_ss,
-#                    fy_wages), i.e. wsfes, deflated to Wave 24 dollars
-#
-# RUN AFTER 03a and CS_event_study.R. To add it to RUN_ALL.R:
-#   list(id = "05", script = "05_mechanisms.R", mins = 15,
-#        log = "^05_mechanisms_",
-#        expect = list("reproduction" = "REPRODUCTION: 5 of 5"))
+# 05_mechanisms.R runs the further analyses, blocks R1 to R16, and writes the
+# tables of Online Appendix H (the PH_ fragments, block R16). These analyses
+# were added after the main estimates had been seen. RR_BLOCKS chooses the
+# blocks to run.
 # =============================================================================
 
 suppressPackageStartupMessages({
@@ -165,14 +96,8 @@ rr_unselected <- function(label) {
 # Every table rr_write() writes is also registered, cell by cell, as its own
 # part of the paper's number registry (output/numbers/05_mechanisms__
 # <table>.csv), so a run that selects some blocks refreshes only their tables.
-# A key is <prefix>.<row labels>.<column>, with operators spelled out, e.g.
-# R2.all.kge0.E1_O2.proportional.est; key.abs prints the magnitude. The text
-# uses \pn{key}; paper_tables.R writes the macro file. The descriptive tables
-# (R3_exposure_means to R15_leave_means) hold the means and counts the text
-# quotes beside the estimates. A form no table holds, such as a share as a
-# percentage, is declared in paper_numbers_derived.R.
 source("paper_numbers.R")
-# v-cw. COMMON COHORT WEIGHTS. sa_common_weights.R, beside this script, forms
+# COMMON COHORT WEIGHTS. sa_common_weights.R, beside this script, forms
 # each women-minus-men contrast inside the cohort-by-event-time cells and
 # averages it on one set of weights. sa_try() returns one fit's cells, or
 # NULL with a note when it cannot read them.
@@ -236,7 +161,7 @@ RR_TARGETS <- data.frame(
              "T4c, full time before the birth"),
   sample = c("all", "all", "all", "ftret", "preft"),
   item   = c("E1", "O1", "E1-O1", "E1", "E1"),
-  # v-unscreened-values-2, 18 October: the unscreened sample. With the screen, v21.49:
+  # the unscreened sample. With the screen, v21.49:
   # -0.1106, -0.0189, -0.0918, -0.1056, -0.1226 on 55039, 55039, 110078, 47312, 47240.
   paper  = c(-0.1101, -0.0187, -0.0913, -0.1047, -0.1225),
   paper_n = c(55121, 55121, 110242, 47394, 47302),
@@ -294,13 +219,8 @@ if (nrow(rr_bad))
 rm(rr_bad)
 
 # ---- the employed frame and the outcomes ----------------------------------
-# The employed frame is T1's employed-only arm: employed person-waves with
-# the workplace paid-time item observed (54,202 in the paper).
-#
-# The any-place items are coded missing when the respondent reported no
-# training, because the place-and-time questions are put only to trainees.
-# 04_place_time_fees.R reads them the same way, as zero within the asked
-# population, and so does this file. Employed person-waves are asked.
+# The employed frame is T1's employed-only arm: employed person-waves with the
+# workplace paid-time item observed (54,202 in the paper).
 rr_has_any <- all(c("training_paid_time", "training_own_time") %in% names(rr_ev))
 rr_emp <- rr_ev %>% filter(employed == 1, !is.na(jttpewt_any))
 rr_emp$E1 <- as.numeric(rr_emp$jttpewt_any)   # paid time, at the workplace
@@ -326,15 +246,7 @@ if (rr_has_any) {
 }
 # Own time at OTHER places (O4), the clearest worker margin: training in the
 # respondent's own time somewhere other than the workplace, so the after-hours
-# workplace training the review worries about is excluded. It is read from the
-# raw other-place item (jttopot_raw), coded 1 when mentioned and 0 otherwise
-# within the asked population, as the _any items are. Unlike own time alone,
-# it is not defined by the absence of paid time, so a fall in paid time does
-# not move it mechanically.
-# ev may not carry the raw item (04_place_time_fees.R recovers the place
-# dimension by the residual rule instead), so the frame is tried as well.
-# A derived 0/1 twin (jttopot_any) is used if the loader writes one; the raw
-# code otherwise, read on the same == 1 rule.
+# workplace training the review worries about is excluded.
 rr_o4_cand <- c("jttopot_any", "jttopot_raw")
 rr_o4_col  <- intersect(rr_o4_cand, names(rr_emp))[1]
 if (is.na(rr_o4_col)) {
@@ -383,13 +295,11 @@ RR_OUTCOMES <- c(E1 = "paid time, workplace (the paper's measure)",
                  O4 = "own time, other places (the clearest worker margin)")
 
 # ---- the samples ----------------------------------------------------------
-# ftret reproduces T4_any: treated persons full time at ANY wave in
-# k = +1..+5, with every never-treated person (MASTER section 9.3 header).
-# preft reproduces T4c and MASTER's arm E: treated persons full time at every
-# observed wave in k = -3..-1, with at least two such waves.
-# ftnow keeps full-time person-waves only, treated or not. It conditions on
-# current full-time status, an outcome of the birth, so it bounds the
-# exposure channel rather than estimating a causal effect.
+# ftret reproduces T4_any: treated persons full time at ANY wave in k = +1..+5,
+# with every never-treated person (MASTER section 9.3 header). preft reproduces
+# T4c and MASTER's arm E: treated persons full time at every observed wave in k
+# = -3..-1, with at least two such waves. ftnow keeps full-time person-waves
+# only, treated or not.
 rr_samples <- list(all = rr_emp)
 if (!is.na(rr_ft_col)) {
   rr_ftret_ids <- rr_emp %>%
@@ -468,14 +378,7 @@ rr_coef <- function(d, y) {
 
 # The financing contrast as a stacked triple difference, the paper's
 # sex-specific version: person-by-source and wave-by-sex-by-source effects,
-# every two-way interaction of post, female and source. Fully interacted, it
-# equals the difference of the two separate DiDs, on the same rows.
-#
-# prop = TRUE divides each source by its own pre-birth base first, so the
-# coefficient is the DIFFERENCE IN PROPORTIONAL FALLS and every row stays in.
-# Fixed-effects Poisson is not used: it drops each person-source with no
-# training at all, and own-time training is rare within person in any
-# sample, full time or not, so the separation the paper reports would stay.
+# every two-way interaction of post, female and source.
 rr_ddd <- function(d, e, o, prop, sample, window) {
   d  <- d[!is.na(d[[e]]) & !is.na(d[[o]]), , drop = FALSE]
   be <- rr_base(d, e); bo <- rr_base(d, o)
@@ -538,13 +441,7 @@ rr_boot <- function(d, pairs, B, seed) {
 
 # Sun-Abraham, fitted as CS_event_study.R fits it: sunab() on the first-birth
 # cohort, never-treated as 10000, person and wave effects, clustered on the
-# person. Periods outside [k_lo, k_hi] are binned at each end.
-#
-# THE BINS ARE BUILT FROM THE PERIODS PRESENT, and written into the formula.
-# Two things differ from CS_event_study.R here. A bin object defined inside
-# a function is not found by feols, which reads it as a missing variable;
-# and fixest 0.14 rejects bin values that match no relative period, so
-# CS's (-200):(-K) stops with "the value -200 does not match any value".
+# person.
 rr_sa <- function(d, y, k_lo, k_hi, fe = "person_id + wave") {
   rel <- d$wave[d$cohort < 10000] - d$cohort[d$cohort < 10000]
   rel <- sort(unique(rel[is.finite(rel)]))
@@ -562,17 +459,10 @@ rr_sa <- function(d, y, k_lo, k_hi, fe = "person_id + wave") {
                                      "\n", sep = ""); NULL })
 }
 
-# The period coefficients AND THEIR COVARIANCE, inside the window.
-#
-# coef() and se() on a sunab fit return the aggregated period estimates,
-# but vcov() returns the covariance of the cohort-by-period coefficients,
-# so the two do not line up and a window contrast cannot be read off them.
-# The aggregation is rebuilt here as fixest's aggregate() does it: each
-# period's estimate is the cohort coefficients weighted by their number of
-# observations in the estimation sample. The covariance is then A V A'.
-# The rebuilt estimates and standard errors are checked against coef() and
-# se(), so a fixest version that aggregates differently stops here rather
-# than returning wrong intervals.
+# The period coefficients AND THEIR COVARIANCE, inside the window. coef() and
+# se() on a sunab fit return the aggregated period estimates, but vcov()
+# returns the covariance of the cohort-by-period coefficients, so the two do
+# not line up and a window contrast cannot be read off them.
 rr_es <- function(m, k_lo, k_hi) {
   if (is.null(m)) return(NULL)
   cf  <- m$coefficients; cn <- names(cf)
@@ -637,7 +527,7 @@ rr_path_by_sex <- function(d, y, k_lo, k_hi, fe = "person_id + wave") {
   fw <- rr_sa(d[d$female == 1, , drop = FALSE], y, k_lo, k_hi, fe)
   fm <- rr_sa(d[d$female == 0, , drop = FALSE], y, k_lo, k_hi, fe)
   w <- rr_es(fw, k_lo, k_hi); m <- rr_es(fm, k_lo, k_hi)
-  # v-cw. The gap on common weights, inside the window so the binned ends
+  # The gap on common weights, inside the window so the binned ends
   # stay out. The separate-weight gap is kept as gap_separate.
   cg <- if (is.null(fw) || is.null(fm)) NULL else
     tryCatch(sa_gap_fits(fw, fm, k_range = c(k_lo, k_hi)), error = function(e) {
@@ -681,13 +571,8 @@ rr_plot_gaps <- function(tab, file, ylab, title) {
 
 # =============================================================================
 # HELPERS FOR R3 AND R7 TO R14
-# =============================================================================
-# A contrast as ONE outcome per person-wave: paid time less own time, in
-# levels (CL_) and with each divided by its own pre-birth base (CP_). The
-# estimators are linear, so a regression on CP_ returns exactly the
-# difference of the two proportional estimates on the same rows, and its
-# standard error carries their within-person correlation. The bases are
-# treated as known here; R2's bootstrap is the check on that.
+# A contrast as ONE outcome per person-wave: paid time less own time, in levels
+# (CL_) and with each divided by its own pre-birth base (CP_).
 rr_pair_id <- function(p) gsub("-", "_", p, fixed = TRUE)
 rr_add_cp <- function(d, pairs, w = NULL) {
   sel <- d$treated == 1 & d$female == 1 & !is.na(d$k) & d$k >= -3 & d$k <= -1
@@ -734,10 +619,6 @@ rr_nonempty <- function(d, ys) ys[ys %in% names(d) &
 
 # =============================================================================
 # COLUMNS THAT ev MAY NOT CARRY (R3, R11 TO R14)
-# =============================================================================
-# The exit-chance items, the birth-wave window share and the hours
-# preference are in the loader's panel, so they are read from the frame and
-# joined on person and wave when ev lacks them.
 rr_from_frame <- function(d, cols, context) {
   need <- setdiff(cols, names(d))
   if (!length(need)) return(d)
@@ -887,11 +768,7 @@ rr_block("R4: formal study enrolment", local({
 
 # =============================================================================
 # R2. THE FINANCING CONTRAST, IN LEVELS AND IN PROPORTIONS
-# =============================================================================
-# Own time ALONE (O3) is not contrasted. It counts own-time training with no
-# paid-time training beside it, so when paid time falls, people who did both
-# move into it mechanically, and a contrast against paid time would mix that
-# accounting with behaviour. Its single-margin estimate stays in R1/R4.
+# Own time ALONE (O3) is not contrasted.
 RR_PAIRS <- list("E1-O1" = c("E1", "O1"),   # the paper's pair
                  "E1-O2" = c("E1", "O2"),   # the review's worker margin
                  "E2-O2" = c("E2", "O2"),   # both at any place
@@ -998,7 +875,7 @@ rr_block("R1: Sun-Abraham path, full-time returners, with a recovery test", loca
       # training, move back up. Late minus early is then positive.
       rc <- rr_window(p$gap, RR_LATE, RR_EARLY)
       lt <- rr_leads(p$gap, RR_LEADS)
-      # v-armleads, 19 October: each arm's own leads, on the fits that give the
+      # each arm's own leads, on the fits that give the
       # difference's test: mothers against never-mothers, fathers against
       # childless men. Section 7 quotes both beside Table I.9's leads_p.
       arm_lt <- function(a) if (is.null(a)) c(chi2 = NA_real_, df = 0, p = NA_real_) else
@@ -1039,22 +916,9 @@ rr_block("R1: Sun-Abraham path, full-time returners, with a recovery test", loca
 
 # =============================================================================
 # R3. EXPOSURE IN THE REFERENCE YEAR
-# =============================================================================
 # HILDA's annual activity calendar records each respondent's labour-force
 # activity since the start of the previous financial year, and the release
-# derives from it the per cent of the last financial year spent in jobs
-# (capj). The loader keeps it as fy_share_employed. It covers July to June,
-# so it overlaps most, not all, of the training items' twelve months before
-# the interview. RR_EXPOSURE_COL names another column if you build one from
-# the raw calendar, aligned to the interview.
-#
-# The column may be a share (0-1), months (0-12) or a percentage (0-100);
-# it is converted to a share either way. Two variants, mothers minus
-# fathers, every sample and both windows, on the paid-time margin, own time
-# at any place and the proportional contrasts:
-#   (a) only person-waves employed for the whole period;
-#   (b) exposure as a control. It is an outcome of the birth, so this is the
-#       arithmetic of the channel, not an identified effect.
+# derives from it the per cent of the last financial year spent in jobs (capj).
 if (!rr_run("R3")) rr_unselected("R3 exposure") else
 rr_block("R3: exposure in the reference year", local({
   xc <- RR_EXPOSURE_COL
@@ -1239,15 +1103,6 @@ rr_block("R6: pre-specified and age-absorbed wage paths", local({
 
 # =============================================================================
 # R6b. THE WAGE WINDOW CONTRAST AND LEAD TEST, WITH THE FULL COVARIANCE
-# =============================================================================
-# The paper reports late minus early as -0.058 (SE 0.025) and the joint lead
-# test as chi-squared(7) = 7.92. On a sunab fit, vcov() is the cohort-by-period
-# covariance while coef() is aggregated, so a contrast built from the two
-# directly is misaligned. This re-estimates the wage path and computes both
-# statistics from the rebuilt covariance. Matching point estimates with
-# different standard errors would say the published SE came from the wrong
-# matrix. Periods beyond the window are binned here; if CS_event_study.R
-# bins at |k| >= 8, the late horizons differ for that reason too.
 if (!rr_run(c("R6", "R6B"))) rr_unselected("R6b wage windows") else
 rr_block("R6b: wage window contrast and lead test, full covariance", local({
   if (!"ln_hourly_wage_real" %in% names(rr_ev))
@@ -1258,7 +1113,7 @@ rr_block("R6b: wage window contrast and lead test, full covariance", local({
     src <- src %>% left_join(fr[, c("person_id", "wave", "age")],
                              by = c("person_id", "wave"))
   }
-  # v-cw. THE PAPER'S VALUES ARE READ, NOT TYPED. The literals -0.058, 0.025
+  # THE PAPER'S VALUES ARE READ, NOT TYPED. The literals -0.058, 0.025
   # and 7.92 were the separate-weight results. CS_event_study.R now writes
   # the common-weight ones to wage_path_tests.csv, which is where the paper's
   # wptest.* numbers come from, so the comparison reads that file. A missing
@@ -1298,29 +1153,7 @@ rr_block("R6b: wage window contrast and lead test, full covariance", local({
 
 # =============================================================================
 # R7. HOURS ACCOUNTING
-# =============================================================================
 # How much of each fall would the change in hours predict?
-#
-# Step one estimates how each training margin moves with usual weekly hours,
-# within person, among people with no birth: never-treated men and women, by
-# sex, with hours in five bands and 35 to 44 as the reference. Step two
-# subtracts that response at every person-wave's own hours. Step three
-# re-runs the design on what is left. What disappears is the part hours
-# account for. What survives is the part they do not, PROVIDED hours move
-# training for mothers as they do for people without a birth.
-#
-# The second version estimates step one on everyone, mothers included, with
-# the birth indicator in the first stage: sequential g-estimation (Acharya,
-# Blackwell and Sen 2016). It drops the transport assumption, but counts any
-# response specific to mothers' hours as "hours".
-#
-# Hours are an outcome of the birth, which is why they are removed this way
-# rather than added as a control, which would be the bad control MASTER's
-# 9.3 arms warn about.
-#
-# The person bootstrap re-estimates step one in every replicate, so the
-# intervals carry its uncertainty. It runs on the transport version for
-# E1, O2 and O4 and their contrasts; RR_BOOT_B = 0 skips it.
 RR_HBANDS <- c("1-15", "16-24", "25-34", "35-44", "45+")
 if (!rr_run("R7")) rr_unselected("R7 hours accounting") else
 rr_block("R7: hours accounting", local({
@@ -1502,27 +1335,8 @@ rr_block("R7: hours accounting", local({
 
 # =============================================================================
 # R8. TWO CLOCKS: THE BIRTH AND THE SWITCH TO PART TIME
-# =============================================================================
 # Women only, mothers against never-mothers, person and wave effects, the
 # employed frame.
-#
-# (a) Every mother. post is the change after the birth in full-time waves;
-#     pt is the part-time difference among women with no birth; post_pt is
-#     any EXTRA part-time difference for mothers after the birth. A post that
-#     keeps most of the fall points to the birth; a post near zero with a
-#     large post_pt points to hours.
-# (b) Late switchers: mothers full time at k = 1 whose first part-time wave
-#     comes at k = 2 or later. at_birth is the birth wave, k1 and k2_plus the
-#     change at k = 1 and from k = 2, and after_switch the EXTRA change once
-#     they go part time. If paid time falls at the birth and not again at the
-#     switch, the response is to the birth; if it falls at the switch, it is
-#     hours. k = 1 is kept apart because its twelve-month reference period
-#     can still overlap leave.
-# (c) Mothers full time at every observed wave from k = 1: the fall among
-#     mothers who never work part time after the birth, at k = 1 and from
-#     k = 2.
-# All three condition on hours after the birth, so read them as descriptions
-# of where the fall sits, not as causal splits.
 if (!rr_run("R8")) rr_unselected("R8 two clocks") else
 rr_block("R8: two clocks, the birth and the switch to part time", local({
   if (is.na(rr_ft_col)) {
@@ -1533,7 +1347,7 @@ rr_block("R8: two clocks, the birth and the switch to part time", local({
   pairs <- RR_PAIRS[intersect(c("E1-O2", "E1-O4", "E1-O1"), names(RR_PAIRS))]
   d  <- rr_samples$all
   d  <- rr_add_cp(d[d$female == 1 & !is.na(d$ft), , drop = FALSE], pairs)
-  # v-levelcontrast, 19 October: the level contrasts too, so the difference has its own SE.
+  # the level contrasts too, so the difference has its own SE.
   ys <- rr_nonempty(d, c("E1", "O2", "O4", paste0("CL_", rr_pair_id(names(pairs))),
                         paste0("CP_", rr_pair_id(names(pairs)))))
   fe <- "person_id + wave"
@@ -1596,13 +1410,9 @@ rr_block("R8: two clocks, the birth and the switch to part time", local({
 
 # =============================================================================
 # R9. THE PROPORTIONAL GAP, YEAR BY YEAR
-# =============================================================================
-# The Sun-Abraham path of the proportional contrast itself: paid time less
-# the worker margin, each divided by its own pre-birth base, women minus
-# men, by year since the birth. An asymmetry that opens at the birth and
-# stays flat points to the event; one that grows over the years in which
-# mothers move to part time points to hours. Mothers' part-time share is
-# printed beside it for that comparison.
+# The Sun-Abraham path of the proportional contrast itself: paid time less the
+# worker margin, each divided by its own pre-birth base, women minus men, by
+# year since the birth.
 if (!rr_run("R9")) rr_unselected("R9 proportional gap by year") else
 rr_block("R9: the proportional gap, year by year", local({
   pairs <- RR_PAIRS[intersect(c("E1-O2", "E1-O4", "E1-O1"), names(RR_PAIRS))]
@@ -1652,14 +1462,12 @@ rr_block("R9: the proportional gap, year by year", local({
 
 # =============================================================================
 # R10. QUICK ROBUSTNESS CHECKS
-# =============================================================================
 # The headline margins and the proportional contrasts, all employed, both
 # windows, under five variations: HILDA's longitudinal weights; Wave 20
 # dropped, since the training questions moved in the questionnaire that year
 # and it was the pandemic wave; Waves 12 to 19 only, the old questionnaire;
-# never-mothers as the only comparison, so fathers' small rise cannot drive
-# the contrast; and the interview-anchored clock where ev carries one. The
-# experience screen needs the frame rebuilt, so this block states how.
+# never-mothers as the only comparison, so fathers' small rise cannot drive the
+# contrast; and the interview-anchored clock where ev carries one.
 if (!rr_run("R10")) rr_unselected("R10 quick checks") else
 rr_block("R10: quick robustness checks", local({
   pairs <- RR_PAIRS[intersect(c("E1-O2", "E1-O4", "E1-O1"), names(RR_PAIRS))]
@@ -1674,11 +1482,7 @@ rr_block("R10: quick robustness checks", local({
   out <- list(run(base, "baseline"))
 
   # The cross-sectional responding-person weight comes first, from ev or the
-  # frame: it is positive for every respondent in every wave. A longitudinal
-  # weight is positive only for the balanced panel it was built for, so it
-  # re-weights a subset, and is used only when no cross-sectional weight exists.
-  # The loader writes hhwtrps as analysis_weight and hhwtrp as
-  # population_weight; lnwtrp is longitudinal_weight.
+  # frame: it is positive for every respondent in every wave.
   xs_cand <- c("analysis_weight", "population_weight", "hhwtrps", "hhwtrp", "wtrp")
   lg_cand <- c("longitudinal_weight", "lnwtrp", "wlr", "fwtrp")
   fr <- NULL; bw <- base
@@ -1760,25 +1564,9 @@ rr_block("R10: quick robustness checks", local({
 
 # =============================================================================
 # R11. EXIT EXPECTATIONS: THE TENURE CHANNEL
-# =============================================================================
 # HILDA asks employees three per cent chances about the next twelve months:
 # leaving the job voluntarily (C25, jbmplej), losing it (C26, jbmploj), and
-# finding and accepting a job at least as good (C27, jbmpgj). The first is
-# the worker's own expected attachment, the quantity the firm's condition
-# turns on. All three are rescaled to probabilities here.
-#
-# (a) Does the stated chance move at the birth? If the employer's lower
-#     expectation mirrors mothers' own, the chance of leaving should rise.
-# (b) Does the paid-time fall depend on the mother's OWN pre-birth chance
-#     of leaving? Mothers are split at the median of their average over
-#     k = -3..-1, which is fixed before the birth. post_f is the fall for
-#     mothers who expected to stay; post_f_hi is the EXTRA fall for those
-#     who expected to leave. A fall of the same size in both groups points
-#     to an employer acting on a view of mothers as a group rather than on
-#     what this mother intends.
-# (c) Mothers' post-birth person-waves kept only where she says her chance
-#     of leaving is 10 per cent or less. This selects on an answer given
-#     after the birth, so it is a description, not a causal split.
+# finding and accepting a job at least as good (C27, jbmpgj).
 if (!rr_run("R11")) rr_unselected("R11 exit expectations") else
 rr_block("R11: exit expectations, the tenure channel", local({
   cols <- c("chance_leave_job", "chance_lose_job", "chance_find_job")
@@ -1878,19 +1666,7 @@ rr_block("R11: exit expectations, the tenure channel", local({
 
 # =============================================================================
 # R12. BIRTH-WAVE EXPOSURE: THE SHARE OF THE WINDOW AFTER THE BIRTH
-# =============================================================================
-# The training items cover the twelve months before the interview. For the
-# birth wave the loader records how much of that window fell after the
-# birth (post_birth_window_share: 0.125, 0.375, 0.625 or 0.875, from the
-# birth quarter). Interview timing relative to the birth is close to
-# arbitrary, so this is the cleanest test of time away at the start.
-#
-# Time away makes a two-sided prediction. At k = 0 the fall should GROW with
-# the share, since more of the window was spent after the birth. At k = 1 it
-# should SHRINK with the share: a birth just before the k = 0 interview puts
-# most of the leave inside the k = 1 window. Falls that are flat across the
-# share are not time away. Women only, mothers with a dated birth against
-# never-mothers, person and wave effects.
+# The training items cover the twelve months before the interview.
 if (!rr_run("R12")) rr_unselected("R12 birth-wave exposure") else
 rr_block("R12: birth-wave exposure, the window share", local({
   d <- rr_from_frame(rr_samples$all, "post_birth_window_share", "05 R12 window share")
@@ -1945,17 +1721,6 @@ rr_block("R12: birth-wave exposure, the window share", local({
 
 # =============================================================================
 # R13. PART TIME BY CHOICE OR BY CONSTRAINT
-# =============================================================================
-# R8 found that part-time work carries much of the proportional asymmetry.
-# HILDA asks whether the respondent would prefer more, fewer or the same
-# hours; the loader's underemployed flag marks those who want more. Women
-# only, mothers against never-mothers, person and wave effects. post is the
-# change after the birth in full-time waves; post_pt_vol and post_pt_und are
-# the EXTRA change in mothers' part-time waves where she does not, or does,
-# want more hours; pt and pt_und are the same part-time differences among
-# women with no birth. If the asymmetry sits in part time she chose, the
-# hours channel is her choice; if it sits in part time she would rather not
-# work, it is a constraint.
 if (!rr_run("R13")) rr_unselected("R13 part time by choice") else
 rr_block("R13: part time by choice or constraint", local({
   if (is.na(rr_ft_col)) {
@@ -1997,24 +1762,8 @@ rr_block("R13: part time by choice or constraint", local({
 
 # =============================================================================
 # R14. WHERE HOURS DID NOT CHANGE, AGAINST FATHERS
-# =============================================================================
-# R8 compares mothers with never-mothers, and that comparison trends before
-# the birth (Section VI.A). This block repeats R8 against fathers, the
-# identified comparison: person and sex-by-wave effects, so never-treated
-# men and women carry each sex's calendar path, and every term is a mother
-# minus a father.
-#   (a) All parents. post_f is mothers minus fathers in full-time waves;
-#       post_pt_f the extra difference in part-time waves; pt_f women's part-
-#       time difference less men's, before any birth.
-#   (b) Late switchers, mothers full time at k = 1 whose first part-time wave
-#       comes at k = 2 or later, against all fathers. k2_plus_f is the gap
-#       from k = 2 while still full time; after_switch the extra change at
-#       the switch.
-#   (c) Mothers full time at every observed wave from k = 1, against all
-#       fathers, and again against fathers full time at every wave from
-#       k = 1 (c'), so that both sides hold hours.
-# All three select on hours after the birth, so they locate the fall rather
-# than separate its causes.
+# R8 compares mothers with never-mothers, and that comparison trends before the
+# birth (Section VI.A).
 if (!rr_run("R14")) rr_unselected("R14 hours fixed, against fathers") else
 rr_block("R14: where hours did not change, against fathers", local({
   if (is.na(rr_ft_col)) {
@@ -2024,7 +1773,7 @@ rr_block("R14: where hours did not change, against fathers", local({
   }
   pairs <- RR_PAIRS[intersect(c("E1-O2", "E1-O4", "E1-O1"), names(RR_PAIRS))]
   d  <- rr_add_cp(rr_samples$all[!is.na(rr_samples$all$ft), , drop = FALSE], pairs)
-  # v-levelcontrast, 19 October: the level contrasts too, so the difference has its own SE.
+  # the level contrasts too, so the difference has its own SE.
   ys <- rr_nonempty(d, c("E1", "O2", "O4", paste0("CL_", rr_pair_id(names(pairs))),
                         paste0("CP_", rr_pair_id(names(pairs)))))
   d$pt        <- 1 - d$ft
@@ -2103,19 +1852,8 @@ rr_block("R14: where hours did not change, against fathers", local({
 
 # =============================================================================
 # R15. DAYS OF LEAVE IN THE LAST TWELVE MONTHS
-# =============================================================================
-# The calendar share in R3 appears to count parental leave as time in a job,
-# so it cannot measure leave. HILDA asks employees, from Wave 5, how many
-# days of leave they took in the last 12 months, the training items' own
-# window: paid maternity, paternity, bereavement, family and carer's leave
-# (alop, the loader's paid_nonannual_leave_days) and unpaid leave (alup;
-# add it to the loader as unpaid_leave_days). Their sum measures time away
-# on leave directly. Mothers minus fathers, on the paid-time margin, own time
-# at any place and the proportional contrast:
-#   (a) only person-waves with no such leave in the last 12 months;
-#   (b) days of leave as a control, in hundreds of days. Leave is an outcome
-#       of the birth, so this is the arithmetic of the channel.
-# Without unpaid_leave_days the block runs on paid leave alone and says so.
+# The calendar share in R3 appears to count parental leave as time in a job, so
+# it cannot measure leave.
 if (!rr_run("R15")) rr_unselected("R15 days of leave") else
 rr_block("R15: days of leave in the last twelve months", local({
   cols <- c("paid_nonannual_leave_days", "unpaid_leave_days")
@@ -2173,33 +1911,8 @@ rr_block("R15: days of leave in the last twelve months", local({
 
 # =============================================================================
 # R16. APPENDIX TABLES FOR THE ANALYSES ADDED AFTER UNBLINDING
-# =============================================================================
 # Writes one LaTeX table per result that the revised text quotes, plus a
 # section file that \inputs them, into the build folder output/tables/.
-# It reads every result this and earlier runs left in the handoff, so it can
-# run on its own (RR_BLOCKS = "R16") after the blocks it draws on. Tables whose
-# results are missing are skipped and listed. The manuscript inputs
-# tables/PH_appendix_section at the end of the online appendix, and
-# paper_tables.R copies these files there with the rest of the build.
-#
-# v-sync. THE BUILD FOLDER, NOT DIAGNOSTICS. The tables went to
-# diagnostics/mechanisms/tables/ and were copied to the page by hand, so
-# paper_tables.R's gate listed all ten as fragments with no generator, and a
-# rerun of R16 could leave the page holding the previous copies. Written
-# beside the other fragments, they travel with the sync and the gate compares
-# them like any other table.
-#
-# v-posthoc. POST HOC, NOT "ADDED IN REVISION". The review was informal, so the
-# notes and the section title use the paper's own term for analyses added after
-# the designations were fixed. "Added in revision" read as a formal round.
-# Table I7 is titled by whether more hours are wanted, as Section 8.3 describes
-# it, not by choice or constraint, which the hours answer cannot establish.
-#
-# v-pos. THE CLASS'S PLACEMENT KEY. cas-sc takes float placement through its pos
-# key, as the manuscript's figures do. Under a bare [htbp] every table in the
-# paper sat at the top of a page, so under the appendix's section barrier the
-# Appendix I heading and introduction stood alone on their page. [pos=!htbp]
-# lets the first tables sit under the introduction.
 if (!rr_run("R16")) rr_unselected("R16 appendix tables") else
 rr_block("R16: appendix tables for the post-hoc analyses", local({
   prev <- if (exists("td_has", mode = "function") && isTRUE(td_has("mechanisms")))
@@ -2226,14 +1939,9 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
   YEARS  <- c("k>=0" = "All years", "k>=2" = "From year 2")
   written <- character(0); missing <- character(0)
 
-  # v-pagefill-appI, 20 October: every Appendix I table is set in \footnotesize by
-  # default (Tables I.2, I.4, I.6 and I.9 were \small), and every one opens with
-  # [pos=!htbp]. With the tighter float spacing the manuscript sets before
-  # Appendix I, Tables I.1 and I.2 then fit on the page where the appendix
-  # starts. The "h" lets them sit under its introduction; the "!" lets them
-  # go to the top of that page rather than the next if they cannot.
+  # write_table() writes one appendix table, set in \footnotesize.
   write_table <- function(file, caption, label, header, rows, notes, align, size = "\\footnotesize") {
-    # v-v8, 8 December 2026: no table note ends "Post hoc." any longer; the
+    # no table note ends "Post hoc." any longer; the
     # appendix heading and its introduction say what these analyses are.
     notes <- sub("\\s*Post hoc\\.$", "", notes)
     body <- vapply(seq_len(nrow(rows)), function(i) {
@@ -2274,7 +1982,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
       tolower(paste(SAMPLE[s], collapse = ", ")), character(1)) else character(0)
     nob <- if (length(nob)) paste0(tolower(YEARS[names(nob)]), " rows of ", nob) else character(0)
     write_table("PH_R2_contrast.tex",
-      # v-v8, 8 December 2026: "paid-time" for "employer-financed" in the
+      # "paid-time" for "employer-financed" in the
       # captions, headers, rows and notes below, as the paper says.
       "Paid-Time Training Less Own-Time Training, in Levels and in Proportions",
       "tab:ph_contrast",
@@ -2303,7 +2011,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
   } else missing <- c(missing, "R2 financing contrast")
 
   # ---- A2. Quick checks (R10) ---------------------------------------------
-  # v-se. ONE CONTRAST, TWO STANDARD ERRORS, SAID WHERE BOTH APPEAR. Tables
+  # ONE CONTRAST, TWO STANDARD ERRORS, SAID WHERE BOTH APPEAR. Tables
   # I2 and I5 print the headline proportional contrast with its bases treated
   # as known; Table I1 bootstraps them. The text explains the difference, and
   # a review asked that the tables say it too.
@@ -2344,7 +2052,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
       get_cell(qc, label = l, window = "k>=0", outcome = "CP_E1_O2"),
       get_cell(qc, label = l, window = "k>=2", outcome = "CP_E1_O2")))
     rows <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
-    # v-wt, 19 October: the note names the weight the weighted row used, read
+    # the note names the weight the weighted row used, read
     # from its label, "weighted (<column>)". R10 prefers analysis_weight (hhwtrps),
     # then population_weight (hhwtrp); both are HILDA's cross-sectional
     # responding-person weight. A longitudinal-weight row is dropped above.
@@ -2402,7 +2110,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
     rows <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
     grp <- tabs[["two_clocks_groups"]]
     ng  <- function(g) if (is.null(grp)) NA else suppressWarnings(as.integer(grp$Freq[grp$Var1 == g][1]))
-    # v-v8c: the first column is headed "Paid-time training". The v8 edit
+    # the first column is headed "Paid-time training". The v8 edit
     # missed this header, which split the old label over two lines.
     write_table("PH_R14_hours_fixed.tex",
       "Where Hours Did Not Change: Changes from the Second Year after the Birth",
@@ -2575,7 +2283,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
       "lcccc", size = "\\footnotesize")
   } else missing <- c(missing, "R11 exit expectations")
 
-  # v-dash, 19 October: the note prints the windows with an en dash (5--8, 2--4).
+  # the note prints the windows with an en dash (5--8, 2--4).
   # The early and late columns keep "..": the registry keys are built from them.
   # ---- E2. No recovery (R1) -----------------------------------------------
   rc <- tabs[["recovery"]]
@@ -2674,7 +2382,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
   } else missing <- c(missing, "R13 part time by choice")
 
   # ---- H. Earnings with the non-employed kept at zero (R5) ---------------
-  # v-R5. Section VII.A quotes the birth-wave gap and the late-minus-early
+  # Section VII.A quotes the birth-wave gap and the late-minus-early
   # widening in dollars, so the dollar columns print to the nearest hundred,
   # the precision the text uses, and asinh earnings print to three decimals.
   ew <- tabs[["earnings_windows"]]
@@ -2700,7 +2408,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
         vapply(ser, one, character(1), est = "late_minus_early", se = "late_minus_early_se")),
       c("Pre-birth leads, $p$-value", vapply(ser, lp, character(1))))
     rows <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
-    # v-i10header, 19 October: the columns read "Without age effects" and "Age effects";
+    # the columns read "Without age effects" and "Age effects";
     # "Pre-specified" implied a timing the ledger does not record.
     write_table("PH_R5_earnings.tex",
       "Earnings around the First Birth, with the Non-Employed Kept at Zero", "tab:ph_earnings",
@@ -2727,9 +2435,9 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
   order <- c("PH_R2_contrast.tex", "PH_R10_checks.tex", "PH_R14_hours_fixed.tex",
              "PH_R7_hours_accounting.tex", "PH_R3_R15_exposure.tex", "PH_R12_window_share.tex",
              "PH_R13_part_time_choice.tex", "PH_R11_exit.tex", "PH_R1_recovery.tex")
-  # v-v8, 8 December 2026: the v8 draft has no earnings table, so R5's
+  # the v8 draft has no earnings table, so R5's
   # fragment is removed and kept out of the appendix.
-  # v-v8b, 8 December 2026: so are the robustness checks (R10) and part time
+  # so are the robustness checks (R10) and part time
   # by whether more hours are wanted (R13). The v8 draft cites neither.
   dropped <- c("PH_R5_earnings.tex", "PH_R10_checks.tex", "PH_R13_part_time_choice.tex")
   for (f in intersect(dropped, written)) {
@@ -2743,7 +2451,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
   if (length(written)) {
     sec <- c("\\section{Further analyses of hours, leave and attachment}",
              "\\label{sec:app_further}",
-             # v-v8, 8 December 2026: the introduction says what the tables cover,
+             # the introduction says what the tables cover,
              # as the v8 draft's own fallback does.
              paste0("The tables in this appendix report the analyses behind ",
                     "Section~\\ref{sec:whatthisisnot}. Rows that keep only some person-waves ",

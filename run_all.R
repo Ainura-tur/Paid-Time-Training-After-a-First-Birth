@@ -15,16 +15,15 @@
 #        -> pre_analysis -> robust -> couple_clustering -> 06 -> 07
 #        -> four_states -> selection -> screen -> figures -> tables
 #
-# It skips the stages that need the raw release or the manuscript: the
-# loader, the Wave 24 calendar check, and the number verifiers and their
-# reconciliations. Unless SYNTH_FULL=1, 03c fits its DML arms with a quick
-# lasso pass and every bootstrap uses 49 replicates. Results are
-# illustrative, not the paper's estimates.
+# It skips the stages that need the raw release or the real data: the loader,
+# the Wave 24 calendar check and the two reconciliations. Unless SYNTH_FULL=1, 03c fits
+# its DML arms with a quick lasso pass and every bootstrap uses 49
+# replicates. Results are illustrative, not the paper's estimates.
 #
 # REAL MODE follows the authors' verified sequence: the loader (if the panel
 # is not on disk), clean_session_run.R, then the post-pass stages through
 # RUN_ALL.R (robust, couple_clustering, 06, 07, four_states, selection, screen,
-# figures, tables, verify, counts), whose checks compare every stage's log with
+# figures, tables, counts), whose checks compare every stage's log with
 # the verified run.
 #
 # LAYOUT. The scripts sit in R/, grouped by role. The authors' scripts source
@@ -94,13 +93,13 @@ if (DATA_MODE == "real") {
     RUN_STAGES <- "loader"
     source("RUN_ALL.R")
   }
-  cat("\n==== clean_session_run.R: 02 to 04, master, employer checks, 05, figures, tables and the verifier ====\n")
+  cat("\n==== clean_session_run.R: 02 to 04, master, employer checks, 05, figures, tables and the reconciliations ====\n")
   source("clean_session_run.R")
   cat("\n==== Post-pass stages through RUN_ALL.R ====\n")
   # 07 runs after 06; four_states and selection read the event roster, and
   # the tables stage collects their numbers.
   RUN_STAGES <- c("robust", "couple_clustering", "06", "07", "four_states", "selection",
-                  "screen", "figures", "tables", "verify", "counts")
+                  "screen", "figures", "tables", "counts")
   source("RUN_ALL.R")
   cat("\nReal-mode pipeline complete.\n")
 } else {
