@@ -826,7 +826,7 @@ if (is.na(.wp_src)) {
       paste("\\item \\textit{Notes}: Sun--Abraham event-study estimates of the",
             "log hourly wage gap between mothers and fathers, HILDA Waves",
             "12--24, wage sample. Standard errors combine the event studies",
-            "for women and for men, which are fitted on disjoint persons. Year",
+            "for women and for men, which are fitted on different people. Year",
             sprintf("$%d$ is the omitted reference.", WAGE_K_REF)),
       "\\end{tablenotes}", "\\end{threeparttable}", "\\end{table}")
     writeLines(c(

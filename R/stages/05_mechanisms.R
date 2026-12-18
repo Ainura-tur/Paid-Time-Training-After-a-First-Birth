@@ -1990,9 +1990,9 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
         "\\cmidrule(lr){3-4} \\cmidrule(lr){5-6}",
         "Sample & Years & Level & Proportional & Level & Proportional \\\\"),
       rows,
-      paste0("Stacked triple differences, mothers minus fathers, with person-by-source and ",
-             "wave-by-sex-by-source effects. Level: paid-time training less the worker's ",
-             "margin, in probability units. Proportional: each margin divided by its own pre-birth ",
+      paste0("Stacked triple differences, mothers minus fathers, with person-by-outcome and ",
+             "wave-by-sex-by-outcome effects. Level: paid-time training less own-time training, ",
+             "in probability units. Proportional: each outcome divided by its own pre-birth ",
              "base among mothers before the difference is taken. ",
              if (is.finite(bB)) paste0("Standard errors come from a person bootstrap of ", bB,
                                        " replicates, which carries the uncertainty in the bases",
@@ -2004,10 +2004,10 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
              "time, before and after the birth, so its comparison group and pre-birth bases differ ",
              "from those of Table~\\ref{tab:ph_hours_fixed}, which uses every employed wave. ",
              "From year 2 drops the birth wave and the next, whose reference periods overlap most ",
-             "leave. Table~\\ref{tab:ph_hours_fixed} fits each margin in its own regression and ",
+             "leave. Table~\\ref{tab:ph_hours_fixed} fits each outcome in its own regression and ",
              "treats the bases as known, so its proportional standard errors are smaller by ",
              "construction and not comparable with these. Post hoc."),
-      "llcccc", size = "\\footnotesize")
+      "llcccc", size = "\\footnotesize\\setlength{\\tabcolsep}{4pt}")
   } else missing <- c(missing, "R2 financing contrast")
 
   # ---- A2. Quick checks (R10) ---------------------------------------------
@@ -2113,7 +2113,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
     # the first column is headed "Paid-time training". The v8 edit
     # missed this header, which split the old label over two lines.
     write_table("PH_R14_hours_fixed.tex",
-      "Where Hours Did Not Change: Changes from the Second Year after the Birth",
+      "Training by Hours of Work from the Second Year after Birth",
       "tab:ph_hours_fixed",
       c(" & Paid-time & Own time & Level & \\multicolumn{2}{c}{Proportional contrast} \\\\",
         "\\cmidrule(lr){5-6}",
@@ -2134,22 +2134,23 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
              "difference between women and men (Panel A). All rows select on hours ",
              "after the birth. Level contrast: paid-time training less own time at any ",
              "place, in probability units, fitted as one outcome so that its standard error is ",
-             "that of the difference. Proportional contrast: paid-time training less the worker's ",
-             "margin, each over its own pre-birth base, bases treated as known. Standard errors ",
-             "clustered by person. Unlike Table~\\ref{tab:ph_contrast}, which stacks the two ",
-             "margins in one triple difference and bootstraps the bases, each margin here has its ",
+             "that of the difference. Proportional contrast: paid-time training less own-time ",
+             "training, each over its own pre-birth base, bases treated as known. Standard errors ",
+             "clustered by person. Unlike Table~\\ref{tab:ph_contrast}, which fits both outcomes ",
+             "in one triple difference and bootstraps the bases, each outcome here has its ",
              "own regression, so the proportional standard errors leave out the uncertainty in the ",
              "bases. The extra change at the switch moves only within late-switcher mothers and is ",
              "measured against women's calendar path, which the two panels share, so it is the ",
              "same in both. Post hoc."),
-      "lccccc", size = "\\footnotesize\\setlength{\\tabcolsep}{3pt}")  # v-r14width, 19 October: six columns fit the text width at 3 pt
+      # The first column wraps its labels at 93 pt, so the table fits the text width.
+      ">{\\raggedright\\arraybackslash}p{93pt}ccccc", size = "\\footnotesize\\setlength{\\tabcolsep}{3pt}")  # v-r14width, 19 October: six columns fit the text width at 3 pt
   } else missing <- c(missing, "R14 hours fixed")
 
   # ---- C. Hours accounting (R7) -------------------------------------------
   hr <- tabs[["hours"]]
   if (!is.null(hr) && !is.null(hr$single)) {
     g <- hr$gamma
-    rows <- list(panel("Panel A: training by weekly hours among people with no birth, against 35 to 44", 5))
+    rows <- list(panel("Panel A. Training by usual weekly hours relative to 35--44 hours among workers with no observed birth", 5))
     if (!is.null(g)) for (o in intersect(c("E1", "O2"), g$outcome)) for (sx in c("women", "men")) {
       r <- g[g$outcome == o & g$sex == sx, , drop = FALSE]
       if (nrow(r)) rows[[length(rows) + 1L]] <- c(
@@ -2157,9 +2158,9 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
         num(r[["1-15"]]), num(r[["16-24"]]), num(r[["25-34"]]), num(r[["45+"]]))
     }
     rows[[length(rows) + 1L]] <- space(5)
-    rows[[length(rows) + 1L]] <- panel("Panel B: the fall before and after removing what hours predict", 5)
-    rows[[length(rows) + 1L]] <- c("Version, years", "Original", "Net of hours", "Share explained",
-                                   "Proportional contrast, net")
+    rows[[length(rows) + 1L]] <- panel("Panel B. Change in the paid-time training gap after adjustment for hours", 5)
+    rows[[length(rows) + 1L]] <- c("Method and period", "Unadjusted", "Adjusted", "Reduction",
+                                   "Adjusted relative gap")
     s1 <- hr$single; c1 <- hr$contrast
     for (v in c("transport", "g-estimation")) for (w in names(YEARS)) {
       r  <- s1[s1$version == v & s1$window == w & s1$outcome == "E1", , drop = FALSE]
@@ -2176,21 +2177,25 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
     rows <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
     hh <- hr$hours_change
     write_table("PH_R7_hours_accounting.tex",
-      "How Much of the Fall Hours Account For", "tab:ph_hours_accounting",
+      "Paid-Time Training Before and After Adjustment for Hours", "tab:ph_hours_accounting",
       " & 1--15 & 16--24 & 25--34 & 45 or more \\\\",
       rows,
       paste0("Panel A: within-person differences in the probability of training by band of usual ",
              "weekly hours, estimated on never-treated employed person-waves with person and wave ",
-             "effects, against 35 to 44 hours. Panel B removes from each margin the change these ",
+             "effects, against 35 to 44 hours. Panel B removes from each outcome the change these ",
              "gradients predict from mothers' and fathers' own hours and re-estimates the design. ",
              "Transport uses the gradients of people with no birth; sequential g-estimation ",
              "\\citep{AcharyaBlackwellSen2016} estimates them on everyone with the birth indicator ",
              "in the first stage. ",
              if (!is.null(hh) && nrow(hh)) paste0("Mothers' usual weekly hours change by ",
                num(hh$est[hh$label == "k>=0"][1], 1), " relative to fathers'. ") else "",
+             "Reduction is the percentage decrease in the magnitude of the paid-time gap after ",
+             "adjustment. It does not measure the effect of restoring hours. The last column ",
+             "compares adjusted changes in paid-time training at the workplace and own-time ",
+             "training at any location, each relative to its pre-birth rate. ",
              "Standard errors from a person bootstrap that re-estimates the gradients in each ",
              "replicate (transport rows). Post hoc."),
-      "lcccc")
+      "lcccc", size = "\\footnotesize\\setlength{\\tabcolsep}{4pt}")
   } else missing <- c(missing, "R7 hours accounting")
 
   # ---- D. Exposure: calendar share and days of leave (R3, R15) ------------
@@ -2201,30 +2206,31 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
       get_cell(df, sample = "all", label = lab, outcome = cc[1], window = cc[2]), character(1)))
     rows <- list()
     if (!is.null(ex) && nrow(ex)) {
-      rows[[length(rows) + 1L]] <- panel("Panel A: the calendar's share of the financial year in a job", 6)
+      rows[[length(rows) + 1L]] <- panel("Panel A. Share of the previous financial year spent in a job", 6)
       rows[[length(rows) + 1L]] <- mkrow(ex, "exposure observed", "Share observed")
       rows[[length(rows) + 1L]] <- mkrow(ex, "(a) employed the whole period", "Employed the whole year")
       rows[[length(rows) + 1L]] <- mkrow(ex, "(b) exposure as a control", "Share as a control")
     }
     if (!is.null(lv) && nrow(lv)) {
       if (length(rows)) rows[[length(rows) + 1L]] <- space(6)
-      rows[[length(rows) + 1L]] <- panel(paste0("Panel B: days of paid parental, family and bereavement leave",
-        if (isTRUE(any(lv$unpaid_included))) " and of unpaid leave" else "", " in the last twelve months"), 6)
-      rows[[length(rows) + 1L]] <- mkrow(lv, "leave answered", "Leave answered")
-      rows[[length(rows) + 1L]] <- mkrow(lv, "(a) no leave in the year", "No leave in the year")
+      rows[[length(rows) + 1L]] <- panel(paste0("Panel B. Paid maternity, paternity, family, bereavement and carer's leave",
+        if (isTRUE(any(lv$unpaid_included))) ", plus unpaid leave" else ""), 6)
+      rows[[length(rows) + 1L]] <- mkrow(lv, "leave answered", "Leave data available")
+      rows[[length(rows) + 1L]] <- mkrow(lv, "(a) no leave in the year", "No recorded leave")
       rows[[length(rows) + 1L]] <- mkrow(lv, "(b) days of leave as a control", "Days of leave as a control")
     }
     rows <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
     write_table("PH_R3_R15_exposure.tex",
-      "Exposure in the Reference Year: Calendar Share and Days of Leave", "tab:ph_exposure",
+      "Time in a Job and Days of Leave in the Reference Year", "tab:ph_exposure",
       c(" & \\multicolumn{2}{c}{Paid-time} & Own time & \\multicolumn{2}{c}{Proportional contrast} \\\\",
         "\\cmidrule(lr){2-3} \\cmidrule(lr){5-6}",
         " & All years & From year 2 & All years & All years & From year 2 \\\\"),
       rows,
       paste0("All employed person-waves, mothers minus fathers. Panel A uses the calendar's percent ",
              "of the last financial year spent in a job (capj), which counts leave as time in a job. ",
-             "Panel B uses days of paid parental, family and bereavement leave and of unpaid leave in ",
-             "the last twelve months, the training items' window. The restricted rows select on an ",
+             "Panel B counts days of paid maternity, paternity, family, bereavement and carer's ",
+             "leave, plus unpaid leave, over the twelve months covered by the training questions. ",
+             "The restricted rows select on an ",
              "outcome of the birth, and the control rows show the arithmetic of the channel rather ",
              "than an identified effect. Proportional contrast against own time at any place, bases ",
              "treated as known. ",
@@ -2232,7 +2238,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
                                                          outcome = "CP_E1_O2", window = "k>=0")
                      else NA_real_),
              "Standard errors clustered by person. Post hoc."),
-      "lccccc", size = "\\footnotesize")
+      "lccccc", size = "\\footnotesize\\setlength{\\tabcolsep}{4pt}")
   } else missing <- c(missing, "R3/R15 exposure")
 
   # ---- E. Exit expectations (R11) ----------------------------------------
@@ -2295,7 +2301,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
       num(rc$leads_p[i], 2)))
     rows <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
     write_table("PH_R1_recovery.tex",
-      "Does the Fall Recover? Later Years against Earlier Years", "tab:ph_recovery",
+      "Changes in the Training Gap Between Early and Later Years", "tab:ph_recovery",
       "Sample & Paid-time training & Recovery & MDE & Pre-trend $p$ \\\\",
       rows,
       paste0("Sun--Abraham paths of paid-time training, women minus men, estimated ",
