@@ -504,22 +504,25 @@ local({
     ltys <- c(headline = 1, reaggregated = 2, paired = 3)
     offs <- c(headline = -0.22, reaggregated = 0, paired = 0.22)
     z <- path_tab[path_tab$k %in% -8:8, ]
-    grDevices::pdf(file, width = 7, height = 7, useDingbats = FALSE)
+    # Drawn at the size it prints: half the text width and the height of panel (a)
+    # (ch_paths.pdf, 3.1 by 4.5 inches), with labels at 9 points and tick labels
+    # and legends at 7.2, as in panel (a).
+    grDevices::pdf(file, width = 3.1, height = 4.5, pointsize = 9, useDingbats = FALSE)
     on.exit(grDevices::dev.off(), add = TRUE)
-    graphics::layout(matrix(1:3), heights = c(0.62, 3.3, 1.45))
-    graphics::par(cex = 1, mar = c(0, 4.8, 0.3, 1))        # layout() shrinks text in three rows
+    graphics::layout(matrix(1:3), heights = c(0.5, 2.55, 1.45))
+    graphics::par(cex = 1, mar = c(0, 3.9, 0.2, 0.3))        # layout() shrinks text in three rows
     graphics::plot.new()
-    graphics::legend("left", bty = "n", cex = 0.85, text.col = ink,
+    graphics::legend("left", bty = "n", cex = 0.8, text.col = ink, inset = 0,
       legend = c("Main Sun-Abraham path",
-                 "Headline coefficients on the paired cells and weights",
-                 "Paired: parents employed at k = -1 and at k"),
-      col = cols, lty = ltys, pch = pchs, lwd = 1.5, seg.len = 2.6)
-    graphics::par(mar = c(1.4, 4.8, 0.6, 1), mgp = c(2.9, 0.6, 0), las = 1, col.axis = ink2,
-                  col.lab = ink, tcl = -0.25, cex.axis = 0.85)
+                 "Main path on the two-date cells and weights",
+                 "Two dates: parents employed at k = -1 and at k"),
+      col = cols, lty = ltys, pch = pchs, lwd = 1.2, pt.cex = 0.7, seg.len = 2.4)
+    graphics::par(mar = c(0.6, 3.9, 0.5, 0.3), mgp = c(2.1, 0.45, 0), las = 1, col.axis = ink2,
+                  col.lab = ink, tcl = -0.2, cex.axis = 0.8)
     yl <- range(100 * c(0, z$point, z$lo, z$hi), finite = TRUE)
     yl <- yl + c(-1, 1) * 0.06 * diff(yl)
     graphics::plot(NA, xlim = c(-8.6, 8.6), ylim = yl, xaxt = "n", bty = "n", xlab = "",
-                   ylab = "Mothers less fathers (percentage points)")
+                   ylab = "Mothers less fathers\n(percentage points)")
     graphics::abline(h = pretty(yl), col = rule, lwd = 0.8)
     graphics::abline(h = 0, col = "#9A9A9A", lwd = 1)
     graphics::abline(v = -0.5, lty = 3, col = "#9A9A9A")
@@ -529,25 +532,26 @@ local({
       q <- rbind(q, data.frame(series = sr, k = -1, point = 0, boot_se = NA, lo = NA, hi = NA, n_ok = NA))
       q <- q[order(q$k), ]
       x <- q$k + offs[[sr]]
-      graphics::segments(x, 100 * q$lo, x, 100 * q$hi, col = cols[[sr]], lwd = 1.3)
+      graphics::segments(x, 100 * q$lo, x, 100 * q$hi, col = cols[[sr]], lwd = 1)
       graphics::lines(x[is.finite(q$point)], 100 * q$point[is.finite(q$point)], col = cols[[sr]],
-                      lty = ltys[[sr]], lwd = 1.5)
+                      lty = ltys[[sr]], lwd = 1.2)
       w <- q$k != -1 & is.finite(q$point)
-      graphics::points(x[w], 100 * q$point[w], col = cols[[sr]], pch = pchs[[sr]], cex = 0.85)
+      graphics::points(x[w], 100 * q$point[w], col = cols[[sr]], pch = pchs[[sr]], cex = 0.6)
     }
-    graphics::points(-1, 0, pch = 21, bg = "white", col = ink, cex = 0.95)
-    graphics::par(mar = c(4.2, 4.8, 0.4, 1))
+    graphics::points(-1, 0, pch = 21, bg = "white", col = ink, cex = 0.7)
+    graphics::par(mar = c(3, 3.9, 0.3, 0.3))
     ck <- counts_k[counts_k$k %in% -8:8, ]
     ymax <- max(c(ck$mothers, ck$fathers, 1))
-    # Two lines at the tick-label size: on one line, this short panel clips the label.
-    graphics::plot(NA, xlim = c(-8.6, 8.6), ylim = c(0, ymax * 1.08), bty = "n", xaxt = "n",
-                   xlab = "", ylab = "Parents employed\nat both dates", cex.lab = 0.85)
-    graphics::title(xlab = "Years from first birth", line = 2.4, col.lab = ink)
-    graphics::abline(h = pretty(c(0, ymax)), col = rule, lwd = 0.8)
+    yt <- pretty(c(0, ymax), n = 3)
+    graphics::plot(NA, xlim = c(-8.6, 8.6), ylim = c(0, max(yt, ymax * 1.08)), bty = "n", xaxt = "n",
+                   yaxt = "n", xlab = "", ylab = "Parents employed\nat both dates")
+    graphics::axis(2, at = yt)
+    graphics::title(xlab = "Years from first birth", line = 1.7, col.lab = ink)
+    graphics::abline(h = yt, col = rule, lwd = 0.8)
     graphics::rect(ck$k - 0.36, 0, ck$k - 0.02, ck$mothers, col = "#4D4D4D", border = NA)
     graphics::rect(ck$k + 0.02, 0, ck$k + 0.36, ck$fathers, col = "#ADADAD", border = NA)
     graphics::axis(1, at = seq(-8, 8, 2))
-    graphics::legend("topright", inset = c(0.01, 0), bty = "n", cex = 0.85, text.col = ink,
+    graphics::legend("topright", inset = c(0.01, 0), bty = "n", cex = 0.8, text.col = ink,
                      legend = c("Mothers", "Fathers"), fill = c("#4D4D4D", "#ADADAD"), border = NA)
   }
   plot_paths(file.path(out, "selection_paths.pdf"))
