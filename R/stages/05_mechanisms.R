@@ -2026,7 +2026,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
   } else NA_real_
   se_note <- function(se_known) {
     if (!is.finite(.se_boot_head) || !is.finite(se_known)) return("")
-    paste0("The baseline proportional contrast is the headline estimate of Table~",
+    paste0("The baseline proportional contrast is the main estimate of Table~",
            "\\ref{tab:ph_contrast}, where a person bootstrap that carries the uncertainty ",
            "in the bases gives a standard error of ", num(.se_boot_head), " against ",
            num(se_known), " here. ")
@@ -2208,8 +2208,8 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
     }
     if (!is.null(lv) && nrow(lv)) {
       if (length(rows)) rows[[length(rows) + 1L]] <- space(6)
-      rows[[length(rows) + 1L]] <- panel(paste0("Panel B: days of paid parental",
-        if (isTRUE(any(lv$unpaid_included))) " and unpaid" else "", " leave in the last twelve months"), 6)
+      rows[[length(rows) + 1L]] <- panel(paste0("Panel B: days of paid parental, family and bereavement leave",
+        if (isTRUE(any(lv$unpaid_included))) " and of unpaid leave" else "", " in the last twelve months"), 6)
       rows[[length(rows) + 1L]] <- mkrow(lv, "leave answered", "Leave answered")
       rows[[length(rows) + 1L]] <- mkrow(lv, "(a) no leave in the year", "No leave in the year")
       rows[[length(rows) + 1L]] <- mkrow(lv, "(b) days of leave as a control", "Days of leave as a control")
@@ -2366,7 +2366,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
     rows <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
     write_table("PH_R13_part_time_choice.tex",
       "Part Time by Whether More Hours Are Wanted, from the Second Year after the Birth", "tab:ph_part_time",
-      c(" & Employer- & Own time & Proportional \\\\", " & financed & at any place & contrast \\\\"),
+      c(" & Paid-time & Own time & Proportional \\\\", " & training & at any place & contrast \\\\"),
       rows,
       paste0("Women only, mothers against never-mothers, person and wave effects, employed ",
              "person-waves. Wanting more hours is the survey's preferred-hours question. ",

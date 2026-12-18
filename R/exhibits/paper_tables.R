@@ -3,14 +3,15 @@
 # manuscript reads, and copies them to the paper's tables folder.
 # =============================================================================
 
-# Namespace protection (avoid MASS/stats masking dplyr verbs)
-select <- dplyr::select;       filter    <- dplyr::filter
-mutate <- dplyr::mutate;       slice     <- dplyr::slice
-recode <- dplyr::recode;       rename    <- dplyr::rename
-summarise <- dplyr::summarise; summarize <- dplyr::summarize
-arrange <- dplyr::arrange;     count     <- dplyr::count;  lag <- dplyr::lag
-
 suppressPackageStartupMessages(library(dplyr))
+
+# Namespace protection (avoid MASS/stats masking dplyr verbs)
+select    <- dplyr::select;    filter    <- dplyr::filter
+mutate    <- dplyr::mutate;    slice     <- dplyr::slice
+recode    <- dplyr::recode;    rename    <- dplyr::rename
+summarise <- dplyr::summarise; summarize <- dplyr::summarize
+arrange   <- dplyr::arrange;   count     <- dplyr::count
+lag       <- dplyr::lag
 
 # =====================================================================
 # LOG
@@ -824,8 +825,8 @@ if (is.na(.wp_src)) {
       "\\begin{tablenotes}[flushleft]", "\\small",
       paste("\\item \\textit{Notes}: Sun--Abraham event-study estimates of the",
             "log hourly wage gap between mothers and fathers, HILDA Waves",
-            "12--24, wage sample. Standard errors are the two sex-specific",
-            "arms combined; the arms are fitted on disjoint persons. Year",
+            "12--24, wage sample. Standard errors combine the event studies",
+            "for women and for men, which are fitted on disjoint persons. Year",
             sprintf("$%d$ is the omitted reference.", WAGE_K_REF)),
       "\\end{tablenotes}", "\\end{threeparttable}", "\\end{table}")
     writeLines(c(
@@ -1367,6 +1368,8 @@ if (!is.null(.sa) && all(c("sex", "outcome", "att", "se") %in% names(.sa))) {
     if (nrow(.sau) == 1L) {
       put("SATrainingPostATTUncond", fmt(.sau$att[1], digits = 4),
           "the same on the unconditional frame, to read against T1_uncond")
+      put("SATrainingPostSEUncond", fmt_plain(.sau$se[1], digits = 4),
+          "its standard error, common weights, the two arms' variances added")
       cat("  unconditional frame: ", fmt(.sau$att[1], digits = 4),
           " against the static -0.120.\n", sep = "")
     }

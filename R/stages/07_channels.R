@@ -1221,20 +1221,27 @@ v7_block("Figures", local({
               v7_series(v7$w_cen, "Censored at a second birth"),
               v7_series(v7$w_age, "With age fixed effects"))
   p1 <- v7_panel(tr, "Paid-time training", c(-8, 9)) +
-    ggtitle("Paid-time training at the workplace, employed, women minus men") +
+    ggtitle("Paid-time training, women minus men") +
     theme(legend.position = "none")
   p2 <- if (is.null(wg)) NULL else v7_panel(wg, "Log hourly wage", c(-8, 9)) +
-    ggtitle("Log hourly wage, wage sample, women minus men")
+    ggtitle("Log hourly wage, women minus men") +
+    guides(linetype = guide_legend(ncol = 1), colour = guide_legend(ncol = 1))
   sp <- v7$sb_pool
   p3 <- if (is.null(sp)) NULL else
     ggplot(sp[sp$k <= 9, ], aes(k, 100 * share)) +
       geom_col(fill = "grey70", width = 0.7) +
       scale_x_continuous(breaks = seq(-8, 8, 2), limits = V7_XLIM) +
       scale_y_continuous(limits = c(0, 100), breaks = c(0, 50, 100)) +
-      labs(x = "Years from first birth", y = "Second child (%)") + v7_theme
+      labs(x = "Years from first birth", y = "Second\nchild (%)") + v7_theme
   parts <- Filter(Negate(is.null), list(p1, p2, p3))
-  hts <- c(3, 3, 1.2)[seq_along(parts)]
-  v7_fig(patchwork::wrap_plots(parts, ncol = 1, heights = hts), "ch_paths.pdf", 7, 8)
+  hts <- c(3, 3, 1.6)[seq_along(parts)]
+  # Drawn at the width it prints in Figure 1, half the text width (about 3.1
+  # inches), so its text prints at 7 to 9 points.
+  fig1 <- patchwork::wrap_plots(parts, ncol = 1, heights = hts) &
+    theme(text = element_text(size = 9), plot.title = element_text(size = 9),
+          legend.key.width = unit(1.4, "lines"), legend.key.height = unit(0.9, "lines"),
+          legend.margin = margin(0, 0, 0, 0))
+  v7_fig(fig1, "ch_paths.pdf", 3.1, 4.5)
 
   # Figure 2: which side moves, all person-waves and censored.
   a <- v7$arms
@@ -1758,7 +1765,7 @@ if (v7_run("T")) v7_block("T: Table 1 on the event-study roster", local({
             "\\cmidrule(lr){3-4}\\cmidrule(lr){6-7}",
             " & men & Before & After & mothers & Before & After \\\\",
             "\\midrule", body, "\\bottomrule", "\\end{tabular*}"),
-          "ch_roster.tex", "the event-study roster before and after the birth")
+          "ch_roster.tex", "the event-study sample before and after the birth")
   # The roster's people, for the text: parents whose first birth the panel
   # observes, by sex, and the never-treated.
   pp <- v7_ev %>% group_by(person_id) %>%

@@ -492,7 +492,7 @@ local({
     "\\toprule",
     " & & \\multicolumn{3}{c}{Observed employed before the birth} & & \\multicolumn{2}{c}{Never-treated, same sex} \\\\",
     "\\cmidrule(lr){3-5}\\cmidrule(l){7-8}",
-    "$k$ & In the fit & At $k=-1$ & Earlier only & Never & Paired & People & Person-waves \\\\",
+    "$k$ & In the fit & At $k=-1$ & Earlier only & Never & Two dates & People & Person-waves \\\\",
     "\\midrule", panel(1, "Mothers"), "\\addlinespace", panel(0, "Fathers"),
     "\\bottomrule", "\\end{tabular*}")
   writeLines(frag, file.path(out, "PH_selection_counts.tex"))
@@ -510,7 +510,7 @@ local({
     graphics::par(cex = 1, mar = c(0, 4.8, 0.3, 1))        # layout() shrinks text in three rows
     graphics::plot.new()
     graphics::legend("left", bty = "n", cex = 0.85, text.col = ink,
-      legend = c("Headline Sun-Abraham path",
+      legend = c("Main Sun-Abraham path",
                  "Headline coefficients on the paired cells and weights",
                  "Paired: parents employed at k = -1 and at k"),
       col = cols, lty = ltys, pch = pchs, lwd = 1.5, seg.len = 2.6)
@@ -539,8 +539,9 @@ local({
     graphics::par(mar = c(4.2, 4.8, 0.4, 1))
     ck <- counts_k[counts_k$k %in% -8:8, ]
     ymax <- max(c(ck$mothers, ck$fathers, 1))
+    # Two lines at the tick-label size: on one line, this short panel clips the label.
     graphics::plot(NA, xlim = c(-8.6, 8.6), ylim = c(0, ymax * 1.08), bty = "n", xaxt = "n",
-                   xlab = "", ylab = "Paired parents")
+                   xlab = "", ylab = "Parents employed\nat both dates", cex.lab = 0.85)
     graphics::title(xlab = "Years from first birth", line = 2.4, col.lab = ink)
     graphics::abline(h = pretty(c(0, ymax)), col = rule, lwd = 0.8)
     graphics::rect(ck$k - 0.36, 0, ck$k - 0.02, ck$mothers, col = "#4D4D4D", border = NA)
