@@ -21,6 +21,7 @@ cran_pkgs <- c(
   lmtest       = "0.9-40",  # coefficient tests
   sandwich     = "3.1-1",   # robust and clustered covariance
   patchwork    = "1.3.2",   # figure composition
+  HonestDiD    = "0.2.8",   # Rambachan-Roth bounds on the wage path (the master)
   DoubleML     = "1.0.2",   # double machine learning (03c, the master)
   mlr3         = "1.2.0",   # learner backend for DoubleML
   mlr3learners = "0.13.0",  # ranger and glmnet learners for mlr3
@@ -29,7 +30,7 @@ cran_pkgs <- c(
   grf          = "2.5.0",   # causal forest (the master)
   lgr          = "0.5.0",   # quietens the mlr3 logger
   haven        = "2.5.5",   # read_dta() for the raw release (loader)
-  digest       = "0.6.37"   # panel fingerprints (loader)
+  digest       = "0.6.37"   # panel fingerprints (loader); two-date checkpoints
 )
 
 repos <- getOption("repos")

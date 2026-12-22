@@ -145,6 +145,7 @@ panels to `run/`. The pipeline then writes derived files under `run/output/`,
 | `run/output/diagnostics/` | 05, robust, couple_clustering, 06, 07, sensitivity, four_states, selection, screen | the appendix tables, the figures and the macros |
 | `run/output/numbers/*.csv` | the master, 05, 07, sensitivity, four_states, selection and other stages | `paper_numbers.tex`, the numbers the text quotes |
 | `run/output/multiple_testing/` | `multiple_testing_v10.R`, run by hand (Section 6) | Table 12 |
+| `run/output/two_dates/` | `HILDA_paired_v10_14/`, run by hand (Section 6) | Tables 13 and 16, and the two-date sentences in Section 5.4 and Online Appendix E.7 and E.8 |
 
 ---
 
@@ -154,9 +155,13 @@ panels to `run/`. The pipeline then writes derived files under `run/output/`,
 
 The reference results were produced with R 4.5.2 on Windows 11 x64 (build
 26100), with fixest 0.14.2. `PACKAGES.R` installs and version-checks the CRAN
-packages: tidyverse, fixest, lmtest, sandwich, patchwork, DoubleML, mlr3,
-mlr3learners, ranger, glmnet, grf, lgr, haven and digest. Synthetic mode also
-ran on Linux with R 4.4.3 and with R 4.3.3, with fixest 0.14.2 in both.
+packages: tidyverse, fixest, lmtest, sandwich, patchwork, HonestDiD, DoubleML,
+mlr3, mlr3learners, ranger, glmnet, grf, lgr, haven and digest. Synthetic mode
+also ran on Linux with R 4.4.3 and with R 4.3.3, with fixest 0.14.2 in both.
+
+HonestDiD supplies the Rambachan-Roth intervals for the wage path in Online
+Appendix G. Without it the master skips them and prints only a note. The four
+numbers they give are then unregistered, and the manuscript does not compile.
 
 ### 4.2 Controlled randomness
 
@@ -164,7 +169,7 @@ The synthetic panel uses its own seed (`SYNTH_SEED`), so a given seed and panel
 size always give the same panel. The pipeline sets its own seeds: the master
 sets `set.seed(42)`, the DML learners in 03c use fixed seeds, and each
 bootstrap sets its seed where it runs. The selection stage's bootstrap uses
-`SEL_SEED`, default 20261215.
+`SEL_SEED`, default 20261215, and the two-date package uses 20261218.
 
 ### 4.3 Memory and runtime
 
@@ -181,8 +186,9 @@ numbers are then missing. 05 took 51 minutes, the master 11, 06 8, the
 selection stage 7 (`SEL_B` sets its 499 replicates) and the employer checks 5.
 The sensitivity stage fits seven models and no bootstrap; it took 4 seconds on
 the synthetic panel and has not yet been timed on the real data.
-Every other timed stage took under a minute; four_states, pre_analysis, the
-Wave 24 check and the multiple-testing step were not timed on the real data. 03c gives its forests one thread
+Every other timed stage took under a minute. There is no recorded time on the
+real data for four_states, pre_analysis, the Wave 24 check, the
+multiple-testing step or the two-date package. 03c gives its forests one thread
 fewer than the machine has cores, up to four, unless `MASTER_HH_THREADS` sets
 the number.
 
@@ -199,6 +205,7 @@ recommended.
 repo-root/
 ├── run_all.R, config.R, PACKAGES.R   entry point, settings and packages
 ├── R/                                the scripts, by role (below)
+├── HILDA_paired_v10_14/              the two-date estimates (Tables 13 and 16)
 ├── tests/                            the check of the synthetic panel
 ├── tools/                            the authors' sync tool
 ├── data/raw/                         the HILDA release goes here (real mode)
@@ -213,6 +220,7 @@ repo-root/
 | `R/exhibits/` | `RUN_FIGURES_PAPER.R`, which draws the figures that 07 and the selection stage do not, and `paper_tables.R`, which writes the remaining table fragments and the macro files and copies every fragment to the paper's folder |
 | `R/checks/` | real-mode steps: the Wave 24 leave check, which reads the raw Wave 24 file, and the two reconciliations, which are the source of some counts the text quotes and assert them on the real data |
 | `R/drivers/` | the authors' real-mode drivers: `clean_session_run.R`, the full build, and `RUN_ALL.R`, which runs named stages and checks each log against the verified run |
+| `HILDA_paired_v10_14/` | the two-date estimates for the four training groups, with a guide (`START_HERE.md`), notes on the estimates and a test. The folder runs from the repository root. It sits outside `R/` because it carries a copy of `sa_common_weights.R`, and `config.R` stops when two scripts under `R/` share a name |
 
 The stages, in run order:
 
@@ -229,11 +237,12 @@ The stages, in run order:
 | couple_clustering | `couple_clustering.R` | couple-robust standard errors |
 | 06 | `06_inference.R` | the couple block bootstrap and the paid-less-own event study |
 | 07 | `07_channels.R` | second births, hours, job stage, leave, the illustrative wage calculation and Table 1 |
-| sensitivity | `sensitivity_checks.R` | the checks of the December 2026 presubmission review: the post-birth average with the birth wave left out, the overlap of the hours weights, and the wage calculation at other returns and with depreciation (Section 5.2, Tables 6, 11 and 19, Online Appendix B.2) |
+| sensitivity | `sensitivity_checks.R` | the checks of the December 2026 presubmission review: the post-birth average with the birth wave left out, the overlap of the hours weights, and the wage calculation at other returns and with depreciation (Section 5.2, Tables 6, 11 and 21, Online Appendix B.2) |
 | four_states | `four_states.R` | Table 3 and the proportional contrast, through `HILDA_four_states.R` and `register_v10_four_states.R` |
 | selection | `employment_selection_checks.R` | who enters the employed-only fit, the paired check and the full-roster outcome (Figure 1(b), Online Appendix E.7 and E.8) |
 | screen | `screen_audit.R` | estimates with and without the experience screen |
 | by hand | `multiple_testing_v10.R` | Table 12: Holm and Romano-Wolf adjusted p-values for six training outcomes. No driver runs it (Section 6) |
+| by hand | `HILDA_paired_v10_14/generate_tables.R` | Tables 13 and 16: the four training groups among workers employed at both dates, their differences from the main estimates on common weights, and adjusted p-values. No driver runs it (Section 6) |
 
 `07_channels.R` runs in blocks, which the top of the script lists. `V7_BLOCKS`
 runs some of them, for example `V7_BLOCKS=S,C,Q`; the other blocks keep the
@@ -261,9 +270,11 @@ As Section 4.3 of the paper says, the four training groups in Table 3, the
 log-odds comparisons, the hours adjustments, the illustrative wage calculation
 in Section 7.2, the employment checks in Online Appendix E.7 and E.8 and the
 analyses in Online Appendix H came later, after the initial estimates had been
-seen. So did the choice of the six comparisons that Table 12 adjusts for
-multiple testing (Online Appendix E.6). Stages 05, 07, four_states and
-selection, and `multiple_testing_v10.R`, were written after that point. The
+seen. So did the two-date estimates for the four groups (Tables 13 and 16) and
+the choice of the six comparisons that Table 12 adjusts for multiple testing
+(Online Appendix E.6). Stages 05, 07, four_states and selection,
+`multiple_testing_v10.R` and the two-date package were written after that
+point. The
 sensitivity stage was written in December 2026, after a presubmission review
 asked for the birth wave to be left out, for overlap diagnostics and for the
 wage calculation at other returns.
@@ -289,7 +300,11 @@ folder the manuscript reads; table fragments go to `run/output/tables/`, and
 `paper_tables.R` copies each finished one to `run/els-cas-templates/tables/`.
 The summary at the end lists each stage as ok, ERROR or absent, and
 `run/run_logs/` holds each stage's log. Table 12 needs one more step, step 3
-of real mode below; `B = 49` is enough on synthetic data.
+of real mode below; `B = 49` is enough on synthetic data. Tables 13 and 16
+cannot be built on synthetic data, because the two-date package accepts only the
+full Release 24 roster. Its code has its own test on an invented panel: run
+`Rscript --vanilla test_synthetic.R` inside `HILDA_paired_v10_14/`. It takes
+under a minute and ends with PASS.
 
 ### Real mode (reproduces the published results)
 
@@ -317,7 +332,30 @@ of real mode below; `B = 49` is enough on synthetic data.
    The output folder must not exist yet. The bootstrap has its own seed
    (20261216) and refits the six outcomes for women and for men in each of
    its 499 samples, so the step is slow; a smaller `B` gives a quick trial.
-4. Two steps look at the LaTeX source, which this repository does not hold.
+4. Run the two-date package, which writes Tables 13 and 16 and the two-date
+   sentences, and which no driver runs. In a new R session, from the repository
+   root:
+
+   ```r
+   source("HILDA_paired_v10_14/generate_tables.R")
+   folder <- "run/output/two_dates/v10_14"
+   files  <- generate_paired_tables(run_dir = folder)
+   review_paired_results(folder)
+   for (d in c("run/output/tables", "run/els-cas-templates/tables"))
+     file.copy(files, d, overwrite = TRUE)
+   ```
+
+   It reads the event roster that 03a wrote, `run/handoff/ev.rds`. A 19-draw
+   pilot must pass 28 checks against published values before the 1,999 draws
+   start. `HILDA_paired_v10_14/START_HERE.md` covers interrupted runs and the
+   review of the output.
+
+   Before another full pass, delete the three hand-run fragments
+   (`multiple_testing_table.tex`, `paired_four.tex` and
+   `paired_multiplicity.tex`) from both tables folders, then repeat steps 3
+   and 4. `clean_session_run.R` stops when it finds a fragment that the pass
+   did not write.
+5. Two steps look at the LaTeX source, which this repository does not hold.
    07 checks the `v7.*` keys that each `Motherhood_training*.tex` beside the
    tables folder uses, and `paper_tables.R` reports the macros that the draft
    named by `MANUSCRIPT` in `00_contract.R` (`Motherhood_training_v9.tex`)
@@ -339,7 +377,7 @@ RUN_STAGES <- c("four_states", "selection"); source("RUN_ALL.R")
 ## 7. Exhibits and the code that produces them
 
 This map follows the current draft, `Motherhood_training_v10.14.tex`. Tables 7
-to 27 and Figures 3 to 6 are in the online appendix. The file column names a
+to 29 and Figures 3 to 6 are in the online appendix. The file column names a
 table fragment in `run/els-cas-templates/tables/` or a figure in
 `run/els-cas-templates/figures/`. "Typed" means that the draft builds the table
 from registered numbers, which `paper_tables.R` writes to `paper_numbers.tex`
@@ -359,15 +397,17 @@ with every other number the text quotes.
 | Table 10, estimates censored at a second birth | `ch_censored` | 07 |
 | Table 11, robustness | typed | master, 05, robust, 06, 07, sensitivity (the birth wave left out) |
 | Table 12, adjusted p-values for the training outcomes | `multiple_testing_table` | `multiple_testing_v10.R`, run by hand (Section 6) |
-| Table 13, employment histories around the birth | typed | 07, blocks L and T; robust (age-window counts, through `paper_tables.R`) |
-| Table 14, who enters the employed-only estimates | `PH_selection_counts` | selection |
-| Table 15, job stage | `ch_job_stage` | 07 |
-| Table 16, which side moves at the birth wave | `tab_which_side` | `paper_tables.R`, from the master |
-| Table 17, paid less own time on the log-odds scale | typed | 07, blocks I and G |
-| Table 18, the hours specifications | typed | master |
-| Table 19, overlap of weekly hours before and after the birth | typed | sensitivity, part O |
-| Table 20, the wage gap around the birth | `wagepath_table` | `paper_tables.R`, from the master |
-| Tables 21 to 27, further analyses of hours, leave and attachment | `PH_appendix_section` and its `PH_` tables | 05, block R16 |
+| Table 13, adjusted p-values for the main and two-date estimates | `paired_multiplicity` | `HILDA_paired_v10_14/`, run by hand (Section 6) |
+| Table 14, employment histories around the birth | typed | 07, blocks L and T; robust (age-window counts, through `paper_tables.R`); selection (parents in a pair with the wave before the birth) |
+| Table 15, who enters the employed-only estimates | `PH_selection_counts` | selection |
+| Table 16, the four training groups among workers employed at both dates | `paired_four` | `HILDA_paired_v10_14/`, run by hand (Section 6) |
+| Table 17, job stage | `ch_job_stage` | 07 |
+| Table 18, which side moves at the birth wave | `tab_which_side` | `paper_tables.R`, from the master |
+| Table 19, paid less own time on the log-odds scale | typed | 07, blocks I and G |
+| Table 20, the hours specifications | typed | master |
+| Table 21, overlap of weekly hours before and after the birth | typed | sensitivity, part O |
+| Table 22, the wage gap around the birth | `wagepath_table` | `paper_tables.R`, from the master |
+| Tables 23 to 29, further analyses of hours, leave and attachment | `PH_appendix_section` and its `PH_` tables | 05, block R16 |
 | Figure 1(a), training and wages around the birth | `ch_paths` | 07 |
 | Figure 1(b), parents employed at both dates | `selection_paths` | selection |
 | Figure 2, wage differences and the illustration | `ch_wage_bound` | 07 |
