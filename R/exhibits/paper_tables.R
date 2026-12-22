@@ -2456,7 +2456,10 @@ if (!is.na(.man) && file.exists(.man)) {
                   "LaTeX", "TeX", "Roman", "Alph", "Huge", "Large",
                   # defined by the LaTeX kernel or the document class
                   "MakeUppercase", "DeclareRobustCommand", "IfFileExists",
-                  "Keywords", "Lambda", "PackageError")
+                  "Keywords", "Lambda", "PackageError",
+                  "PackageWarningNoLine", "NewDocumentCommand",
+                  # defined by the two-date package, in paired_four.tex
+                  "PairedStateTable", "PairedAnyJoint", "PairedWorkSummary")
     .ours <- setdiff(.gap, .tex_own)
     if (length(.ours)) {
       cat("\n  *** THE MANUSCRIPT ASKS FOR ", length(.ours),

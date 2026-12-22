@@ -5,7 +5,7 @@
 # keep the keys of their last run. Everything here is post hoc: it was designed
 # for the revision of December 2026, after the earlier estimates were seen.
 # Blocks: S second births; C the headline censored at a second birth, and the
-# paths that Figures 1 and 2 draw; I the index scale, a stacked logit with
+# paths by sex, by sample and with age effects; I the index scale, a stacked logit with
 # person means; H hours, reweighted to pre-birth hours, with a person
 # bootstrap; J job stage; X the sharpest test (same employer, same hours band,
 # no leave); R the recovery test censored at a second birth; P anticipation,
@@ -389,9 +389,7 @@ v7_block("S: second births", local({
     mutate(had2 = !is.na(s_wave) & s_wave <= wave)
   byk <- obs %>% filter(k >= 0, k <= 10) %>% group_by(k, female) %>%
     summarise(n = dplyr::n(), share = mean(had2), .groups = "drop")
-  byk_pool <- obs %>% filter(k >= 0, k <= 10) %>% group_by(k) %>%
-    summarise(n = dplyr::n(), share = mean(had2), .groups = "drop")
-  v7$sb_byk <- byk; v7$sb_pool <- byk_pool
+  v7$sb_byk <- byk
   wide <- byk %>% mutate(sex = ifelse(female == 1, "mothers", "fathers")) %>%
     select(k, sex, n, share) %>%
     tidyr::pivot_wider(names_from = sex, values_from = c(n, share))
@@ -1184,68 +1182,30 @@ if (v7_run("B")) v7_block("B: validated births, and the censored-estimates table
 v7_fig <- function(p, f, w, h) {
   out <- td_out("figures", f)
   dir.create(dirname(out), showWarnings = FALSE, recursive = TRUE)
-  ggsave(out, p, width = w, height = h)
+  ggsave(out, p, width = w, height = h, device = grDevices::cairo_pdf)   # embeds its fonts
   cat("  wrote ", out, "\n", sep = "")
 }
 v7_theme <- theme_minimal(base_size = 10) +
   theme(panel.grid.minor = element_blank(), legend.position = "bottom",
         legend.title = element_blank(), plot.title = element_text(size = 10))
-V7_LT <- c("All person-waves" = "solid", "Censored at a second birth" = "dashed",
-           "With age fixed effects" = "dotted")
-V7_COL <- c("All person-waves" = "black", "Censored at a second birth" = "grey25",
-            "With age fixed effects" = "grey55")
-V7_XLIM <- c(-8.5, 9.5)
-v7_series <- function(g, lab) if (is.null(g)) NULL else
-  data.frame(event_time = g$path$event_time, gap = g$path$gap, se = g$path$se, series = lab)
-v7_panel <- function(df, ylab, xlim) {
-  df <- df[df$event_time >= xlim[1] & df$event_time <= xlim[2], ]
-  band <- df[df$series == "All person-waves", ]
-  ggplot(df, aes(event_time, gap, linetype = series, colour = series)) +
-    geom_hline(yintercept = 0, colour = "grey60", linewidth = 0.3) +
-    geom_vline(xintercept = -0.5, colour = "grey60", linetype = "dotted", linewidth = 0.3) +
-    geom_ribbon(data = band, aes(ymin = gap - 1.96 * se, ymax = gap + 1.96 * se),
-                fill = "grey85", colour = NA, alpha = 0.8, show.legend = FALSE) +
-    geom_line(linewidth = 0.6) + geom_point(data = band, size = 1.1, show.legend = FALSE) +
-    scale_linetype_manual(values = V7_LT) + scale_colour_manual(values = V7_COL) +
-    scale_x_continuous(breaks = seq(-8, 8, 2), limits = V7_XLIM) +
-    labs(x = NULL, y = ylab) + v7_theme
+# Every line is the change from k = -1, where it is zero by construction. The
+# fits leave that year out, so v7_ref() puts it back for each series. Without
+# it a line runs straight from k = -2 to k = 0, and the change seems to start
+# before the birth. identification_checks.R draws the training and wage paths.
+v7_ref <- function(d, by, y) {
+  r <- unique(d[by]); r$event_time <- -1; r[[y]] <- 0; r$se <- 0
+  d <- rbind(d[d$event_time != -1, names(r)], r)
+  d[do.call(order, d[c(by, "event_time")]), ]
+}
+v7_minus <- function(x) {                       # a true minus sign on the axes
+  out <- format(x, trim = TRUE, justify = "left"); out[is.na(x)] <- NA
+  gsub("-", "\u2212", out, fixed = TRUE)
 }
 v7_block("Figures", local({
-  if (!requireNamespace("patchwork", quietly = TRUE)) stop("patchwork is not installed")
-  # Figure 1: training (workplace) and wages, all person-waves, censored,
-  # and with age effects, over a strip with the share who had a second child.
-  tr <- rbind(v7_series(v7$p_unc, "All person-waves"),
-              v7_series(v7$p_cen, "Censored at a second birth"),
-              v7_series(v7$p_age, "With age fixed effects"))
-  wg <- rbind(v7_series(v7$w_unc, "All person-waves"),
-              v7_series(v7$w_cen, "Censored at a second birth"),
-              v7_series(v7$w_age, "With age fixed effects"))
-  p1 <- v7_panel(tr, "Paid-time training", c(-8, 9)) +
-    ggtitle("Paid-time training, women minus men") +
-    theme(legend.position = "none")
-  p2 <- if (is.null(wg)) NULL else v7_panel(wg, "Log hourly wage", c(-8, 9)) +
-    ggtitle("Log hourly wage, women minus men") +
-    guides(linetype = guide_legend(ncol = 1), colour = guide_legend(ncol = 1))
-  sp <- v7$sb_pool
-  p3 <- if (is.null(sp)) NULL else
-    ggplot(sp[sp$k <= 9, ], aes(k, 100 * share)) +
-      geom_col(fill = "grey70", width = 0.7) +
-      scale_x_continuous(breaks = seq(-8, 8, 2), limits = V7_XLIM) +
-      scale_y_continuous(limits = c(0, 100), breaks = c(0, 50, 100)) +
-      labs(x = "Years from first birth", y = "Second\nchild (%)") + v7_theme
-  parts <- Filter(Negate(is.null), list(p1, p2, p3))
-  hts <- c(3, 3, 1.6)[seq_along(parts)]
-  # Drawn at the width it prints in Figure 1, half the text width (about 3.1
-  # inches), so its text prints at 7 to 9 points.
-  fig1 <- patchwork::wrap_plots(parts, ncol = 1, heights = hts) &
-    theme(text = element_text(size = 9), plot.title = element_text(size = 9),
-          legend.key.width = unit(1.4, "lines"), legend.key.height = unit(0.9, "lines"),
-          legend.margin = margin(0, 0, 0, 0))
-  v7_fig(fig1, "ch_paths.pdf", 3.1, 4.5)
-
-  # Figure 2: which side moves, all person-waves and censored.
+  # Which side moves, all person-waves and censored.
   a <- v7$arms
   if (!is.null(a)) {
+    a <- v7_ref(a, c("sex", "sample"), "est")
     p <- ggplot(a, aes(event_time, est, colour = sex, linetype = sample)) +
       geom_hline(yintercept = 0, colour = "grey60", linewidth = 0.3) +
       geom_vline(xintercept = -0.5, colour = "grey60", linetype = "dotted", linewidth = 0.3) +
@@ -1259,7 +1219,8 @@ v7_block("Figures", local({
                                    "Fathers vs childless men" = "#a04000")) +
       scale_linetype_manual(values = c("All person-waves" = "solid",
                                        "Censored at a second birth" = "dashed")) +
-      scale_x_continuous(breaks = seq(-8, 10, 2)) +
+      scale_x_continuous(breaks = seq(-8, 10, 2), labels = v7_minus) +
+      scale_y_continuous(labels = v7_minus) +
       labs(x = "Years from first birth", y = "Change in paid-time training") +
       v7_theme + guides(colour = guide_legend(nrow = 2), linetype = guide_legend(nrow = 2))
     v7_fig(p, "ch_which_side.pdf", 7, 4.5)
@@ -1269,15 +1230,16 @@ v7_block("Figures", local({
   jp <- v7$job_paths
   if (!is.null(jp)) {
     jp$outcome <- factor(jp$outcome, levels = unique(jp$outcome))
-    jp <- jp[jp$event_time >= -8 & jp$event_time <= 9, ]
+    jp <- v7_ref(jp[jp$event_time >= -8 & jp$event_time <= 9, ], "outcome", "gap")
     p <- ggplot(jp, aes(event_time, gap)) +
       geom_hline(yintercept = 0, colour = "grey60", linewidth = 0.3) +
       geom_vline(xintercept = -0.5, colour = "grey60", linetype = "dotted", linewidth = 0.3) +
       geom_ribbon(aes(ymin = gap - 1.96 * se, ymax = gap + 1.96 * se), fill = "grey85") +
       geom_line(linewidth = 0.6) + geom_point(size = 1) +
       facet_wrap(~outcome, ncol = 1, scales = "free_y") +
-      scale_x_continuous(breaks = seq(-8, 10, 2)) +
-      labs(x = "Years from first birth", y = "Women minus men") + v7_theme
+      scale_x_continuous(breaks = seq(-8, 10, 2), labels = v7_minus) +
+      scale_y_continuous(labels = v7_minus) +
+      labs(x = "Years from first birth", y = "Mothers minus fathers") + v7_theme
     v7_fig(p, "ch_job_outcomes.pdf", 7, 7)
   }
 
@@ -1296,8 +1258,8 @@ v7_block("Figures", local({
                                      "Estimated wage gap" = "black")) +
       scale_fill_manual(values = c("Implied by missed paid-time training" = "#1f4e79",
                                    "Estimated wage gap" = "grey40")) +
-      scale_x_continuous(breaks = 0:10) +
-      labs(x = "Years from first birth", y = "Women minus men, log hourly wage") + v7_theme
+      scale_x_continuous(breaks = 0:10) + scale_y_continuous(labels = v7_minus) +
+      labs(x = "Years from first birth", y = "Mothers minus fathers, log hourly wage") + v7_theme
     v7_fig(p, "ch_wage_bound.pdf", 7, 4)
   }
 }))

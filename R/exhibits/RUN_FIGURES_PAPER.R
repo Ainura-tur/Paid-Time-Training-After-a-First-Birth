@@ -675,12 +675,16 @@ if (nzchar(.fc_withheld)) {
       cat("  *** ", .fc_x[1], " is \"", .fc_x[2], "\", so paper_tables.R leaves it ",
           "\\tofill.\n", sep = "")
 
+  # The path is the change from k = -1, so the line passes through zero there.
+  # Without that year it would run straight from k = -2 to k = 0.
+  .fc <- rbind(.fc[c("k", "est", "se")], data.frame(k = -1L, est = 0, se = 0))
+  .fc <- .fc[order(.fc$k), ]
+  .fc_minus <- function(x) gsub("-", "\u2212", format(x, trim = TRUE), fixed = TRUE)
   .fc$lo    <- .fc$est - 1.96 * .fc$se
   .fc$hi    <- .fc$est + 1.96 * .fc$se
   .fc$panel <- FC_PANEL
-  # A ONE-PANEL FACET, for the strip. It names the outcome the way the
-  # ordering figure's strips do, so the y axis can read "Women - men" there
-  # and here.
+  # A ONE-PANEL FACET, for the strip, which names the outcome. The y axis names
+  # the difference, as in the other event studies.
   p <- ggplot(.fc, aes(k, est)) +
     geom_hline(yintercept = 0, linewidth = 0.3, colour = "grey40") +
     geom_vline(xintercept = -0.5, linetype = 3, linewidth = 0.3) +
@@ -689,13 +693,14 @@ if (nzchar(.fc_withheld)) {
     geom_line(colour = FC_COL, linewidth = 0.7) +
     geom_point(colour = FC_COL, size = 1.5) +
     facet_wrap(~ panel) +
-    scale_x_continuous(breaks = seq(FIG_K_LO, FIG_K_HI, 2)) +
+    scale_x_continuous(breaks = seq(FIG_K_LO, FIG_K_HI, 2), labels = .fc_minus) +
+    scale_y_continuous(labels = .fc_minus) +
     # The axis is the shared window even when an edge horizon is missing.
     coord_cartesian(xlim = c(FIG_K_LO, FIG_K_HI)) +
-    labs(x = "Years from first birth", y = "Women \u2212 men",
+    labs(x = "Years from first birth", y = "Mothers minus fathers",
          title = "The financing contrast around first birth",
          subtitle = .wrap(sprintf(paste(
-           "Women minus men, paid-time less own-time training at the",
+           "Mothers minus fathers, paid-time less own-time training at the",
            "workplace, on employed person-waves that report both. Post-birth",
            "average %+.3f (SE %.3f); the joint test that the leads from k = %s",
            "to %s are zero gives p = %.3f. The contrast is significant %s."),
@@ -725,7 +730,8 @@ if (nzchar(.fc_withheld)) {
 })
 rm(list = intersect(c(".fc", ".fc_raw", ".fc_pf", ".fc_sf", ".fc_sum", ".fc_val",
                       ".fc_gate", ".fc_miss", ".fc_rat", ".fc_over", ".fc_run",
-                      ".fc_ns", ".fc_ld", ".fc_a", ".fc_s", ".fc_p", ".fc_x"),
+                      ".fc_ns", ".fc_ld", ".fc_a", ".fc_s", ".fc_p", ".fc_x",
+                      ".fc_minus"),
                     ls(all.names = TRUE)))
 
 # =============================================================================
