@@ -8,7 +8,7 @@
 #   O  overlap of the hours weights behind the reweighted rows of Table 5:
 #      smallest and largest weight, effective sample size, zero and capped
 #      weights, and mean usual hours before and after the birth (Section 6.1,
-#      Online Appendix Table 19);
+#      Online Appendix Table 21);
 #   W  the illustrative wage calculation at other returns and with annual
 #      depreciation (Section 7.2, Table 6).
 # Everything here is post hoc. The frame, the Sun-Abraham estimator, the static

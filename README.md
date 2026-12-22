@@ -154,9 +154,13 @@ panels to `run/`. The pipeline then writes derived files under `run/output/`,
 
 The reference results were produced with R 4.5.2 on Windows 11 x64 (build
 26100), with fixest 0.14.2. `PACKAGES.R` installs and version-checks the CRAN
-packages: tidyverse, fixest, lmtest, sandwich, patchwork, DoubleML, mlr3,
-mlr3learners, ranger, glmnet, grf, lgr, haven and digest. Synthetic mode also
-ran on Linux with R 4.4.3 and with R 4.3.3, with fixest 0.14.2 in both.
+packages: tidyverse, fixest, lmtest, sandwich, patchwork, HonestDiD, DoubleML,
+mlr3, mlr3learners, ranger, glmnet, grf, lgr, haven and digest. Synthetic mode
+also ran on Linux with R 4.4.3 and with R 4.3.3, with fixest 0.14.2 in both.
+
+HonestDiD supplies the Rambachan-Roth intervals for the wage path in Online
+Appendix G. Without it the master skips them and prints only a note. The four
+numbers they give are then unregistered, and the manuscript does not compile.
 
 ### 4.2 Controlled randomness
 
@@ -229,7 +233,7 @@ The stages, in run order:
 | couple_clustering | `couple_clustering.R` | couple-robust standard errors |
 | 06 | `06_inference.R` | the couple block bootstrap and the paid-less-own event study |
 | 07 | `07_channels.R` | second births, hours, job stage, leave, the illustrative wage calculation and Table 1 |
-| sensitivity | `sensitivity_checks.R` | the checks of the December 2026 presubmission review: the post-birth average with the birth wave left out, the overlap of the hours weights, and the wage calculation at other returns and with depreciation (Section 5.2, Tables 6, 11 and 19, Online Appendix B.2) |
+| sensitivity | `sensitivity_checks.R` | the checks of the December 2026 presubmission review: the post-birth average with the birth wave left out, the overlap of the hours weights, and the wage calculation at other returns and with depreciation (Section 5.2, Tables 6, 11 and 21, Online Appendix B.2) |
 | four_states | `four_states.R` | Table 3 and the proportional contrast, through `HILDA_four_states.R` and `register_v10_four_states.R` |
 | selection | `employment_selection_checks.R` | who enters the employed-only fit, the paired check and the full-roster outcome (Figure 1(b), Online Appendix E.7 and E.8) |
 | screen | `screen_audit.R` | estimates with and without the experience screen |
@@ -339,7 +343,7 @@ RUN_STAGES <- c("four_states", "selection"); source("RUN_ALL.R")
 ## 7. Exhibits and the code that produces them
 
 This map follows the current draft, `Motherhood_training_v10.14.tex`. Tables 7
-to 27 and Figures 3 to 6 are in the online appendix. The file column names a
+to 29 and Figures 3 to 6 are in the online appendix. The file column names a
 table fragment in `run/els-cas-templates/tables/` or a figure in
 `run/els-cas-templates/figures/`. "Typed" means that the draft builds the table
 from registered numbers, which `paper_tables.R` writes to `paper_numbers.tex`
@@ -359,15 +363,17 @@ with every other number the text quotes.
 | Table 10, estimates censored at a second birth | `ch_censored` | 07 |
 | Table 11, robustness | typed | master, 05, robust, 06, 07, sensitivity (the birth wave left out) |
 | Table 12, adjusted p-values for the training outcomes | `multiple_testing_table` | `multiple_testing_v10.R`, run by hand (Section 6) |
-| Table 13, employment histories around the birth | typed | 07, blocks L and T; robust (age-window counts, through `paper_tables.R`) |
-| Table 14, who enters the employed-only estimates | `PH_selection_counts` | selection |
-| Table 15, job stage | `ch_job_stage` | 07 |
-| Table 16, which side moves at the birth wave | `tab_which_side` | `paper_tables.R`, from the master |
-| Table 17, paid less own time on the log-odds scale | typed | 07, blocks I and G |
-| Table 18, the hours specifications | typed | master |
-| Table 19, overlap of weekly hours before and after the birth | typed | sensitivity, part O |
-| Table 20, the wage gap around the birth | `wagepath_table` | `paper_tables.R`, from the master |
-| Tables 21 to 27, further analyses of hours, leave and attachment | `PH_appendix_section` and its `PH_` tables | 05, block R16 |
+| Table 13, adjusted p-values for the main and two-date estimates | `paired_multiplicity` | the two-date package, run by hand (Section 6) |
+| Table 14, employment histories around the birth | typed | 07, blocks L and T; robust (age-window counts, through `paper_tables.R`); selection (parents in a pair with the wave before the birth) |
+| Table 15, who enters the employed-only estimates | `PH_selection_counts` | selection |
+| Table 16, the four training groups among workers employed at both dates | `paired_four` | the two-date package, run by hand (Section 6) |
+| Table 17, job stage | `ch_job_stage` | 07 |
+| Table 18, which side moves at the birth wave | `tab_which_side` | `paper_tables.R`, from the master |
+| Table 19, paid less own time on the log-odds scale | typed | 07, blocks I and G |
+| Table 20, the hours specifications | typed | master |
+| Table 21, overlap of weekly hours before and after the birth | typed | sensitivity, part O |
+| Table 22, the wage gap around the birth | `wagepath_table` | `paper_tables.R`, from the master |
+| Tables 23 to 29, further analyses of hours, leave and attachment | `PH_appendix_section` and its `PH_` tables | 05, block R16 |
 | Figure 1(a), training and wages around the birth | `ch_paths` | 07 |
 | Figure 1(b), parents employed at both dates | `selection_paths` | selection |
 | Figure 2, wage differences and the illustration | `ch_wage_bound` | 07 |
