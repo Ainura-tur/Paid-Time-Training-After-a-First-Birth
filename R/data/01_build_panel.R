@@ -7292,11 +7292,13 @@ if (!is.null(.emp) &&
                   .r_obs_non, TRAINING_STRUCTURAL_ZERO_MAX))
     }
     cat(sprintf(paste0("  Either way the mix is not constant: a mother ",
-                       "employed at k = -1 is\n  asked with probability ",
-                       "one and the same mother out of work at\n  k = 0 ",
-                       "with probability %.3f, so her outcome changes from ",
-                       "an\n  answer to an assumption at the wave the ",
-                       "event study reads it.\n"), .a_non))
+                       "employed at k = -1 is\n  asked, and she may not be ",
+                       "once she is out of work at k = 0, so her\n  outcome ",
+                       "can change from an answer to an assumption at the ",
+                       "wave the\n  event study reads it. The share asked, ",
+                       "%.3f, is over all person-waves\n  out of work. It is ",
+                       "not the share among mothers at k = 0, which\n  ",
+                       "check_text_numbers.R computes.\n"), .a_non))
     warning(BUILD_TAG, ": the training module is employment-routed (",
             sprintf("%.1f%% vs %.1f%%", 100 * .a_emp, 100 * .a_non),
             "). An unconditional specification on jttpewt_any reads ",

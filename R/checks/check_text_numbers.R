@@ -23,7 +23,9 @@
 # so that it shows which code the outputs lie beside.
 #
 # Inputs: the frame and the event roster (td_frame(), td_get("ev")), and files in
-#   output/. TWO_DATES can name the run folder of the two-date package.
+#   output/. TWO_DATES can name the run folder of the two-date package. Where no
+#   run folder is found, the script reads paired_four.tex, the table that the
+#   package wrote for the paper.
 # Outputs: output/diagnostics/text_numbers/text_numbers_against_the_run.csv and a
 #   log. Both hold aggregates only, and a count of one to four prints as <5.
 # The work runs inside local(), so nothing stays in the session.
@@ -80,13 +82,27 @@ local({
              "counts_by_horizon.csv")
     x[x$female == sx & x$k == 0, ]
   }
+  # The two-date package's CSV file if its run folder is here. Otherwise the table
+  # that the package wrote for the paper (Table 19), with the same numbers to two
+  # decimals.
   two_dates <- function(y, col) {
     named <- Sys.getenv("TWO_DATES")
     f <- if (nzchar(named)) file.path(named, "final", "comparison_pp.csv") else
       newest(Sys.glob(file.path(PROJ_ROOT, c("output/two_dates/*", "output/*", "HILDA_paired*", "HILDA_paired*/*"),
                                 "final", "comparison_pp.csv")))
-    x <- tab(f, "comparison_pp.csv from the two-date package; TWO_DATES can name its run folder")
-    x[x$outcome == y, col]
+    if (nzchar(named) || length(f)) {
+      x <- tab(f, "comparison_pp.csv in the folder that TWO_DATES names")
+      return(x[x$outcome == y, col])
+    }
+    f <- newest(file.path(c(td_out("tables"), get0("PAPER_TABLES", ifnotfound = td_out("tables"))), "paired_four.tex"))
+    if (!length(f)) stop("neither comparison_pp.csv nor paired_four.tex from the two-date package", call. = FALSE)
+    x <- readLines(f, warn = FALSE)
+    x <- x[startsWith(x, c(own_only = "Own time only &", own = "Own-time training &")[[y]])]
+    v <- num(unlist(regmatches(x, gregexpr("[-+]?[0-9]+[.][0-9]+", x))))
+    if (length(v) != 8L) stop("paired_four.tex holds no such row", call. = FALSE)
+    used <<- union(used, f)
+    v[match(col, paste0(c("main", "aligned", rep(c("paired", "aligned_minus_paired"), each = 3)),
+                        c("_estimate", "_estimate", rep(c("_estimate", "_lo", "_hi"), 2))))]
   }
   # A registered number, from whichever stage wrote it last.
   key <- function(k) {
@@ -113,11 +129,13 @@ local({
     if (v %in% names(ev)) ev[[v]] <- num(ev[[v]])
   cat("  event-study sample: ", format(nrow(ev), big.mark = ","), " person-waves, ",
       format(n_distinct(ev$person_id), big.mark = ","), " people\n", sep = "")
-  fr <- td_frame(need_cols = c("person_id", "wave", "female", "ever_parent", "age", "partner_id"),
+  fr <- td_frame(need_cols = c("person_id", "wave", "female", "ever_parent", "age", "partner_id",
+                               "employed", "training_module_asked"),
                  context = "check_text_numbers.R")
   fr <- data.frame(person_id = as.character(fr$person_id), wave = num(fr$wave), female = num(fr$female),
                    ever_parent = num(fr$ever_parent), age = num(fr$age),
-                   partner_id = as.character(fr$partner_id), stringsAsFactors = FALSE)
+                   partner_id = as.character(fr$partner_id), employed = num(fr$employed),
+                   asked = num(fr$training_module_asked), stringsAsFactors = FALSE)
 
   # Age at the first interview in the panel, for people who are parents by then
   # and for people whose first birth the panel observes.
@@ -182,9 +200,11 @@ local({
   check("C.4", "own-time incidence, Wave 24", s, 0.046, own(24), 3)
   check("C.4", "employed person-waves not asked", "All but eight employed person-waves were asked.", 8,
         sum(coverage()$gap_emp), n = TRUE)
-  check("C.3", "share asked, mothers out of work, birth wave",
-        "a mother out of work at the birth wave is asked with probability 0.325", 0.325,
-        mean(ev$training_module_asked[out_of_work] %in% 1), 3)
+  s <- "Of the mothers out of work at the birth wave, 70.9 percent were asked, against 32.5 percent of all person-waves out of work."
+  check("C.3", "mothers out of work at the birth wave, asked (%)", s, 70.9,
+        100 * mean(ev$training_module_asked[out_of_work] %in% 1), 1)
+  check("C.3", "all person-waves out of work, asked (%)", s, 32.5,
+        100 * mean(fr$asked[fr$employed %in% 0] %in% 1), 1)
 
   s <- "falls from 9.3 percentage points in the wave before birth to 0.4 points in the birth wave"
   gap <- function(k) { p <- profile(); p <- p[p$k == k, ]; p$rate_1 - p$rate_0 }
@@ -299,6 +319,11 @@ local({
   check("C.5", "  their share of the weight (%)", s, 41, wave7(c(q, 2)))
   check("C.5", paste0(w7, "new less old cohorts"), s, 0.050, wave7("new less old cohorts"), 3)
   check("C.5", "  its standard error", s, 0.040, wave7(c("new less old cohorts", 1)), 3)
+  s <- "Without Wave~11 it gives $p = 0.83$, and the average is $-0.077$ (SE 0.021)."
+  q <- "average without Wave 11 and without births in Wave 12"
+  check("C.5", paste0(w7, "without Wave 11"), s, -0.077, wave7(q), 3)
+  check("C.5", "  its standard error", s, 0.021, wave7(c(q, 1)), 3)
+  check("C.5", "  joint test of the leads, p", s, 0.83, wave7(c(q, 2)), 2)
   check("C.5", paste0(w7, "top-up sample never asked (%)"),
         "Sixty-three percent of the employed respondents first interviewed in that wave were never asked the module", 63,
         wave7("employed and first seen in Wave 11, never asked the module (%)"))

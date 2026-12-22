@@ -244,7 +244,8 @@ STAGES <- list(
 
   # THE PANEL FROM WAVE 7: the numbers in Online Appendix C.5 and the row "Panel
   # from Wave 7" of Table 14, which the paper types. The first run builds a second
-  # panel from the raw release; later runs use that file again. Not yet timed.
+  # panel from the raw release, which has not been timed; later runs use that file
+  # again and took 15 seconds on the real data.
   list(id = "wave7", script = "wave7_panel.R", mins = 2, slow = TRUE,
        log = "^wave7_panel_",
        expect = list(

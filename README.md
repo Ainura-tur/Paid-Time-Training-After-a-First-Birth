@@ -191,17 +191,18 @@ samples of people and their intervals must agree.
 On the real data, 03c's twenty DML arms took 103 and 110 minutes in two runs,
 with the forests on four threads. Stage 07 took 111 minutes, 109 of them in
 block Q's person bootstrap of 199 replicates; `V7_Q_BOOT_B=0` skips it, and its
-numbers are then missing. 05 took 51 minutes, the master 11, 06 8, the selection
-stage 7 (`SEL_B` sets its 499 replicates) and the employer checks 5. The
-net_participation stage took 12 minutes (`NPC_B` sets its 199 replicates) and
-the identification stage 19 seconds. The sensitivity stage fits seven models and
-no bootstrap; it took 4 seconds on the synthetic panel and has not yet been
-timed on the real data. Every other timed stage took under a minute. There is no
-recorded time on the real data for four_states, pre_analysis, wave7, the Wave 24
-check, the multiple-testing step or the two-date package. The first run of wave7
-builds a second panel from eighteen waves of the raw release; later runs use it
-again. 03c gives its forests one thread fewer than the machine has cores, up to
-four, unless `MASTER_HH_THREADS` sets the number.
+numbers are then missing. 05 took 51 minutes, the master 11, 06 8, the
+selection stage 7 (`SEL_B` sets its 499 replicates) and the employer checks 5.
+The net_participation stage took 12 minutes (`NPC_B` sets its 199 replicates)
+and the identification stage 19 seconds. The sensitivity stage fits seven
+models and no bootstrap; it took 4 seconds on the synthetic panel and has not
+yet been timed on the real data. The first run of wave7 builds a second panel
+from eighteen waves of the raw release, which has not been timed; later runs
+use that panel again and took 15 seconds. Every other timed stage took under a
+minute. There is no recorded time on the real data for four_states,
+pre_analysis, the Wave 24 check, the multiple-testing step or the two-date
+package. 03c gives its forests one thread fewer than the machine has cores, up
+to four, unless `MASTER_HH_THREADS` sets the number.
 
 Peak memory on the real data was not recorded. In a synthetic run it was about
 4 GB, in the master. The real panel has about three times as many person-waves
@@ -393,7 +394,7 @@ under a minute and ends with PASS.
 6. Two steps look at the LaTeX source, which this repository does not hold.
    07 checks the `v7.*` keys that each `Motherhood_training*.tex` beside the
    tables folder uses, and `paper_tables.R` reports the macros that the draft
-   named by `MANUSCRIPT` in `00_contract.R` (`Motherhood_training_v10.22.tex`)
+   named by `MANUSCRIPT` in `00_contract.R` (`Motherhood_training_v10.23.tex`)
    uses but no stage wrote. Without the source both say so and go on. The text
    checks at the end of 07 test the readings of the v9 text and have not been
    updated for the current draft. None of these steps produces an exhibit.
@@ -412,7 +413,7 @@ RUN_STAGES <- c("four_states", "selection"); source("RUN_ALL.R")
 
 ## 7. Exhibits and the code that produces them
 
-This map follows the current draft, `Motherhood_training_v10.22.tex`. Table 6 is
+This map follows the current draft, `Motherhood_training_v10.23.tex`. Table 6 is
 in Appendix A. Tables 7 to 35 and Figures 2 to 8 are in the online appendix. The
 file column names a table fragment in `run/els-cas-templates/tables/` or a figure
 in `run/els-cas-templates/figures/`. "Typed" means that the draft builds the table

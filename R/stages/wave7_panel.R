@@ -27,12 +27,13 @@
 # are already parents when it starts. Both groups come from one fit, so their
 # difference has an exact standard error.
 #
-# TWO CHECKS ON WAVE 11 are printed but are not in the paper. Most of the top-up
-# sample that joined in Wave 11 was never asked the training module, and a person
-# never asked is coded as no training. The first check leaves those person-waves
-# out. The second leaves out Wave 11. It must then also leave out parents with a
-# first birth in Wave 12: Wave 11 is their reference year, and without it their
-# coefficients are not defined, although the software still prints some.
+# TWO CHECKS ON WAVE 11. Most of the top-up sample that joined in Wave 11 was
+# never asked the training module, and a person never asked is coded as no
+# training. The first check leaves those person-waves out; the paper does not
+# quote it. The second leaves out Wave 11, and Online Appendix C.5 reports it. It
+# must also leave out parents with a first birth in Wave 12: Wave 11 is their
+# reference year, and without it their coefficients are not defined, although the
+# software still prints some.
 #
 # Inputs: the frame (td_frame()), and the raw release when the panel has to be
 #   built (HILDA_DATA_DIR, as the loader reads it).
@@ -74,13 +75,14 @@ local({
   FIRST_OLD <- 13                     # the main panel's first birth cohort
   TOPUP <- 11                         # the wave of HILDA's top-up sample
 
-  # The numbers as the paper prints them (v10.22), with their decimals.
+  # The numbers as the paper prints them (v10.23), with their decimals.
   PAPER <- list(
     static_est = c(-0.107, 3), static_se = c(0.013, 3),
     sa_est     = c(-0.075, 3), sa_se     = c(0.020, 3), leads_p = c(0.23, 2),
     old_est    = c(-0.095, 3),
     new_est    = c(-0.046, 3), new_se    = c(0.035, 3), new_weight = c(41, 0),
     diff_est   = c( 0.050, 3), diff_se   = c(0.040, 3),
+    no11_est   = c(-0.077, 3), no11_se   = c(0.021, 3), no11_p = c(0.83, 2),
     never_asked = c(63, 0))
   LABEL <- c(
     static_est = "static estimate, employed", static_se = "  its standard error",
@@ -90,6 +92,8 @@ local({
     new_est = "Sun-Abraham average, births in Waves 8 to 12", new_se = "  its standard error",
     new_weight = "  their share of the post-birth weight (%)",
     diff_est = "new less old cohorts", diff_se = "  its standard error",
+    no11_est = "average without Wave 11 and without births in Wave 12",
+    no11_se = "  its standard error", no11_p = "  joint test of the leads, p",
     never_asked = "employed and first seen in Wave 11, never asked the module (%)")
 
   # ------------------------------------------------------------- the panel
@@ -255,12 +259,13 @@ local({
     old_est = old$est,
     new_est = new$est, new_se = se_of(r07, new$aw, new$am), new_weight = 100 * new$share,
     diff_est = new$est - old$est, diff_se = se_of(r07, new$aw - old$aw, new$am - old$am),
+    no11_est = r11$all$post[["est"]], no11_se = r11$all$post[["se"]], no11_p = leads_p(r11),
     never_asked = 100 * mean(ev07$training_module_asked[first11] == 0))
   cat(sprintf("  parents with a first birth: %s, against %s on the main panel (%+.0f percent)\n",
               big(treated(ev07)), big(treated(ev12)), 100 * (treated(ev07) / treated(ev12) - 1)))
 
-  # ------------------------------------------------- Wave 11, not in the paper
-  rule("Two checks on Wave 11, not in the paper")
+  # ------------------------------------------------------ two checks on Wave 11
+  rule("Two checks on Wave 11")
   na <- average(asked, cohorts[cohorts < FIRST_OLD])
   cat(sprintf("  people never asked the module left out: %+.4f (SE %.4f), leads p = %.3f\n",
               asked$all$post[["est"]], asked$all$post[["se"]], leads_p(asked)))
