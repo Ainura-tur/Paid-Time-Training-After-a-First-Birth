@@ -4,13 +4,13 @@
 #   T  timing: the Sun-Abraham post-birth average with the birth wave left out
 #      (k >= 1), for paid-time training and for the shares reporting paid time
 #      only and neither, and the static difference-in-differences without
-#      birth-wave person-waves (Section 5.2, Online Appendix B.2, Table 11);
+#      birth-wave person-waves (Section 5.2, Tables 3, 12 and 14);
 #   O  overlap of the hours weights behind the reweighted rows of Table 5:
 #      smallest and largest weight, effective sample size, zero and capped
 #      weights, and mean usual hours before and after the birth (Section 6.1,
-#      Online Appendix Table 21);
+#      Online Appendix Table 26);
 #   W  the illustrative wage calculation at other returns and with annual
-#      depreciation (Section 7.2, Table 6).
+#      depreciation (Section 6.3, Online Appendix Table 28).
 # Everything here is post hoc. The frame, the Sun-Abraham estimator, the static
 # estimator, the hours weights and the return regression are copied from
 # 07_channels.R (its section 0, v7_sa, v7_gap, v7_did, v7_dfl_band and block W),

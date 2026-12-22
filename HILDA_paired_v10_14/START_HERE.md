@@ -1,6 +1,6 @@
 # Two-date estimates for the four training groups
 
-This folder writes Online Appendix Tables 13 and 16, and the two-date sentences in Section 5.4 and Online Appendix E.7 and E.8. It holds R source, documentation and an invented test panel. It holds no HILDA records. `README.md` describes the estimates, the inference and every output file.
+This folder writes Online Appendix Tables 16 and 19, and the two-date sentences in Online Appendix E.8 and E.9. It holds R source, documentation and an invented test panel. It holds no HILDA records. `README.md` describes the estimates, the inference and every output file.
 
 Run it inside the approved HILDA environment, after the real-mode run in Section 6 of the main README.
 
@@ -50,12 +50,12 @@ for (d in c("run/output/tables", "run/els-cas-templates/tables"))
   file.copy(files, d, overwrite = TRUE)
 ```
 
-- `paired_four.tex` holds the two-date paragraph in Section 5.4, the joint outcome for workplace training in paid or own time in Online Appendix E.7, and the joint tests and Table 16 in E.8. It also defines a sentence for the Conclusion. The current draft types those numbers instead, rounded to one decimal.
-- `paired_multiplicity.tex` holds Table 13 and its paragraph in Online Appendix E.6.
+- `paired_four.tex` holds the joint outcome for workplace training in paid or own time in Online Appendix E.8, and the joint tests, Table 19 and the two-date paragraph in E.9. It also defines a sentence for the Conclusion, which the current draft does not use.
+- `paired_multiplicity.tex` holds Table 16 and its paragraph in Online Appendix E.7. The net_participation stage takes the two-date estimate for any workplace training from its Panel B, so run that stage next (step 5 of Section 6 in the main README). The text and Table 4 quote that estimate.
 
-Section 5.4 also has one typed sentence, on all own-time training, with numbers from Table 16. If the run is ever redone, update the typed numbers in both places.
+Online Appendix E.9 also has one typed sentence, on all own-time training, with numbers from Table 19. If the run is ever redone, update them there.
 
-Compile the paper until the cross-references settle, and confirm that Table 16 matches the review printout. Keep the roster, CSV files, checkpoints and logs inside the authorised environment. The paper compiles without either file, using its existing results and scope statements.
+Compile the paper until the cross-references settle, and confirm that Table 19 matches the review printout. Keep the roster, CSV files, checkpoints and logs inside the authorised environment. The paper compiles without either file, using its existing results and scope statements.
 
 ## Rewriting the tables from a finished run
 

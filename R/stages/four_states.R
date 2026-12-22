@@ -1,5 +1,5 @@
 # four_states.R
-# Stage four_states: Table 3 and the proportional contrast in Section 5.3.
+# Stage four_states: Table 2, and the proportional contrast in Online Appendix F.8.
 # Each employed person-wave belongs to one of four annual groups of workplace
 # training: paid time only, own time only, both schedules, or neither. This
 # stage runs estimate_v10() from HILDA_four_states.R on the event roster,
