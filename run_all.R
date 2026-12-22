@@ -13,8 +13,8 @@
 #
 #     02 -> 03a -> 03b -> 03c -> 04 -> master -> employer_checks -> 05
 #        -> pre_analysis -> robust -> couple_clustering -> 06 -> 07
-#        -> sensitivity -> four_states -> selection -> screen -> figures
-#        -> tables
+#        -> sensitivity -> four_states -> selection -> identification
+#        -> net_participation -> screen -> figures -> tables
 #
 # It skips the stages that need the raw release or the real data: the loader,
 # the Wave 24 calendar check and the two reconciliations. Unless SYNTH_FULL=1, 03c fits
@@ -24,9 +24,9 @@
 # REAL MODE follows the authors' verified sequence: the loader (if the panel
 # is not on disk), clean_session_run.R, then the post-pass stages through
 # RUN_ALL.R (robust, couple_clustering, 06, 07, sensitivity, four_states,
-# selection, screen, figures, tables, counts), whose checks compare every
-# stage's log with
-# the verified run.
+# selection, identification, screen, figures, tables, counts), whose checks
+# compare every stage's log with the verified run. The two steps run by hand and
+# the net_participation stage, which reads one of them, follow (README Section 6).
 #
 # LAYOUT. The scripts sit in R/, grouped by role. The authors' scripts source
 # one another by bare file name and write their outputs beside them, so
@@ -101,9 +101,10 @@ if (DATA_MODE == "real") {
   # 07 runs after 06; four_states and selection read the event roster, and
   # the tables stage collects their numbers.
   RUN_STAGES <- c("robust", "couple_clustering", "06", "07", "sensitivity", "four_states",
-                  "selection", "screen", "figures", "tables", "counts")
+                  "selection", "identification", "screen", "figures", "tables", "counts")
   source("RUN_ALL.R")
-  cat("\nReal-mode pipeline complete.\n")
+  cat("\nReal-mode pipeline complete. Steps 3 to 5 of README Section 6 remain: Tables 15, 16\n",
+      "and 19, and the numbers of the net_participation stage, need them.\n", sep = "")
 } else {
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -174,12 +175,18 @@ SYN_STAGES <- list(
   # sensitivity: the birth wave left out, the overlap of the hours weights and
   # the wage calculation at other returns (sens.* keys), with 07's estimators.
   list(id = "sensitivity", script = "sensitivity_checks.R"),
-  # four_states: Table 3 and the proportional contrast. selection: who enters
-  # the employed-only fit, the paired check and the full-roster outcome
-  # (Online Appendix D.7); its bootstrap draws 49 replicates unless SYNTH_FULL=1.
+  # four_states: Table 2 and the proportional contrast. selection: who enters
+  # the employed-only fit, the paired check and the full-roster outcome (Online
+  # Appendix E.8 and E.9); its bootstrap draws 49 replicates unless SYNTH_FULL=1.
   list(id = "four_states", script = "four_states.R"),
   list(id = "selection", script = "employment_selection_checks.R",
        pre = if (SYNTH_FULL) "" else 'Sys.setenv(SEL_B = "49"); '),
+  # identification: trends, cohorts and Figures 1(a), 3 and 7. net_participation:
+  # any workplace training, hours and the cost of training; its bootstrap draws
+  # as many replicates as 07's block Q did. The two-date package cannot run on
+  # synthetic data, so the two numbers this stage reads from it stay blank.
+  list(id = "identification", script = "identification_checks.R"),
+  list(id = "net_participation", script = "net_participation_checks.R"),
   # screen_audit.R writes screen_audit_sa.csv, which paper_tables.R reads for
   # the screen comparison in the appendix.
   list(id = "screen",   script = "screen_audit.R"),

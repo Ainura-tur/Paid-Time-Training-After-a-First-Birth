@@ -195,10 +195,10 @@ STAGES <- list(
        expect = list("headline" = "(?m)^  REPRODUCED: the headline Sun-Abraham average")),
 
   # THE FOUR TRAINING GROUPS AND THE EMPLOYMENT CHECKS. four_states runs
-  # estimate_v10() and registers Table 3's v10.* keys; selection audits who
+  # estimate_v10() and registers Table 2's v10.* keys; selection audits who
   # enters the employed-only fit, runs the paired check with a 499-replicate
-  # person bootstrap, fits the full-roster outcome, and writes Table 10 and
-  # Figure 6. The values below are those of the run of 15 December 2026.
+  # person bootstrap, fits the full-roster outcome, and writes Table 18 and
+  # Figure 1(b). The values below are those of the run of 15 December 2026.
   list(id = "four_states", script = "four_states.R", mins = 2,
        log = "^four_states_",
        expect = list(
@@ -210,6 +210,27 @@ STAGES <- list(
          "Table 3 contrast" = "(?m)^Table 3: paid time only less both, Sun-Abraham -8\\.27 \\(SE 2\\.45\\)",
          "headline"         = "(?m)^Post-birth average, headline:\\s+-9\\.76 ",
          "paired"           = "(?m)^Post-birth average, paired:\\s+-10\\.12 ")),
+
+  # TRENDS, COHORTS AND NET PARTICIPATION. identification tests what the leads
+  # can detect, holds the birth cohorts fixed and draws Figures 1(a), 3 and 7
+  # (idn.* keys). net_participation covers any workplace training, hours and the
+  # cost of training (npc.* keys); it reads one estimate from the two-date
+  # package, so that package must run first (README Section 6). Both refit the
+  # headline and must reproduce it. The values below are those of the run of 22
+  # December 2026.
+  list(id = "identification", script = "identification_checks.R", mins = 1,
+       log = "^identification_checks_",
+       expect = list(
+         "headline"       = "(?m)^  REPRODUCED: the headline Sun-Abraham average",
+         "net of a trend" = "(?m)^    average -9\\.76 \\(SE 2\\.19\\); net of the line -7\\.74 \\(SE 3\\.29\\)",
+         "fixed cohorts"  = "same cohorts -11\\.30 \\(SE 2\\.08\\), births in Waves 13-21")),
+  list(id = "net_participation", script = "net_participation_checks.R", mins = 13, slow = TRUE,
+       log = "^net_participation_checks_",
+       expect = list(
+         "headline"  = "(?m)^  REPRODUCED: the headline Sun-Abraham average",
+         "offset"    = "own time only offsets 3\\.0 percent of the paid-time fall \\(95 percent interval -11\\.5 to 17\\.4\\)",
+         "hours"     = "(?m)^  REPRODUCED reduction in the paid-time gap, dfl5, percent: \\+12\\.1218 here",
+         "two dates" = "employed at both dates, any workplace training \\(two-date bundle\\): -10\\.00 \\(SE 2\\.26\\)")),
 
   # THE SCREEN AUDIT, after MASTER, because it first
   # reproduces CS_event_study.R's post-birth averages on the rule in force
@@ -228,10 +249,12 @@ STAGES <- list(
        pre = 'source("00_contract.R"); ',
        log = "^RUN_FIGURES_PAPER_", expect = list()),
 
+  # The manifest needs the LaTeX source, which this repository does not hold.
+  # Without it the log says "label manifest skipped", which also passes.
   list(id = "tables", script = "paper_tables.R", mins = 1,
        log = "^paper_tables_",
        expect = list(
-         "label manifest"    = "Table label manifest")),
+         "label manifest"    = "(?i)label manifest")),
 
   # RECONCILE_COUNTS.R needs revision 6 or later.
   list(id = "counts", script = "RECONCILE_COUNTS.R", mins = 1,
