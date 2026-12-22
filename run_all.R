@@ -17,16 +17,19 @@
 #        -> net_participation -> screen -> figures -> tables
 #
 # It skips the stages that need the raw release or the real data: the loader,
-# the Wave 24 calendar check and the two reconciliations. Unless SYNTH_FULL=1, 03c fits
-# its DML arms with a quick lasso pass and every bootstrap uses 49
-# replicates. Results are illustrative, not the paper's estimates.
+# the Wave 24 calendar check, the panel from Wave 7, the two reconciliations and
+# the check of the typed numbers. Unless SYNTH_FULL=1, 03c fits its DML arms with
+# a quick lasso pass and every bootstrap uses 49 replicates. Results are
+# illustrative, not the paper's estimates. synthetic_mark.R prints that on every
+# figure and in every table file, and it leaves a note in run/.
 #
 # REAL MODE follows the authors' verified sequence: the loader (if the panel
 # is not on disk), clean_session_run.R, then the post-pass stages through
 # RUN_ALL.R (robust, couple_clustering, 06, 07, sensitivity, four_states,
-# selection, identification, screen, figures, tables, counts), whose checks
-# compare every stage's log with the verified run. The two steps run by hand and
-# the net_participation stage, which reads one of them, follow (README Section 6).
+# selection, identification, screen, wave7, figures, tables, counts), whose checks
+# compare every stage's log with the verified run. The two steps run by hand, the
+# net_participation stage, which reads one of them, and the check of the typed
+# numbers follow (README Section 6). Real mode stops if run/ holds a synthetic run.
 #
 # LAYOUT. The scripts sit in R/, grouped by role. The authors' scripts source
 # one another by bare file name and write their outputs beside them, so
@@ -88,6 +91,10 @@ PANEL <- "hilda_panel_data_W12_W24_slim.rds"
 # REAL MODE
 # ═════════════════════════════════════════════════════════════════════════════
 if (DATA_MODE == "real") {
+  if (file.exists("SYNTHETIC_DATA.txt") ||
+      (file.exists(PANEL) && isTRUE(attr(readRDS(PANEL), "synthetic"))))
+    stop("run/ holds the output of a synthetic run. Delete that folder, or move it out of ",
+         "the repository, before a run in real mode.", call. = FALSE)
   for (f in c("RUN_ALL.R", "clean_session_run.R", "01_build_panel.R"))
     if (!file.exists(f)) stop("Real mode needs ", f, " in run/, copied from R/.", call. = FALSE)
   if (!file.exists(PANEL)) {
@@ -99,12 +106,13 @@ if (DATA_MODE == "real") {
   source("clean_session_run.R")
   cat("\n==== Post-pass stages through RUN_ALL.R ====\n")
   # 07 runs after 06; four_states and selection read the event roster, and
-  # the tables stage collects their numbers.
+  # the tables stage collects their numbers. wave7 builds its own panel.
   RUN_STAGES <- c("robust", "couple_clustering", "06", "07", "sensitivity", "four_states",
-                  "selection", "identification", "screen", "figures", "tables", "counts")
+                  "selection", "identification", "screen", "wave7", "figures", "tables", "counts")
   source("RUN_ALL.R")
   cat("\nReal-mode pipeline complete. Steps 3 to 5 of README Section 6 remain: Tables 15, 16\n",
-      "and 19, and the numbers of the net_participation stage, need them.\n", sep = "")
+      "and 19, and the numbers of the net_participation stage, need them. Step 5 also checks\n",
+      "the numbers that the paper types.\n", sep = "")
 } else {
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -136,6 +144,8 @@ if (!file.exists(PANEL) || identical(Sys.getenv("SYNTH_REBUILD"), "1")) {
 r <- run_child("00c", file.path(REPO_ROOT, "tests", "00c_check_synthetic_panel.R"))
 if (r$status != 0) { show_tail(r$console); stop("tests/00c_check_synthetic_panel.R failed.", call. = FALSE) }
 cat("  schema and invariant checks passed (run/run_logs/run_all_00c_console.log)\n")
+source("synthetic_mark.R")
+mark_synthetic_run()
 
 # The stage table, in the order of clean_session_run.R and the post-pass stages.
 # clean_session_run.R draws the figures and tables before the post-pass
@@ -213,7 +223,7 @@ for (st in SYN_STAGES) {
     res[[st$id]] <- row("absent"); next
   }
   cat(sprintf("\n[%s] %s\n", st$id, st$script))
-  r <- run_child(st$id, st$script, if (is.null(st$pre)) "" else st$pre)
+  r <- run_child(st$id, st$script, paste0('source("synthetic_mark.R"); mark_synthetic_figures(); ', st$pre))
   ok <- identical(as.integer(r$status), 0L)
   cat(sprintf("      %s in %.1f min\n", if (ok) "ok" else "ERROR", r$mins))
   res[[st$id]] <- row(if (ok) "ok" else "ERROR", r$mins)
@@ -237,9 +247,12 @@ utils::write.csv(out, file.path(LOGS, paste0("run_all_", format(Sys.time(), "%Y%
 # which paper_tables.R copies to run/els-cas-templates/tables/.
 figs <- list.files(file.path("els-cas-templates", "figures"), pattern = "\\.(pdf|png)$")
 tabs <- list.files(file.path("output", "tables"), pattern = "\\.tex$")
+marked <- mark_synthetic_tables(c(file.path("output", "tables"), file.path("els-cas-templates", "tables")))
 cat(sprintf("\nFigures in run/els-cas-templates/figures/: %d   Table fragments in run/output/tables/: %d\n",
             length(figs), length(tabs)))
-cat("Every number these files hold comes from synthetic data and must not be reported.\n")
+cat("Every number these files hold comes from synthetic data and must not be reported.\n",
+    "Each figure says so under the plot, and each table file in a comment line (", marked,
+    " marked now).\n", sep = "")
 if (any(out$status %in% c("ERROR", "absent"))) {
   cat("\nNot every stage ran. Read the console log named above for each ERROR,\n",
       "and add any ABSENT script to the repository.\n", sep = "")

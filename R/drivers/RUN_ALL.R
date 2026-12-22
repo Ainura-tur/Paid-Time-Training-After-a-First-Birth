@@ -242,6 +242,15 @@ STAGES <- list(
          "reproduces" = "(?m)^  every fit on the rule in force reproduces the published value\\.",
          "written"    = "(?m)^  wrote screen_audit_groups\\.csv")),
 
+  # THE PANEL FROM WAVE 7: the numbers in Online Appendix C.5 and the row "Panel
+  # from Wave 7" of Table 14, which the paper types. The first run builds a second
+  # panel from the raw release; later runs use that file again. Not yet timed.
+  list(id = "wave7", script = "wave7_panel.R", mins = 2, slow = TRUE,
+       log = "^wave7_panel_",
+       expect = list(
+         "headline"  = "(?m)^  REPRODUCED: the headline Sun-Abraham average",
+         "the paper" = "(?m)^  ALL AGREE: every Wave 7 number in the paper")),
+
   # THE CONTRACT FIRST. Without it the figures stage resolved
   # FIGDIR to the old figures/ folder on 16 October, so the paper kept its
   # previous figures. `pre` is code the child runs before the stage script.
@@ -264,7 +273,14 @@ STAGES <- list(
          "roster"              = .by_screen(
            "taking the largest: 67,783 person-waves, 10,838 persons, 57,182 employed",
            "taking the largest: 68,361 person-waves, 10,902 persons, 57,271 employed"),
-         "all assertions pass" = "(?m)^(\\d+) of \\1 assertions pass\\."))
+         "all assertions pass" = "(?m)^(\\d+) of \\1 assertions pass\\.")),
+
+  # THE NUMBERS THAT THE PAPER TYPES, recomputed from this run. Last, because it
+  # reads the output of every other stage, of the Wave 24 check and of the steps
+  # that no driver runs (README Section 6).
+  list(id = "text_numbers", script = "check_text_numbers.R", mins = 1,
+       log = "^check_text_numbers_",
+       expect = list("all agree" = "(?m)^  ALL AGREE"))
 )
 
 # ---------------------------------------------------------------------
@@ -287,8 +303,8 @@ rm(.checks, .halts, .typo)
 
 FAST <- setdiff(vapply(STAGES, `[[`, "", "id"),
                 vapply(Filter(function(s) isTRUE(s$slow), STAGES), `[[`, "", "id"))
-# The checking pass: the two reconciliations and the tables.
-VERIFY <- c("reconcile", "tables", "counts")
+# The checking pass: the two reconciliations, the tables and the typed numbers.
+VERIFY <- c("reconcile", "tables", "counts", "text_numbers")
 
 # ---------------------------------------------------------------------
 # Two ways in: from a terminal, Rscript RUN_ALL.R 03a 03b; from R, RUN_STAGES
