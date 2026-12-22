@@ -26,9 +26,13 @@ DATA_MODE=real Rscript run_all.R       # real mode, restricted data
 (`R/data/00b_make_synthetic_hilda.R`), checks it
 (`tests/00c_check_synthetic_panel.R`) and runs the analysis stages on it. It
 needs no access to HILDA. **Its results are illustrative and do not reproduce
-the paper's estimates.** **Real mode** builds the panel from the restricted
-release (`R/data/01_build_panel.R`) and runs the authors' verified sequence.
-Only approved HILDA users can run it (Section 2).
+the paper's estimates.** Its output says so: every figure prints "Synthetic data:
+not a result", every table file that `run_all.R` leaves carries the same words in
+a comment, and a draft compiled with those files prints a notice under its title.
+**Real mode** builds the panel from the restricted release
+(`R/data/01_build_panel.R`) and runs the authors' verified sequence. Only approved
+HILDA users can run it (Section 2). It stops if `run/` holds the output of a
+synthetic run.
 
 ### 1a. How a run works
 
@@ -46,8 +50,9 @@ build, each in its own R process: `02 -> 03a -> 03b -> 03c -> 04 -> master ->
 employer_checks -> 05 -> pre_analysis -> robust -> couple_clustering -> 06 ->
 07 -> sensitivity -> four_states -> selection -> identification ->
 net_participation -> screen -> figures -> tables`. It skips the steps that need
-the raw release or the real data: the loader, the Wave 24 calendar check and the
-two reconciliations. It also shortens the slow steps:
+the raw release or the real data: the loader, the Wave 24 calendar check, the
+panel from Wave 7, the two reconciliations and the check of the numbers typed in
+the text. It also shortens the slow steps:
 03c fits its DML arms with a quick lasso pass, and every bootstrap uses 49
 replicates. `SYNTH_FULL=1` runs them at the published settings.
 
@@ -118,11 +123,11 @@ requests for clarification.
 
 | Item | Detail |
 | --- | --- |
-| Dataset | HILDA Survey, General Release 24, Waves 12 to 24 (2012 to 2024) |
+| Dataset | HILDA Survey, General Release 24, Waves 12 to 24 (2012 to 2024); one robustness check starts in Wave 7 (2007) |
 | Provider | Australian Data Archive (ADA), DSS Longitudinal Studies Dataverse |
 | DOI | 10.26193/6M1BMR (citation in Section 9) |
 | Access | Restricted; free to approved researchers under a confidentiality deed |
-| Format expected | Stata files `Combined_l240c.dta` to `Combined_x240c.dta` |
+| Format expected | Stata files `Combined_l240c.dta` to `Combined_x240c.dta`; the wave7 stage also reads `Combined_g240c.dta` to `Combined_k240c.dta` |
 | Location in package | `data/raw/`, or the folder named by `HILDA_DATA_DIR`; gitignored |
 
 The HILDA release is the only source dataset.
@@ -139,11 +144,12 @@ panels to `run/`. The pipeline then writes derived files under `run/output/`,
 | --- | --- | --- |
 | `run/hilda_panel_data_W12_W24_slim.rds` | `01_build_panel.R` / `00b_make_synthetic_hilda.R` | every design |
 | `run/hilda_panel_data_extended.rds` | `01_build_panel.R` / `00b_make_synthetic_hilda.R` | the wave 15 to 24 subset |
+| `run/wave7/hilda_panel_data_W07_W24_slim.rds` | `wave7_panel.R` (real mode only) | the same script |
 | `run/output/fte_experience/panel_fte_addendum.rds` | `02fte_experience.R` | 03c, the experience arms |
 | `run/handoff/*.rds` | the contract's registry | later stages: the frame, the event roster (`ev`), the ledger |
 | `run/output/designs/training_ledger.csv` | 03a, 03b, 03c, 04 | the master, which registers its rows as the `ledger.*` numbers; the tables |
 | `run/output/results/cs_event_study_results.rds` | `CS_event_study.R`, through the master | the wage path, 05, the tables |
-| `run/output/diagnostics/` | 05, robust, couple_clustering, 06, 07, sensitivity, four_states, selection, identification, net_participation, screen | the appendix tables, the figures and the macros |
+| `run/output/diagnostics/` | 05, robust, couple_clustering, 06, 07, sensitivity, four_states, selection, identification, net_participation, screen, wave7 | the appendix tables, the figures, the macros and the check of the typed numbers |
 | `run/output/numbers/*.csv` | the master, 05, 07, sensitivity, four_states, selection, identification, net_participation and other stages | `paper_numbers.tex`, the numbers the text quotes |
 | `run/output/multiple_testing/` | `multiple_testing_v10.R`, run by hand (Section 6) | Table 15 |
 | `run/output/two_dates/` | `HILDA_paired_v10_14/`, run by hand (Section 6) | Tables 16 and 19, the two-date sentences in Online Appendix E.8 and E.9, and net_participation, which takes one estimate from it |
@@ -185,17 +191,17 @@ samples of people and their intervals must agree.
 On the real data, 03c's twenty DML arms took 103 and 110 minutes in two runs,
 with the forests on four threads. Stage 07 took 111 minutes, 109 of them in
 block Q's person bootstrap of 199 replicates; `V7_Q_BOOT_B=0` skips it, and its
-numbers are then missing. 05 took 51 minutes, the master 11, 06 8, the
-selection stage 7 (`SEL_B` sets its 499 replicates) and the employer checks 5.
-The net_participation stage took 12 minutes (`NPC_B` sets its 199 replicates) and
+numbers are then missing. 05 took 51 minutes, the master 11, 06 8, the selection
+stage 7 (`SEL_B` sets its 499 replicates) and the employer checks 5. The
+net_participation stage took 12 minutes (`NPC_B` sets its 199 replicates) and
 the identification stage 19 seconds. The sensitivity stage fits seven models and
-no bootstrap; it took 4 seconds on the synthetic panel and has not yet been timed
-on the real data.
-Every other timed stage took under a minute. There is no recorded time on the
-real data for four_states, pre_analysis, the Wave 24 check, the
-multiple-testing step or the two-date package. 03c gives its forests one thread
-fewer than the machine has cores, up to four, unless `MASTER_HH_THREADS` sets
-the number.
+no bootstrap; it took 4 seconds on the synthetic panel and has not yet been
+timed on the real data. Every other timed stage took under a minute. There is no
+recorded time on the real data for four_states, pre_analysis, wave7, the Wave 24
+check, the multiple-testing step or the two-date package. The first run of wave7
+builds a second panel from eighteen waves of the raw release; later runs use it
+again. 03c gives its forests one thread fewer than the machine has cores, up to
+four, unless `MASTER_HH_THREADS` sets the number.
 
 Peak memory on the real data was not recorded. In a synthetic run it was about
 4 GB, in the master. The real panel has about three times as many person-waves
@@ -220,10 +226,10 @@ repo-root/
 | Folder | What it holds |
 | --- | --- |
 | `R/data/` | `01_build_panel.R`, which builds the two panels from the raw release (real mode), and `00b_make_synthetic_hilda.R`, which writes synthetic stand-ins (synthetic mode) |
-| `R/shared/` | code that the stages source: `00_contract.R` (paths, the handoff registry and shared helpers), `00compat.R` (guards on the panel's restrictions), `paths.R` (a fallback for scripts run outside the contract), the 03 modules (`03_logging.R`, `03_common.R`, which builds the event roster, and `03_finish.R`), `sa_common_weights.R` (women-minus-men contrasts on common cohort weights), and `paper_numbers.R` with `paper_numbers_derived.R` (the registry of the numbers the text quotes) |
+| `R/shared/` | code that the stages source: `00_contract.R` (paths, the handoff registry and shared helpers), `00compat.R` (guards on the panel's restrictions), `paths.R` (a fallback for scripts run outside the contract), the 03 modules (`03_logging.R`, `03_common.R`, which builds the event roster, and `03_finish.R`), `sa_common_weights.R` (women-minus-men contrasts on common cohort weights), `paper_numbers.R` with `paper_numbers_derived.R` (the registry of the numbers the text quotes), and `synthetic_mark.R`, which marks the output of a synthetic run |
 | `R/stages/` | the analysis stages, listed below |
 | `R/exhibits/` | `RUN_FIGURES_PAPER.R`, which draws the figures that 07, selection and identification do not, and `paper_tables.R`, which writes the remaining table fragments and the macro files and copies every fragment to the paper's folder |
-| `R/checks/` | real-mode steps: the Wave 24 leave check, which reads the raw Wave 24 file, and the two reconciliations, which are the source of some counts the text quotes and assert them on the real data |
+| `R/checks/` | real-mode steps: the Wave 24 leave check, which reads the raw Wave 24 file; the two reconciliations, which are the source of some counts the text quotes and assert them on the real data; and `check_text_numbers.R`, which recomputes every number that the authors typed into the paper and compares the two (Section 6, step 5) |
 | `R/drivers/` | the authors' real-mode drivers: `clean_session_run.R`, the full build, and `RUN_ALL.R`, which runs named stages and checks each log against the verified run |
 | `HILDA_paired_v10_14/` | the two-date estimates for the four training groups, with a guide (`START_HERE.md`), notes on the estimates and a test. The folder runs from the repository root. It sits outside `R/` because it carries a copy of `sa_common_weights.R`, and `config.R` stops when two scripts under `R/` share a name |
 
@@ -248,6 +254,7 @@ The stages, in run order:
 | identification | `identification_checks.R` | what the test of the leads can detect, the estimates net of a linear trend and with the birth cohorts held fixed, the event-study coefficients, and Figures 1(a), 3 and 7 (Section 5.2, Tables 3, 11 and 12, Online Appendix E.4) |
 | net_participation | `net_participation_checks.R` | any workplace training beside paid-time training: the share that own time offsets, the first two years, everyone interviewed, the hours adjustments, and training with and without a contribution to its cost (Tables 4, 5, 8, 25 and 26). In real mode it runs after the two-date package (Section 6) |
 | screen | `screen_audit.R` | estimates with and without the experience screen |
+| wave7 | `wave7_panel.R` | the main estimates on a panel that starts in Wave 7 (Table 14 and Online Appendix C.5). Real mode only: it builds its own panel from the raw release with a changed copy of the loader |
 | by hand | `multiple_testing_v10.R` | Table 15: Holm and Romano-Wolf adjusted p-values for six training outcomes. No driver runs it (Section 6) |
 | by hand | `HILDA_paired_v10_14/generate_tables.R` | Tables 16 and 19: the four training groups among workers employed at both dates, their differences from the main estimates on common weights, and adjusted p-values. No driver runs it (Section 6) |
 
@@ -279,7 +286,8 @@ in Section 6.3, the checks on employment, trends and cohorts (Online Appendix
 E.4, E.8 and E.9), the event studies of training costs and the analyses in Online
 Appendix H came later, after the initial estimates had been seen. So did the
 two-date estimates for the four groups (Tables 16 and 19) and the choice of the
-six comparisons that Table 15 adjusts for multiple testing (Online Appendix E.7).
+six comparisons that Table 15 adjusts for multiple testing (Online Appendix E.7),
+and the panel from Wave 7 (Table 14 and Online Appendix C.5).
 Stages 05, 07, four_states and selection, `multiple_testing_v10.R` and the
 two-date package were written after that point. Three stages answer presubmission
 reviews of December 2026: sensitivity (the birth wave left out, overlap
@@ -307,11 +315,13 @@ Run `Rscript run_all.R`. Figures go to `run/els-cas-templates/figures/`, the
 folder the manuscript reads; table fragments go to `run/output/tables/`, and
 `paper_tables.R` copies each finished one to `run/els-cas-templates/tables/`.
 The summary at the end lists each stage as ok, ERROR or absent, and
-`run/run_logs/` holds each stage's log. Table 15 needs one more step, step 3
-of real mode below; `B = 49` is enough on synthetic data. Tables 16 and 19
-cannot be built on synthetic data, because the two-date package accepts only the
-full Release 24 roster. The two numbers that net_participation takes from the
-package are then missing too. The package has its own test on an invented panel: run
+`run/run_logs/` holds each stage's log. `run/SYNTHETIC_DATA.txt` says that
+nothing in the folder is a result. Table 15 needs one more step, step 3 of
+real mode below; `B = 49` is enough on synthetic data, and the file it writes
+carries no mark. Tables 16 and 19 cannot be built on synthetic data, because
+the two-date package accepts only the full Release 24 roster. The two numbers
+that net_participation takes from the package are then missing too. The
+package has its own test on an invented panel: run
 `Rscript --vanilla test_synthetic.R` inside `HILDA_paired_v10_14/`. It takes
 under a minute and ends with PASS.
 
@@ -322,11 +332,11 @@ under a minute and ends with PASS.
 2. Run `DATA_MODE=real Rscript run_all.R`. It builds the panel with the loader
    if it is not on disk, runs `clean_session_run.R`, then the post-pass stages
    through `RUN_ALL.R`: robust, couple_clustering, 06, 07, sensitivity,
-   four_states, selection, identification, screen, figures, tables and the count
-   reconciliation. `RUN_ALL.R`
-   compares each stage's log with the values from the verified run and stops at
-   the first stage whose numbers differ. The Wave 24 calendar check reads the
-   raw Wave 24 file from `HILDA_W24_FILE`.
+   four_states, selection, identification, screen, wave7, figures, tables and
+   the count reconciliation. `RUN_ALL.R` compares each stage's log with the
+   values from the verified run and stops at the first stage whose numbers
+   differ. The Wave 24 calendar check reads the raw Wave 24 file from
+   `HILDA_W24_FILE`.
 3. Run the multiple-testing step, which writes Table 15 and which no driver
    runs. In R, from the repository root:
 
@@ -365,21 +375,25 @@ under a minute and ends with PASS.
    to 5. `clean_session_run.R` stops when it finds a fragment that the pass
    did not write.
 5. Run the net_participation stage, which reads one estimate from the two-date
-   package's `paired_multiplicity.tex`, and write the tables again. In a new R
-   session, from the repository root:
+   package's `paired_multiplicity.tex`, write the tables again and check the
+   numbers typed in the text. In a new R session, from the repository root:
 
    ```r
    Sys.setenv(DATA_MODE = "real")
    source("config.R"); setwd(PIPELINE_DIR)
-   RUN_STAGES <- c("net_participation", "tables"); source("RUN_ALL.R")
+   RUN_STAGES <- c("net_participation", "tables", "text_numbers"); source("RUN_ALL.R")
    ```
 
    The bootstrap takes about 12 minutes. Afterwards every table fragment,
-   figure and number that the paper reads is in `run/els-cas-templates/`.
+   figure and number that the paper reads is in `run/els-cas-templates/`. The last
+   stage, `check_text_numbers.R`, covers the numbers that the paper does not read
+   from a file because the authors typed them. It recomputes each one from this
+   run and ends with ALL AGREE, or lists the numbers that differ or have no source
+   on disk.
 6. Two steps look at the LaTeX source, which this repository does not hold.
    07 checks the `v7.*` keys that each `Motherhood_training*.tex` beside the
    tables folder uses, and `paper_tables.R` reports the macros that the draft
-   named by `MANUSCRIPT` in `00_contract.R` (`Motherhood_training_v10.21.tex`)
+   named by `MANUSCRIPT` in `00_contract.R` (`Motherhood_training_v10.22.tex`)
    uses but no stage wrote. Without the source both say so and go on. The text
    checks at the end of 07 test the readings of the v9 text and have not been
    updated for the current draft. None of these steps produces an exhibit.
@@ -398,7 +412,7 @@ RUN_STAGES <- c("four_states", "selection"); source("RUN_ALL.R")
 
 ## 7. Exhibits and the code that produces them
 
-This map follows the current draft, `Motherhood_training_v10.21.tex`. Table 6 is
+This map follows the current draft, `Motherhood_training_v10.22.tex`. Table 6 is
 in Appendix A. Tables 7 to 35 and Figures 2 to 8 are in the online appendix. The
 file column names a table fragment in `run/els-cas-templates/tables/` or a figure
 in `run/els-cas-templates/figures/`. "Typed" means that the draft builds the table
@@ -420,7 +434,7 @@ with every other number the text quotes.
 | Table 11, event-study coefficients | `ch_event_study` | identification, part F |
 | Table 12, checks on timing, cohorts and trends | typed | identification, parts T and C; master, 07, sensitivity, four_states |
 | Table 13, estimates censored at a second birth | `ch_censored` | 07 |
-| Table 14, robustness | typed | master, 05, robust, 06, 07, sensitivity (the birth wave left out) |
+| Table 14, robustness | typed | master, 05, robust, 06, 07, sensitivity (the birth wave left out), wave7 (the panel from Wave 7) |
 | Table 15, adjusted p-values for the training outcomes | `multiple_testing_table` | `multiple_testing_v10.R`, run by hand (Section 6) |
 | Table 16, adjusted p-values for the main and two-date estimates | `paired_multiplicity` | `HILDA_paired_v10_14/`, run by hand (Section 6) |
 | Table 17, employment histories around the birth | typed | 07, blocks L and T; robust (age-window counts, through `paper_tables.R`); selection (parents in a pair with the wave before the birth) |

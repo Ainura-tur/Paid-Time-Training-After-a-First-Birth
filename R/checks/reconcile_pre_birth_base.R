@@ -366,9 +366,9 @@ if (length(.miss_v)) {
                      " pregnancy reported at or before it.\n"),
               .corr, nrow(.un), 100 * .corr / nrow(.un)))
   cat("  Class 3 is where a household change would sit, and class 4 cannot\n",
-      "  be told apart from either. A large class 1 or 2 means misclassification\n",
-      "  attenuates the pooled estimate, as the paper argues, rather than\n",
-      "  generating it.\n", sep = "")
+      "  be told apart from either. A large class 1 or 2 means that many of the\n",
+      "  unmatched transitions are births. It does not say which way the misdated\n",
+      "  ones bias the pooled estimate.\n", sep = "")
 
   OUT_UNMATCHED <- file.path(.rp_dir, "T0v_unmatched_transitions.csv")
   write.csv(.out_v, OUT_UNMATCHED, row.names = FALSE)

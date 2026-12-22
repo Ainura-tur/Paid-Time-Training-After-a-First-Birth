@@ -59,7 +59,7 @@ DIR_DIAG    <- file.path(PROJ_ROOT, "output", "diagnostics")
 
 # THE MANUSCRIPT, AND THE FOLDER IT READS.
 MANUSCRIPT   <- file.path(PROJ_ROOT, "els-cas-templates",
-                          "Motherhood_training_v10.21.tex")
+                          "Motherhood_training_v10.22.tex")
 PAPER_TABLES <- file.path(dirname(MANUSCRIPT), "tables")
 
 # And its figures folder.
