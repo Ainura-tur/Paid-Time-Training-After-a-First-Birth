@@ -44,7 +44,7 @@ In synthetic mode, `run_all.R` installs and version-checks the packages
 synthetic panel, and runs the analysis stages in the order of the authors'
 build, each in its own R process: `02 -> 03a -> 03b -> 03c -> 04 -> master ->
 employer_checks -> 05 -> pre_analysis -> robust -> couple_clustering -> 06 ->
-07 -> four_states -> selection -> screen -> figures -> tables`. It skips the
+07 -> sensitivity -> four_states -> selection -> screen -> figures -> tables`. It skips the
 steps that need the raw release or the real data: the loader, the Wave 24
 calendar check and the two reconciliations. It also shortens the slow steps:
 03c fits its DML arms with a quick lasso pass, and every bootstrap uses 49
@@ -142,9 +142,9 @@ panels to `run/`. The pipeline then writes derived files under `run/output/`,
 | `run/handoff/*.rds` | the contract's registry | later stages: the frame, the event roster (`ev`), the ledger |
 | `run/output/designs/training_ledger.csv` | 03a, 03b, 03c, 04 | the master, which registers its rows as the `ledger.*` numbers; the tables |
 | `run/output/results/cs_event_study_results.rds` | `CS_event_study.R`, through the master | the wage path, 05, the tables |
-| `run/output/diagnostics/` | 05, robust, couple_clustering, 06, 07, four_states, selection, screen | the appendix tables, the figures and the macros |
-| `run/output/numbers/*.csv` | the master, 05, 07, four_states, selection and other stages | `paper_numbers.tex`, the numbers the text quotes |
-| `run/output/multiple_testing/` | `multiple_testing_v10.R`, run by hand (Section 6) | Table 11 |
+| `run/output/diagnostics/` | 05, robust, couple_clustering, 06, 07, sensitivity, four_states, selection, screen | the appendix tables, the figures and the macros |
+| `run/output/numbers/*.csv` | the master, 05, 07, sensitivity, four_states, selection and other stages | `paper_numbers.tex`, the numbers the text quotes |
+| `run/output/multiple_testing/` | `multiple_testing_v10.R`, run by hand (Section 6) | Table 12 |
 
 ---
 
@@ -179,6 +179,8 @@ with the forests on four threads. Stage 07 took 111 minutes, 109 of them in
 block Q's person bootstrap of 199 replicates; `V7_Q_BOOT_B=0` skips it, and its
 numbers are then missing. 05 took 51 minutes, the master 11, 06 8, the
 selection stage 7 (`SEL_B` sets its 499 replicates) and the employer checks 5.
+The sensitivity stage fits seven models and no bootstrap; it took 4 seconds on
+the synthetic panel and has not yet been timed on the real data.
 Every other timed stage took under a minute; four_states, pre_analysis, the
 Wave 24 check and the multiple-testing step were not timed on the real data. 03c gives its forests one thread
 fewer than the machine has cores, up to four, unless `MASTER_HH_THREADS` sets
@@ -220,17 +222,18 @@ The stages, in run order:
 | 03a, 03b, 03c | `03a_design_audit.R`, `03b_fee_descriptives.R`, `03c_experience_units.R` | the blind design audit: designs T0b, T1, T2, T4 to T7, T9 and T12 (03a); the fee designs T3 to T3c and the triple difference (03b); the twenty DML arms of design T8 (03c) |
 | 04 | `04_place_time_fees.R` | designs T10 and T11: place and time of training, by fee |
 | master | `MASTER_training_y.R` | the event studies, the wage path and the cross-partial profile, through `CS_event_study.R`, `training_event_study.R`, `paid_own_divergence.R` and `MASTER_paper_numbers.R` |
-| employer_checks | `employer_profile_checks.R` | checks A to G, including Table 4's pre-birth shares |
+| employer_checks | `employer_profile_checks.R` | checks A to G, including Table 3's pre-birth shares |
 | 05 | `05_mechanisms.R` | further analyses and the tables of Online Appendix H |
 | pre_analysis | `pre_analysis_diagnostics.R` | `headline_figures.csv`, which the tables read |
 | robust | `robust_30_49.R` | the conventional 30 to 49 age window |
 | couple_clustering | `couple_clustering.R` | couple-robust standard errors |
 | 06 | `06_inference.R` | the couple block bootstrap and the paid-less-own event study |
 | 07 | `07_channels.R` | second births, hours, job stage, leave, the illustrative wage calculation and Table 1 |
-| four_states | `four_states.R` | Table 4 and the proportional contrast, through `HILDA_four_states.R` and `register_v10_four_states.R` |
+| sensitivity | `sensitivity_checks.R` | the checks of the December 2026 presubmission review: the post-birth average with the birth wave left out, the overlap of the hours weights, and the wage calculation at other returns and with depreciation (Section 5.2, Tables 6, 11 and 19, Online Appendix B.2) |
+| four_states | `four_states.R` | Table 3 and the proportional contrast, through `HILDA_four_states.R` and `register_v10_four_states.R` |
 | selection | `employment_selection_checks.R` | who enters the employed-only fit, the paired check and the full-roster outcome (Figure 1(b), Online Appendix E.7 and E.8) |
 | screen | `screen_audit.R` | estimates with and without the experience screen |
-| by hand | `multiple_testing_v10.R` | Table 11: Holm and Romano-Wolf adjusted p-values for six training outcomes. No driver runs it (Section 6) |
+| by hand | `multiple_testing_v10.R` | Table 12: Holm and Romano-Wolf adjusted p-values for six training outcomes. No driver runs it (Section 6) |
 
 `07_channels.R` runs in blocks, which the top of the script lists. `V7_BLOCKS`
 runs some of them, for example `V7_BLOCKS=S,C,Q`; the other blocks keep the
@@ -251,16 +254,19 @@ The three 03 stages form a blind design audit. Run on their own, they log only
 standard errors, minimum detectable effects and a verdict for each design, and
 they write their point estimates to `BLIND_training_estimates.rds`. The audit
 compared nine designs for the mother-father difference before any point
-estimate was seen, and fixed the static comparisons in Table 3, the
+estimate was seen, and fixed the static comparisons in Table 4, the
 within-couple design, the reference-period clock and the tests for
 anticipation. The master turns the blind off, and its log records that it did.
-As Section 4.3 of the paper says, the four training groups in Table 4, the
+As Section 4.3 of the paper says, the four training groups in Table 3, the
 log-odds comparisons, the hours adjustments, the illustrative wage calculation
 in Section 7.2, the employment checks in Online Appendix E.7 and E.8 and the
 analyses in Online Appendix H came later, after the initial estimates had been
-seen. So did the choice of the six comparisons that Table 11 adjusts for
+seen. So did the choice of the six comparisons that Table 12 adjusts for
 multiple testing (Online Appendix E.6). Stages 05, 07, four_states and
-selection, and `multiple_testing_v10.R`, were written after that point.
+selection, and `multiple_testing_v10.R`, were written after that point. The
+sensitivity stage was written in December 2026, after a presubmission review
+asked for the birth wave to be left out, for overlap diagnostics and for the
+wage calculation at other returns.
 
 ### 5.2 Edits for this package
 
@@ -282,7 +288,7 @@ Run `Rscript run_all.R`. Figures go to `run/els-cas-templates/figures/`, the
 folder the manuscript reads; table fragments go to `run/output/tables/`, and
 `paper_tables.R` copies each finished one to `run/els-cas-templates/tables/`.
 The summary at the end lists each stage as ok, ERROR or absent, and
-`run/run_logs/` holds each stage's log. Table 11 needs one more step, step 3
+`run/run_logs/` holds each stage's log. Table 12 needs one more step, step 3
 of real mode below; `B = 49` is enough on synthetic data.
 
 ### Real mode (reproduces the published results)
@@ -291,12 +297,13 @@ of real mode below; `B = 49` is enough on synthetic data.
    Put the Stata files in `data/raw/`, or set `HILDA_DATA_DIR` to their folder.
 2. Run `DATA_MODE=real Rscript run_all.R`. It builds the panel with the loader
    if it is not on disk, runs `clean_session_run.R`, then the post-pass stages
-   through `RUN_ALL.R`: robust, couple_clustering, 06, 07, four_states,
-   selection, screen, figures, tables and the count reconciliation. `RUN_ALL.R`
+   through `RUN_ALL.R`: robust, couple_clustering, 06, 07, sensitivity,
+   four_states, selection, screen, figures, tables and the count
+   reconciliation. `RUN_ALL.R`
    compares each stage's log with the values from the verified run and stops at
    the first stage whose numbers differ. The Wave 24 calendar check reads the
    raw Wave 24 file from `HILDA_W24_FILE`.
-3. Run the multiple-testing step, which writes Table 11 and which no driver
+3. Run the multiple-testing step, which writes Table 12 and which no driver
    runs. In R, from the repository root:
 
    ```r
@@ -316,7 +323,7 @@ of real mode below; `B = 49` is enough on synthetic data.
    named by `MANUSCRIPT` in `00_contract.R` (`Motherhood_training_v9.tex`)
    uses but no stage wrote. The text checks at the end of 07 test the readings
    of the v9 text and have not been updated for the current draft,
-   `Motherhood_training_v10.13.tex`. None of these steps produces an exhibit.
+   `Motherhood_training_v10.14.tex`. None of these steps produces an exhibit.
 
 To run some stages only, use the authors' driver. In R, from the repository
 root:
@@ -331,8 +338,8 @@ RUN_STAGES <- c("four_states", "selection"); source("RUN_ALL.R")
 
 ## 7. Exhibits and the code that produces them
 
-This map follows the current draft, `Motherhood_training_v10.13.tex`. Tables 6
-to 25 and Figures 3 to 6 are in the online appendix. The file column names a
+This map follows the current draft, `Motherhood_training_v10.14.tex`. Tables 7
+to 27 and Figures 3 to 6 are in the online appendix. The file column names a
 table fragment in `run/els-cas-templates/tables/` or a figure in
 `run/els-cas-templates/figures/`. "Typed" means that the draft builds the table
 from registered numbers, which `paper_tables.R` writes to `paper_numbers.tex`
@@ -342,23 +349,25 @@ with every other number the text quotes.
 | --- | --- | --- |
 | Table 1, the event-study sample before and after the birth | `ch_roster` | 07, block T |
 | Table 2, the model's predictions and the comparisons | typed | 07, blocks W and Q |
-| Table 3, paid-time training after the birth | typed | master, 06, 07 (block I), selection (counts) |
-| Table 4, training on one schedule, both or neither | typed | four_states; employer_checks, check G (pre-birth shares); selection (last row) |
-| Table 5, hours and the fall in paid-time training | typed | 07, blocks Q and G |
-| Table 6, parents with a second child | `ch_second_births` | 07 |
-| Table 7, module coverage by wave | `tab_training_coverage` | `paper_tables.R`, from 03a |
-| Table 8, raw training rate by event time | `tab_t2_profile` | `paper_tables.R`, from 03a |
-| Table 9, estimates censored at a second birth | `ch_censored` | 07 |
-| Table 10, robustness | typed | master, 05, robust, 06, 07 |
-| Table 11, adjusted p-values for the training outcomes | `multiple_testing_table` | `multiple_testing_v10.R`, run by hand (Section 6) |
-| Table 12, employment histories around the birth | typed | 07, blocks L and T; robust (age-window counts, through `paper_tables.R`) |
-| Table 13, who enters the employed-only estimates | `PH_selection_counts` | selection |
-| Table 14, job stage | `ch_job_stage` | 07 |
-| Table 15, which side moves at the birth wave | `tab_which_side` | `paper_tables.R`, from the master |
-| Table 16, paid less own time on the log-odds scale | typed | 07, blocks I and G |
-| Table 17, the hours specifications | typed | master |
-| Table 18, the wage gap around the birth | `wagepath_table` | `paper_tables.R`, from the master |
-| Tables 19 to 25, further analyses of hours, leave and attachment | `PH_appendix_section` and its `PH_` tables | 05, block R16 |
+| Table 3, training on one schedule, both or neither | typed | four_states; employer_checks, check G (pre-birth shares); selection (last row) |
+| Table 4, paid-time training after the birth | typed | master, 06, selection (counts) |
+| Table 5, hours and the fall in paid-time training | typed | 07, block Q |
+| Table 6, the wage calculation under other returns and depreciation | typed | sensitivity, part W |
+| Table 7, parents with a second child | `ch_second_births` | 07 |
+| Table 8, module coverage by wave | `tab_training_coverage` | `paper_tables.R`, from 03a |
+| Table 9, raw training rate by event time | `tab_t2_profile` | `paper_tables.R`, from 03a |
+| Table 10, estimates censored at a second birth | `ch_censored` | 07 |
+| Table 11, robustness | typed | master, 05, robust, 06, 07, sensitivity (the birth wave left out) |
+| Table 12, adjusted p-values for the training outcomes | `multiple_testing_table` | `multiple_testing_v10.R`, run by hand (Section 6) |
+| Table 13, employment histories around the birth | typed | 07, blocks L and T; robust (age-window counts, through `paper_tables.R`) |
+| Table 14, who enters the employed-only estimates | `PH_selection_counts` | selection |
+| Table 15, job stage | `ch_job_stage` | 07 |
+| Table 16, which side moves at the birth wave | `tab_which_side` | `paper_tables.R`, from the master |
+| Table 17, paid less own time on the log-odds scale | typed | 07, blocks I and G |
+| Table 18, the hours specifications | typed | master |
+| Table 19, overlap of weekly hours before and after the birth | typed | sensitivity, part O |
+| Table 20, the wage gap around the birth | `wagepath_table` | `paper_tables.R`, from the master |
+| Tables 21 to 27, further analyses of hours, leave and attachment | `PH_appendix_section` and its `PH_` tables | 05, block R16 |
 | Figure 1(a), training and wages around the birth | `ch_paths` | 07 |
 | Figure 1(b), parents employed at both dates | `selection_paths` | selection |
 | Figure 2, wage differences and the illustration | `ch_wage_bound` | 07 |

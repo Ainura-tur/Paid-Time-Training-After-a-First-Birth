@@ -13,7 +13,8 @@
 #
 #     02 -> 03a -> 03b -> 03c -> 04 -> master -> employer_checks -> 05
 #        -> pre_analysis -> robust -> couple_clustering -> 06 -> 07
-#        -> four_states -> selection -> screen -> figures -> tables
+#        -> sensitivity -> four_states -> selection -> screen -> figures
+#        -> tables
 #
 # It skips the stages that need the raw release or the real data: the loader,
 # the Wave 24 calendar check and the two reconciliations. Unless SYNTH_FULL=1, 03c fits
@@ -22,8 +23,9 @@
 #
 # REAL MODE follows the authors' verified sequence: the loader (if the panel
 # is not on disk), clean_session_run.R, then the post-pass stages through
-# RUN_ALL.R (robust, couple_clustering, 06, 07, four_states, selection, screen,
-# figures, tables, counts), whose checks compare every stage's log with
+# RUN_ALL.R (robust, couple_clustering, 06, 07, sensitivity, four_states,
+# selection, screen, figures, tables, counts), whose checks compare every
+# stage's log with
 # the verified run.
 #
 # LAYOUT. The scripts sit in R/, grouped by role. The authors' scripts source
@@ -98,8 +100,8 @@ if (DATA_MODE == "real") {
   cat("\n==== Post-pass stages through RUN_ALL.R ====\n")
   # 07 runs after 06; four_states and selection read the event roster, and
   # the tables stage collects their numbers.
-  RUN_STAGES <- c("robust", "couple_clustering", "06", "07", "four_states", "selection",
-                  "screen", "figures", "tables", "counts")
+  RUN_STAGES <- c("robust", "couple_clustering", "06", "07", "sensitivity", "four_states",
+                  "selection", "screen", "figures", "tables", "counts")
   source("RUN_ALL.R")
   cat("\nReal-mode pipeline complete.\n")
 } else {
@@ -169,6 +171,9 @@ SYN_STAGES <- list(
   list(id = "06",       script = "06_inference.R"),
   # 07: second births, hours, job stage, leave and Table 1.
   list(id = "07",       script = "07_channels.R"),
+  # sensitivity: the birth wave left out, the overlap of the hours weights and
+  # the wage calculation at other returns (sens.* keys), with 07's estimators.
+  list(id = "sensitivity", script = "sensitivity_checks.R"),
   # four_states: Table 3 and the proportional contrast. selection: who enters
   # the employed-only fit, the paired check and the full-roster outcome
   # (Online Appendix D.7); its bootstrap draws 49 replicates unless SYNTH_FULL=1.

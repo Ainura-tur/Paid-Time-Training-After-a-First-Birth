@@ -186,6 +186,14 @@ STAGES <- list(
        log = "^07_channels_",
        expect = list("headline" = "(?m)^  REPRODUCED: the headline Sun-Abraham average")),
 
+  # THE PRESUBMISSION CHECKS of December 2026: the birth wave left out, the
+  # overlap of the hours weights and the wage calculation at other returns
+  # (sens.* keys). The stage refits the headline with 07's estimator and must
+  # reproduce it. Not yet timed on the real data; it fits seven models.
+  list(id = "sensitivity", script = "sensitivity_checks.R", mins = 2,
+       log = "^sensitivity_checks_",
+       expect = list("headline" = "(?m)^  REPRODUCED: the headline Sun-Abraham average")),
+
   # THE FOUR TRAINING GROUPS AND THE EMPLOYMENT CHECKS. four_states runs
   # estimate_v10() and registers Table 3's v10.* keys; selection audits who
   # enters the employed-only fit, runs the paired check with a 499-replicate
