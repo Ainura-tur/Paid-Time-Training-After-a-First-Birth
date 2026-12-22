@@ -30,7 +30,7 @@ cran_pkgs <- c(
   grf          = "2.5.0",   # causal forest (the master)
   lgr          = "0.5.0",   # quietens the mlr3 logger
   haven        = "2.5.5",   # read_dta() for the raw release (loader)
-  digest       = "0.6.37"   # panel fingerprints (loader)
+  digest       = "0.6.37"   # panel fingerprints (loader); two-date checkpoints
 )
 
 repos <- getOption("repos")

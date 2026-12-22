@@ -24,6 +24,7 @@ run/
 *.log
 v10_real_*/
 selection_real_*/
+internal_results/
 output/
 run_logs/
 handoff/
