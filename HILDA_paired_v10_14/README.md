@@ -2,7 +2,7 @@
 
 ## Inputs
 
-Use the original, unscreened Release 24 event roster, one row per person and wave. The default input is `run/handoff/ev.rds`, which stage 03a writes. Do not apply an employment restriction before calling the code.
+Use the full Release 24 event roster, one row per person and wave. The default input is `run/handoff/ev.rds`, which stage 03a writes. Do not apply an employment restriction before calling the code.
 
 | Column | Meaning |
 |---|---|

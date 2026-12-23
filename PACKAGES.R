@@ -1,14 +1,13 @@
 # =============================================================================
 # PACKAGES.R
 #
-# Installs and version-checks the packages the pipeline uses. run_all.R
-# sources it first, so a separate call is not needed for a full run.
+# Installs the packages that the code uses and compares their versions with the
+# reference versions below. run_all.R sources it first, so a full run needs no
+# separate call.
 #
-# The pins are reference versions. fixest 0.14.2 is the version of the
-# paper's reference run (R 4.5.2, Windows 11); the others follow the authors'
-# companion package, motherhood-penalty-synthetic-hilda. Newer versions
-# usually work; a mismatch prints a note and does not stop the run. Set
-# SKIP_PACKAGE_INSTALL=1 to check without installing.
+# fixest 0.14.2 is the version of the paper's reference run (R 4.5.2, Windows 11).
+# Newer versions usually work; a mismatch prints a note and does not stop the run.
+# SKIP_PACKAGE_INSTALL=1 checks without installing.
 # =============================================================================
 
 # Namespace protection (avoid MASS/stats masking dplyr verbs)
@@ -16,21 +15,12 @@
 # installed; the block below runs at the foot of this file.
 
 cran_pkgs <- c(
-  tidyverse    = "2.0.0",   # dplyr, tidyr, ggplot2, readr, purrr, stringr, ...
+  tidyverse    = "2.0.0",   # dplyr, tidyr and ggplot2 in the stages; more in the loader
   fixest       = "0.14.2",  # fixed effects, sunab() event studies
-  lmtest       = "0.9-40",  # coefficient tests
-  sandwich     = "3.1-1",   # robust and clustered covariance
   patchwork    = "1.3.2",   # figure composition
-  HonestDiD    = "0.2.8",   # Rambachan-Roth bounds on the wage path (the master)
-  DoubleML     = "1.0.2",   # double machine learning (03c, the master)
-  mlr3         = "1.2.0",   # learner backend for DoubleML
-  mlr3learners = "0.13.0",  # ranger and glmnet learners for mlr3
-  ranger       = "0.17.0",  # random-forest nuisance learner
-  glmnet       = "4.1-10",  # lasso nuisance learner (DML fast pass)
-  grf          = "2.5.0",   # causal forest (the master)
-  lgr          = "0.5.0",   # quietens the mlr3 logger
-  haven        = "2.5.5",   # read_dta() for the raw release (loader)
-  digest       = "0.6.37"   # panel fingerprints (loader); two-date checkpoints
+  HonestDiD    = "0.2.8",   # Rambachan-Roth bounds on the wage path
+  haven        = "2.5.5",   # read_dta() for the raw release (loader, Wave 24 check)
+  digest       = "0.6.37"   # fingerprints of the panel (loader) and of the two-date checkpoints
 )
 
 repos <- getOption("repos")

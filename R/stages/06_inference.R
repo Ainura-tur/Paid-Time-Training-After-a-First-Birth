@@ -1,9 +1,11 @@
 # =============================================================================
-# 06_inference.R computes contrasts and standard errors that the revision adds,
-# in blocks that REV_BLOCKS selects. Among them: SADDD, the financing contrast
-# as an event study; STAYLEAVE, stay less leave in one model; and BOOT, the
-# couple block bootstrap, with REV_BOOT_B replicates. It writes
-# inference_summary.csv, which paper_tables.R reads.
+# 06_inference.R: standard errors that allow for couples, and two contrasts. Its
+# blocks, which REV_BLOCKS selects: REPRO_SA and REPRO_WAGE, which reproduce the
+# published estimates; STATIC, the static designs clustered on couples; SADDD,
+# paid-time less own-time training as an event study; STAYLEAVE, mothers who
+# expected to stay less those who did not, in one model; and BOOT, the couple
+# bootstrap, with REV_BOOT_B replicates. It writes inference_summary.csv, which
+# paper_tables.R reads.
 # =============================================================================
 
 suppressPackageStartupMessages({
@@ -48,8 +50,8 @@ sa_try <- function(m, label) tryCatch(sa_cells(m), error = function(e) {
   NULL })
 
 # ---- the log ------------------------------------------------------------------
-# The contract's logger, as in couple_clustering: it inherits a caller's sink rather
-# than opening a rival, and the body below closes it on every exit.
+# The contract's logger: it inherits a caller's sink, and the body below closes it on
+# every exit.
 .rv_log <- exists("td_log_open", mode = "function")
 if (.rv_log) {
   .rv_try <- try(td_log_open("06_inference.R"), silent = TRUE)
@@ -281,7 +283,7 @@ clean_num <- function(x) { x <- unclass(x); attributes(x) <- NULL
   if (is.numeric(x)) x else suppressWarnings(as.numeric(as.character(x))) }
 # A column read as a number the way 03a and 05 read it: a factor by its
 # labels, a logical as 0/1, a labelled column by its values. CS_event_study.R's
-# clean_num() above stays for the columns CS converts, so the roster is CS's.
+# clean_num() above reads the columns that CS converts, so the roster is CS's.
 .rv_num <- function(x) {
   if (is.factor(x)) x <- as.character(x)
   x <- unclass(x); attributes(x) <- NULL
@@ -309,7 +311,7 @@ clean_num <- function(x) { x <- unclass(x); attributes(x) <- NULL
   if (is.null(vcov)) feols(f, data = d, cluster = ~id, notes = FALSE, warn = FALSE)
   else feols(f, data = d, vcov = vcov, notes = FALSE, warn = FALSE)
 }
-# The post-birth average, equation (4): CS_event_study.R's att_overall().
+# The post-birth average of one sex: CS_event_study.R's att_overall().
 .rv_att <- function(m) tryCatch({
   a <- summary(m, agg = "att")$coeftable
   unname(a[grep("ATT|att", rownames(a))[1], 1:2]) }, error = function(e) c(NA_real_, NA_real_))
@@ -320,8 +322,8 @@ clean_num <- function(x) { x <- unclass(x); attributes(x) <- NULL
   ok <- !is.na(k) & grepl("::", nm)
   data.frame(k = k[ok], b = unname(b[ok]))
 }
-# CS_event_study.R's covariance helpers, verbatim. coef() on a sunab fit is
-# the aggregated path while vcov() is the cohort-by-period matrix, so the
+# The covariance of a path. coef() on a sunab fit is the aggregated path while
+# vcov() is the cohort-by-period matrix, so the
 # covariance of the path is rebuilt with the shares fixest aggregates by.
 .sunab_agg_vcov <- function(m, agg_names) {
   V <- tryCatch(stats::vcov(m), error = function(e) NULL)
@@ -362,7 +364,7 @@ clean_num <- function(x) { x <- unclass(x); attributes(x) <- NULL
   o <- order(rt[ok])
   list(k = rt[ok][o], b = unname(b[ok])[o], V = unname(V)[o, o, drop = FALSE])
 }
-# Women less men on the common horizons, the two arms' covariances summed:
+# Women less men on the common horizons, the two groups' covariances summed:
 # the late window less the early one, and the joint test of the leads.
 .rv_gap_path <- function(vw, vm) {
   k  <- sort(intersect(vw$k, vm$k))
@@ -410,10 +412,6 @@ clean_num <- function(x) { x <- unclass(x); attributes(x) <- NULL
 # THE FRAME AND THE COUPLES
 # =============================================================================
 fr <- td_frame(context = "06_inference")
-if (is.null(attr(fr, "rows_before_screen"))) {
-  cat("  the frame carries no screen stamp; applying td_apply_sample_rule()\n")
-  fr <- td_apply_sample_rule(fr)
-}
 BT <- attr(fr, "build_tag"); BT <- if (is.null(BT)) NA_character_ else as.character(BT)
 .need <- c("person_id", "wave", "female", "ever_parent", "employed", "jttpewt_any",
            "jttpeot_any", "ln_hourly_wage_real", "partner_id")
@@ -497,12 +495,9 @@ if (is.finite(.off) && .off > 0.5)
   cat(sprintf(paste0("  *** %.0f%% of partner ids match no person on the frame. Partners outside\n",
                      "      ages 20-55 explain some; most suggests the two id columns differ in\n",
                      "      format. Compare a few values of person_id and partner_id.\n"), 100 * .off))
-# Against couple_clustering's key, the first partner observed: the two agree for a
-# person whose cluster holds at most that one partner.
 .multi <- names(.nodes_per)[.nodes_per >= 3]
 cat(sprintf(paste0("  %s persons sit in a cluster with three or more members, counting ",
-                   "partners off the frame.\n  For them the first-partner key of couple_clustering ",
-                   "is narrower than the cluster used here.\n"),
+                   "partners off the frame.\n"),
             format(sum(.cl_p %in% .multi), big.mark = ",")))
 if (max(.size) > 20L)
   cat("  *** The largest cluster holds ", max(.size), " people. Serial partnering rarely\n",
@@ -559,8 +554,8 @@ if (anyNA(ev$couple)) stop("some roster persons have no couple cluster")
 ev$attached <- if (is.na(LV)) as.integer(ev$employed %in% 1) else {
   .lvv <- .rv_num(ev[[LV]]); as.integer(ev$employed %in% 1 | (!is.na(.lvv) & .lvv == 1)) }
 if (exists(".lvv")) rm(.lvv)
-# The headline's frame, as CS_event_study.R builds it, and the financing
-# contrast within each employed person-wave.
+# The main estimate's frame, as CS_event_study.R builds it, and paid-time less
+# own-time training within each employed person-wave.
 ev$jttpewt_emp <- ifelse(ev$employed %in% 1, ev$jttpewt_any, NA_real_)
 ev$jttpeot_emp <- ifelse(ev$employed %in% 1, ev$jttpeot_any, NA_real_)
 .both <- ev$employed %in% 1 & !is.na(ev$jttpewt_any) & !is.na(ev$jttpeot_any)
@@ -649,10 +644,10 @@ if (E3_STALE)
 rm(.n3, CHANCE)
 
 # =============================================================================
-# REPRO_SA. THE PUBLISHED SUN-ABRAHAM HEADLINE
+# REPRO_SA. THE PUBLISHED SUN-ABRAHAM AVERAGE
 # =============================================================================
 R$repro_sa <- FALSE; R$repro_wage <- FALSE
-.rv_block("REPRO_SA", "the published Sun-Abraham headline", {
+.rv_block("REPRO_SA", "the published Sun-Abraham average", {
   # The roster first: CS_event_study.R records its own.
   man <- .rv_rds("cs_event_study_sample_manifest.rds")
   ros_ok <- NA
@@ -695,7 +690,7 @@ R$repro_sa <- FALSE; R$repro_wage <- FALSE
           .rv_show("its SE, variances summed", R$sa$se, pa("gap", "se")),
           .rv_show("separate weights, women less men", R$sa$gap_sep, pa("gap_separate", "att")))
   R$repro_sa <- all(ok) && !isFALSE(ros_ok)
-  cat("  ", if (R$repro_sa) "REPRODUCED" else "*** NOT REPRODUCED", ": the headline gap",
+  cat("  ", if (R$repro_sa) "REPRODUCED" else "*** NOT REPRODUCED", ": the main gap",
       if (R$repro_sa) "" else ", so nothing built on it is marked ok", "\n", sep = "")
   # Women's own pre-birth base, the denominator of \SATrainingPostPct.
   bf <- mean(ev$jttpewt_any[ev$treated == 1 & ev$employed %in% 1 & ev$female == 1 &
@@ -717,12 +712,12 @@ R$repro_sa <- FALSE; R$repro_wage <- FALSE
               bf, bf_reg, bf_src, 100 * abs(R$sa$gap), 100 * abs(R$sa$gap) / bf_reg))
   .rv_add("sa_gap_att", R$sa$gap, "REPRO_SA",
           basis = "Sun-Abraham ATT over k >= 0, women less men, employed only")
-  .rv_add("sa_gap_se_summed", R$sa$se, "REPRO_SA", basis = "its SE, the two arms' variances summed")
-  .rv_add("sa_att_women", aw[1], "REPRO_SA", basis = "women's arm")
-  .rv_add("sa_att_men", am[1], "REPRO_SA", basis = "men's arm")
+  .rv_add("sa_gap_se_summed", R$sa$se, "REPRO_SA", basis = "its SE, the two groups' variances summed")
+  .rv_add("sa_att_women", aw[1], "REPRO_SA", basis = "women's average")
+  .rv_add("sa_att_men", am[1], "REPRO_SA", basis = "men's average")
   .rv_add("sa_n", R$sa$n, "REPRO_SA", "SATrainingPostN", .rv_status(R$repro_sa),
-          "person-waves in the two arms of the headline, for Table 2")
-  .rv_add("base_f_here", bf, "REPRO_SA", basis = "women's employer-financed rate, k = -3..-1, employed")
+          "person-waves of the two groups in the main estimate")
+  .rv_add("base_f_here", bf, "REPRO_SA", basis = "women's paid-time rate, k = -3..-1, employed")
   .rv_add("base_f_registry", bf_reg, "REPRO_SA", basis = paste0("the base paper_tables.R uses: ", bf_src))
 })
 
@@ -758,7 +753,7 @@ R$repro_sa <- FALSE; R$repro_wage <- FALSE
   cat("  ", if (R$repro_wage) "REPRODUCED" else "*** NOT REPRODUCED", ": the wage window\n", sep = "")
   .rv_add("wage_window_est", win["est"], "REPRO_WAGE", basis = "wage gap, years 5-10 less years 0-4")
   .rv_add("wage_window_se_summed", win["se"], "REPRO_WAGE",
-          basis = "its SE, the two arms' covariances summed")
+          basis = "its SE, the two groups' covariances summed")
 })
 
 # =============================================================================
@@ -783,13 +778,13 @@ if (!rv_run("STATIC")) cat("\nSTATIC: not selected in REV_BLOCKS\n") else
     }
     c(est = est, se = se, n = n)
   }
-  # T1_attached: 03a's T1c arm, employed or on parental leave.
+  # T1_attached: 03a's T1c estimate, employed or on parental leave.
   d1 <- E3[E3$attached %in% 1 & !is.na(E3$jttpewt_any), , drop = FALSE]
   f1 <- stats::as.formula(paste0("jttpewt_any ~ post + post_f | ", REV_FE))
   m1p <- feols(f1, data = d1, cluster = ~person_id, notes = FALSE, warn = FALSE)
   m1c <- feols(f1, data = d1, cluster = ~couple, notes = FALSE, warn = FALSE)
   p1 <- pub("T1_attached")
-  cat("  T1_attached, employer-financed training, employed or on leave:\n")
+  cat("  T1_attached, paid-time training, employed or on leave:\n")
   ok1 <- c(.rv_show("estimate", coef(m1p)[["post_f"]], p1[["est"]]),
            .rv_show("SE, clustered on persons", fixest::se(m1p)[["post_f"]], p1[["se"]]),
            .rv_show("n", stats::nobs(m1p), p1[["n"]], 0))
@@ -831,18 +826,17 @@ if (!rv_run("STATIC")) cat("\nSTATIC: not selected in REV_BLOCKS\n") else
 })
 
 # =============================================================================
-# SADDD. THE FINANCING CONTRAST AS AN EVENT STUDY
-# Equation (3) by sex on employer-financed less own-time training within each
-# employed person-wave, averaged over k >= 0 with equation (4)'s weights, women
-# less men.
+# SADDD. PAID TIME LESS OWN TIME AS AN EVENT STUDY
+# The event study by sex of paid-time less own-time training within each employed
+# person-wave, averaged over k >= 0 on common cohort weights, women less men.
 if (!rv_run("SADDD")) cat("\nSADDD: not selected in REV_BLOCKS\n") else
-.rv_block("SADDD", "the financing contrast as an event study", {
+.rv_block("SADDD", "paid time less own time as an event study", {
   m <- list()
   for (sx in c("women", "men")) {
     d <- ev[ev$female == (sx == "women"), , drop = FALSE]
     for (y in c("fin_d", "fin_e", "fin_o", "jttpeot_emp")) m[[paste(sx, y)]] <- .rv_sa(d, y)
   }
-  # Each gap on common weights. a keeps each arm on its own weights,
+  # Each gap on common weights. a keeps each group on its own weights,
   # for the linearity check.
   a  <- lapply(m, .rv_att)
   cc <- lapply(m, sa_cells)
@@ -855,9 +849,9 @@ if (!rv_run("SADDD")) cat("\nSADDD: not selected in REV_BLOCKS\n") else
   ident <- max(abs(c(a[["women fin_d"]][1] - (a[["women fin_e"]][1] - a[["women fin_o"]][1]),
                      a[["men fin_d"]][1] - (a[["men fin_e"]][1] - a[["men fin_o"]][1]))))
   n_dd <- nn("fin_d"); n_o <- nn("jttpeot_emp")
-  cat(sprintf("  women less men, employer-financed less own time: %+.4f (SE %.4f), %s person-waves\n",
+  cat(sprintf("  women less men, paid time less own time: %+.4f (SE %.4f), %s person-waves\n",
               dd, dd_se, format(n_dd, big.mark = ",")))
-  cat(sprintf("  linearity: |D - (E - O)| at most %.1e across the two arms\n", ident))
+  cat(sprintf("  linearity: |D - (E - O)| at most %.1e across the two groups\n", ident))
   # The own-time input, on its own rows.
   tp <- .rv_csv("training_post_att.csv")
   own_pub <- if (!is.null(tp)) tp$att[tp$frame == "employed_only" & tp$sex == "gap" &
@@ -867,24 +861,24 @@ if (!rv_run("SADDD")) cat("\nSADDD: not selected in REV_BLOCKS\n") else
   # The rows. The contrast's rows lie within both inputs' rows, so equal
   # counts mean the same rows.
   rows_same <- !is.null(R$sa) && n_dd == R$sa$n && n_dd == n_o
-  cat(sprintf("  person-waves: %s in the contrast, %s in the headline, %s in the own-time average\n",
+  cat(sprintf("  person-waves: %s in the contrast, %s in the main estimate, %s in the own-time average\n",
               format(n_dd, big.mark = ","),
               if (is.null(R$sa)) "NA" else format(R$sa$n, big.mark = ","), format(n_o, big.mark = ",")))
   ok_e <- NA
   if (rows_same && isTRUE(R$repro_sa)) {
-    ok_e <- .rv_show("employer-financed part against the headline", g("fin_e"), R$sa$gap)
-    cat(sprintf("  the same rows, so the contrast is the headline less the own-time average: %+.4f - (%+.4f) = %+.4f\n",
+    ok_e <- .rv_show("paid-time part against the main estimate", g("fin_e"), R$sa$gap)
+    cat(sprintf("  the same rows, so the contrast is the main estimate less the own-time average: %+.4f - (%+.4f) = %+.4f\n",
                 R$sa$gap, g("jttpeot_emp"), R$sa$gap - g("jttpeot_emp")))
   } else if (!is.null(R$sa)) {
     cat(sprintf(paste0("  *** NOT THE SAME ROWS. On the contrast's rows the parts are %+.4f and %+.4f, against\n",
-                       "      %+.4f and %+.4f on their own rows, so the contrast %+.4f differs from the headline\n",
-                       "      less the own-time average, %+.4f, by %+.4f. If Section 7.1 sets them side by side,\n",
+                       "      %+.4f and %+.4f on their own rows, so the contrast %+.4f differs from the main estimate\n",
+                       "      less the own-time average, %+.4f, by %+.4f. If the text sets them side by side,\n",
                        "      say the contrast uses the %s employed person-waves on which both items are observed.\n"),
                 g("fin_e"), g("fin_o"), R$sa$gap, g("jttpeot_emp"), dd, R$sa$gap - g("jttpeot_emp"),
                 dd - (R$sa$gap - g("jttpeot_emp")), format(n_dd, big.mark = ",")))
   }
   if (!isTRUE(R$repro_sa))
-    cat("    *** The contrast is withheld, because the headline was not reproduced above.\n")
+    cat("    *** The contrast is withheld, because the main estimate was not reproduced above.\n")
   else if (!isTRUE(ok_o))
     cat("    *** The contrast is withheld, because the own-time average was not reproduced:\n",
         "        training_event_study.R may have estimated on another frame.\n", sep = "")
@@ -906,11 +900,11 @@ if (!rv_run("SADDD")) cat("\nSADDD: not selected in REV_BLOCKS\n") else
   cat("  wrote ", OUT_PATH, "\n", sep = "")
   st <- .rv_status(isTRUE(R$repro_sa) && isTRUE(ok_o) && ident < 1e-8 && !isFALSE(ok_e))
   cat("  ", if (st == "ok") "REPRODUCED" else "*** NOT REPRODUCED",
-      ": the headline and the own-time average the contrast is set beside\n", sep = "")
+      ": the main estimate and the own-time average the contrast is set beside\n", sep = "")
   .rv_add("sa_dd_att", dd, "SADDD", "SADddATT", st,
-          paste0("Sun-Abraham ATT over k >= 0, employer-financed less own time, women less men",
+          paste0("Sun-Abraham ATT over k >= 0, paid time less own time, women less men",
                  if (rows_same) "" else sprintf("; on the %d person-waves with both items", n_dd)))
-  .rv_add("sa_dd_se", dd_se, "SADDD", "SADddSE", st, "its SE, the two arms' variances summed")
+  .rv_add("sa_dd_se", dd_se, "SADDD", "SADddSE", st, "its SE, the two groups' variances summed")
   # The text names the leads from -8 to -2, so a test over fewer is not that test.
   st_p <- if (st == "ok" && lds["df"] != length(REV_LEADS))
     sprintf("only %d of %d leads", as.integer(lds["df"]), length(REV_LEADS)) else st
@@ -918,16 +912,16 @@ if (!rv_run("SADDD")) cat("\nSADDD: not selected in REV_BLOCKS\n") else
           sprintf("joint test of the gaps at k = %d..%d", min(REV_LEADS), max(REV_LEADS)))
   .rv_add("sa_dd_leads_chi2", lds["chi2"], "SADDD", basis = "its chi-squared")
   .rv_add("sa_dd_leads_df", lds["df"], "SADDD", basis = "its degrees of freedom")
-  .rv_add("sa_dd_n", n_dd, "SADDD", basis = "person-waves in the two arms")
+  .rv_add("sa_dd_n", n_dd, "SADDD", basis = "person-waves of the two groups")
   .rv_add("sa_dd_rows_same", as.numeric(rows_same), "SADDD",
-          basis = "1 if the contrast, the headline and the own-time average use the same rows")
-  .rv_add("sa_dd_emp_part", g("fin_e"), "SADDD", basis = "employer-financed average on the contrast's rows")
+          basis = "1 if the contrast, the main estimate and the own-time average use the same rows")
+  .rv_add("sa_dd_emp_part", g("fin_e"), "SADDD", basis = "paid-time average on the contrast's rows")
   .rv_add("sa_dd_own_part", g("fin_o"), "SADDD", basis = "own-time average on the contrast's rows")
   .rv_add("sa_own_att", g("jttpeot_emp"), "SADDD", basis = "own-time average on its own rows")
   .rv_add("sa_own_n", n_o, "SADDD", basis = "its person-waves")
   .rv_add("sa_dd_own_published", own_pub, "SADDD",
           basis = "training_post_att.csv, employed_only, gap, jttpeot_any")
-  .rv_add("sa_dd_linearity", ident, "SADDD", basis = "largest |D - (E - O)| across the two arms")
+  .rv_add("sa_dd_linearity", ident, "SADDD", basis = "largest |D - (E - O)| across the two groups")
 })
 
 # =============================================================================
@@ -954,7 +948,7 @@ if (!rv_run("STAYLEAVE")) cat("\nSTAYLEAVE: not selected in REV_BLOCKS\n") else
   from2 <- function(x) x[!(x$treated == 1 & !is.na(x$k) & x$k %in% c(0, 1)), , drop = FALSE]
   base_of <- function(x) mean(x$E1[x$treated == 1 & x$female == 1 & !is.na(x$k) & x$k %in% REV_PRE])
   f1 <- stats::as.formula(paste0("E1 ~ post + post_f | ", REV_FE))
-  # Each group on its own, as Table I.8 reports it.
+  # Each group on its own, as the exit table of Online Appendix H reports it.
   sep <- list()
   for (gname in c("stay", "leave")) {
     other <- if (gname == "stay") leave else stay
@@ -1017,8 +1011,8 @@ if (!rv_run("STAYLEAVE")) cat("\nSTAYLEAVE: not selected in REV_BLOCKS\n") else
           "delta method, pre-birth bases treated as known")
   .rv_add("stay_prop_joint", b[["post_f_stay"]] / bs, "STAYLEAVE", basis = "one model")
   .rv_add("leave_prop_joint", b[["post_f_leave"]] / bl, "STAYLEAVE", basis = "one model")
-  .rv_add("stay_prop_separate", sep$stay[["prop"]], "STAYLEAVE", basis = "Table I.8, own model")
-  .rv_add("leave_prop_separate", sep$leave[["prop"]], "STAYLEAVE", basis = "Table I.8, own model")
+  .rv_add("stay_prop_separate", sep$stay[["prop"]], "STAYLEAVE", basis = "own model")
+  .rv_add("leave_prop_separate", sep$leave[["prop"]], "STAYLEAVE", basis = "own model")
   .rv_add("stay_base", bs, "STAYLEAVE", basis = "pre-birth rate, k = -3..-1")
   .rv_add("leave_base", bl, "STAYLEAVE", basis = "pre-birth rate, k = -3..-1")
   .rv_add("stay_leave_threshold", thr, "STAYLEAVE", basis = "median pre-birth chance of leaving")
@@ -1030,8 +1024,8 @@ if (!rv_run("STAYLEAVE")) cat("\nSTAYLEAVE: not selected in REV_BLOCKS\n") else
 # BOOT. THE COUPLE BLOCK BOOTSTRAP
 # Each replicate draws couple clusters with replacement, gives each drawn
 # person a new id per draw so a cluster drawn twice counts as two sets of
-# people, and refits both sex-specific Sun-Abraham arms: the headline, the wage
-# path and the financing contrast.
+# people, and refits both sex-specific Sun-Abraham estimates: the main estimate, the wage
+# path and paid time less own time.
 if (!rv_run("BOOT")) cat("\nBOOT: not selected in REV_BLOCKS\n") else
 if (REV_BOOT_B < 1L) {
   cat("\nBOOT: REV_BOOT_B is 0, so the bootstrap is skipped and its rows are kept\n",
@@ -1050,7 +1044,7 @@ if (REV_BOOT_B < 1L) {
   out <- matrix(NA_real_, REV_BOOT_B, length(cols), dimnames = list(NULL, cols))
   hz_bad <- 0L
   t0 <- Sys.time()
-  # Both arms refitted on the replicate, then differenced on that
+  # Both groups refitted on the replicate, then differenced on that
   # replicate's common weights, so the bootstrap carries the weights'
   # variation too.
   cgap <- function(w, m, y) {
@@ -1072,7 +1066,7 @@ if (REV_BOOT_B < 1L) {
     le <- if (is.null(gw)) NA_real_ else .rv_le_gap(gw)
     if (is.finite(le) && !is.null(R$wage) && !identical(attr(le, "horizons"), R$wage$horizons))
       hz_bad <- hz_bad + 1L
-    # att_w and att_m are each arm on the replicate's common weights, so
+    # att_w and att_m are each group on the replicate's common weights, so
     # \SAArmCorr is the correlation of the two parts of the common-weight gap.
     out[b, ] <- c(pick(gh, function(z) z$post_w), pick(gh, function(z) z$post_m),
                   pick(gh, function(z) z$post[["est"]]), as.numeric(le),
@@ -1099,8 +1093,8 @@ if (REV_BOOT_B < 1L) {
     cat("  ", hz_bad, " replicate(s) lost a horizon in the wage windows; their window means\n",
         "  use the horizons they kept, as .wage_path_tests() would.\n", sep = "")
   if (isTRUE(R$repro_sa)) {
-    cat(sprintf(paste0("  headline gap: bootstrap SE %.4f against the summed %.4f (ratio %.3f);\n",
-                       "  arm SDs %.4f and %.4f against their person-clustered SEs %.4f and %.4f\n"),
+    cat(sprintf(paste0("  main gap: bootstrap SE %.4f against the summed %.4f (ratio %.3f);\n",
+                       "  SDs for women and men %.4f and %.4f against their person-clustered SEs %.4f and %.4f\n"),
                 se_gap, R$sa$se, se_gap / R$sa$se, sdv(out[, "att_w"]), sdv(out[, "att_m"]),
                 R$sa$se_w, R$sa$se_m))
     cat(sprintf("  bootstrap mean of the gap %+.4f against the estimate %+.4f\n",
@@ -1109,14 +1103,14 @@ if (REV_BOOT_B < 1L) {
   if (isTRUE(R$repro_wage))
     cat(sprintf("  wage window: bootstrap SE %.4f against the summed %.4f (ratio %.3f)\n",
                 se_le, R$wage$se, se_le / R$wage$se))
-  cat(sprintf("  financing contrast: bootstrap SE %.4f\n", se_dd))
+  cat(sprintf("  paid time less own time: bootstrap SE %.4f\n", se_dd))
   # The sign is what matters: a positive correlation means summing the
   # variances overstates the gap's SE, a negative one that it understates it.
   # The correlation's own sampling error at this many replicates decides
   # whether the sign is known.
   rho_se <- if (is.finite(rho)) (1 - rho^2) / sqrt(sum(okr) - 1) else NA_real_
   if (is.finite(rho))
-    cat(sprintf("  arm correlation %+.3f (sampling SE about %.3f): %s\n", rho, rho_se,
+    cat(sprintf("  correlation of the two groups %+.3f (sampling SE about %.3f): %s\n", rho, rho_se,
                 if (rho - 1.96 * rho_se > 0) "positive, so summing the variances overstates the SE"
                 else if (rho + 1.96 * rho_se < 0)
                   "*** NEGATIVE, so summing the variances understates the SE"
@@ -1132,7 +1126,7 @@ if (REV_BOOT_B < 1L) {
     cat("  ", REV_BOOT_B, " replicates is a test run: the bootstrap macros are marked so and\n",
         "  stay off the page. Run with REV_BOOT_B=", REV_BOOT_MIN, " or more for the paper.\n", sep = "")
   .rv_add("sa_gap_se_couple", se_gap, "BOOT", "SASECouple", bst(R$repro_sa, se_gap),
-          sprintf("SD of the headline gap over %d couple-bootstrap replicates", n_ok[["gap"]]))
+          sprintf("SD of the main gap over %d couple-bootstrap replicates", n_ok[["gap"]]))
   .rv_add("sa_arm_corr", rho, "BOOT", "SAArmCorr", bst(R$repro_sa, rho),
           "correlation of the women's and men's post-birth averages across replicates")
   .rv_add("wage_window_se_couple", se_le, "BOOT", "WageWindowSECouple", bst(R$repro_wage, se_le),
@@ -1140,9 +1134,9 @@ if (REV_BOOT_B < 1L) {
   .rv_add("sa_arm_corr_se", rho_se, "BOOT",
           basis = "approximate sampling SE of that correlation, (1 - r^2) / sqrt(B - 1)")
   .rv_add("sa_dd_se_couple", se_dd, "BOOT",
-          basis = "SD of the Sun-Abraham financing contrast over the replicates")
-  .rv_add("boot_sd_women", sdv(out[, "att_w"]), "BOOT", basis = "SD of the women's arm")
-  .rv_add("boot_sd_men", sdv(out[, "att_m"]), "BOOT", basis = "SD of the men's arm")
+          basis = "SD of paid time less own time, Sun-Abraham, over the replicates")
+  .rv_add("boot_sd_women", sdv(out[, "att_w"]), "BOOT", basis = "SD of the women's average")
+  .rv_add("boot_sd_men", sdv(out[, "att_m"]), "BOOT", basis = "SD of the men's average")
   .rv_add("boot_wage_horizons_lost", hz_bad, "BOOT",
           basis = "replicates whose wage windows lost a horizon")
   .rv_add("boot_replicates", REV_BOOT_B, "BOOT", basis = "replicates drawn")
@@ -1166,7 +1160,7 @@ if (file.exists(OUT_SUMMARY)) {
                  drop = FALSE]
     if (nrow(keep)) {
       # Checked again, block by block: the published values its block was
-      # checked against, the build, and the headline it rests on. A row that
+      # checked against, the build, and the main estimate it rests on. A row that
       # passes is stamped with the time of this check and the files read now.
       t_chk <- .rv_now()
       SIGS <- lapply(stats::setNames(nm = unique(keep$block)), .rv_sig)
@@ -1189,7 +1183,7 @@ if (file.exists(OUT_SUMMARY)) {
                   nrow(keep), paste(unique(keep$block), collapse = ", "), sum(was_ok), sum(fine),
                   if (any(moved)) sprintf("; %d whose published inputs changed", sum(moved)) else "",
                   if (any(older)) sprintf("; %d from another build", sum(older)) else "",
-                  if (any(lost)) sprintf("; %d resting on a headline no longer reproduced", sum(lost))
+                  if (any(lost)) sprintf("; %d resting on a main estimate no longer reproduced", sum(lost))
                   else ""))
       if (any(moved | older | lost))
         cat("  Rerun the block(s) concerned: ",

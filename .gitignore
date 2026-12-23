@@ -2,9 +2,9 @@
 # .gitignore
 #
 # The repository holds code only. Everything read from the restricted HILDA
-# release, and everything the pipeline writes, stays out of version control.
-# A fresh clone rebuilds all of it: the synthetic panel from a fixed seed by
-# 00b_make_synthetic_hilda.R, and the tables, figures and logs by run_all.R.
+# release, and everything the code writes, stays out of version control.
+# A fresh clone rebuilds the synthetic panel from a fixed seed, and the tables,
+# figures and logs from that panel (run_all.R).
 # =============================================================================
 
 # ── Data: restricted (real) and generated (synthetic) panels ─────────────────
@@ -12,27 +12,21 @@
 *.dta
 data/raw/*
 !data/raw/README.md
-fte_experience/
 
 # ── The run folder ───────────────────────────────────────────────────────────
-# config.R copies the scripts from R/ into run/, and the pipeline writes its
-# panels, outputs, registry and logs there.
+# config.R copies the scripts from R/ into run/, and every stage writes there.
 run/
 
-# ── Pipeline outputs, registries and logs ────────────────────────────────────
+# ── Outputs and logs of a run outside run/ ───────────────────────────────────
 *.csv
 *.log
 v10_real_*/
-selection_real_*/
-internal_results/
 output/
 run_logs/
 handoff/
 figures/
 tables/
 els-cas-templates/
-training_designs/
-BLIND_training_estimates.rds
 
 # ── R session files ──────────────────────────────────────────────────────────
 .Rproj.user/

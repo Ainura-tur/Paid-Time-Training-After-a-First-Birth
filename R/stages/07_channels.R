@@ -1,24 +1,25 @@
 # =============================================================================
-# 07_channels.R estimates the channels the revised text quotes. Each block
+# 07_channels.R: the results on later births, job stage, the stricter comparisons,
+# wages, hours and the log-odds scale, and the paper's Table 1. Each block
 # registers its numbers as v7.* keys and writes a csv to
-# output/diagnostics/channels/. V7_BLOCKS runs some blocks only; the others
-# keep the keys of their last run. Everything here is post hoc: it was designed
-# for the revision of December 2026, after the earlier estimates were seen.
-# Blocks: S second births; C the headline censored at a second birth, and the
-# paths by sex, by sample and with age effects; I the index scale, a stacked logit with
-# person means; H hours, reweighted to pre-birth hours, with a person
-# bootstrap; J job stage; X the sharpest test (same employer, same hours band,
-# no leave); R the recovery test censored at a second birth; P anticipation,
-# with k = -3 as the reference; W wages, the return to training and the
-# illustrative wage gap; B validated births and the censored estimates; G the
-# log-odds contrast at given hours; Q every hours share on one estimator and
-# one sample, with a person bootstrap; L bounds for selection into employment,
-# which the paper does not report; T Table 1 on the event-study roster.
+# output/diagnostics/channels/. V7_BLOCKS runs some blocks only; the others keep
+# the keys of their last run. These analyses were designed after the main
+# estimates had been seen.
+# Blocks: S second births; C the main estimate censored at a second birth, and the
+# paths by sex, by sample and with age effects; I the log-odds scale, a stacked
+# logit with person means; H hours, reweighted to pre-birth hours, with a person
+# bootstrap; J job stage; X the same employer, the same hours band and no leave;
+# R the recovery test censored at a second birth; P anticipation, with k = -3 as
+# the reference; W wages, the return to training and the illustrative calculation;
+# B births that the birth item confirms, and the censored estimates; G the
+# log-odds contrast at given hours; Q the hours methods on one estimator and one
+# sample, with a person bootstrap; L mothers by their employment in years 0 to 3;
+# T Table 1.
 # Inputs: handoff/ev.rds is required; the other inputs are optional, and a
 # check whose input is missing says so and is skipped. Outputs:
 # output/numbers/07_channels.csv (the v7.* keys), the ch_ table fragments and
 # figures, and output/diagnostics/channels/. The TEXT CHECKS at the end test
-# the readings of the submitted text.
+# statements that the paper makes in words.
 # =============================================================================
 
 suppressPackageStartupMessages({
@@ -129,7 +130,7 @@ if (nrow(v7_bad)) stop(nrow(v7_bad), " treated persons carry more than one first
                        call. = FALSE)
 rm(v7_bad)
 
-# Columns the new blocks use. Each is read if present and NA otherwise, and a
+# Columns that some blocks use. Each is read if present and NA otherwise, and a
 # block whose column is absent says so and skips.
 v7_ev$H      <- v7_num(v7_ev, "hours_worked_clean")
 v7_ev$TEN    <- v7_num(v7_ev, "tenure_employer")
@@ -152,7 +153,7 @@ v7_ev$TB <- factor(as.character(cut(v7_ev$TEN, c(-Inf, 1, 2, 5, 10, Inf), right 
                                     labels = V7_TBANDS)), levels = V7_TBANDS)
 v7_ev$E1all <- dplyr::coalesce(as.numeric(v7_ev$jttpewt_any), 0)
 
-# Block F's two stable-employer flags, by its rules (employer_profile_checks.R): job
+# The two flags for the same employer, by the rules of employer_profile_checks.R: job
 # changes reported from the birth wave on (event_job_change = 2), and falls
 # in employer tenure from the birth wave on, each counted over the person's
 # waves in ev, employed or not.
@@ -208,7 +209,7 @@ v7_reg <- function(key, value, digits = 3L, scale = 1, sign = FALSE, note = "") 
   }
   pn_register(key, unname(value), digits = digits, scale = scale, sign = sign, note = note)
 }
-# A value one of the draft's typed readings rests on, for the TEXT CHECKS.
+# A value that a statement in the paper rests on, for the TEXT CHECKS.
 v7_keep <- function(name, value)
   v7$tx[[name]] <- if (length(value) == 1 && is.finite(value)) unname(value) else NA_real_
 v7_p <- function(est, se) if (is.finite(est) && is.finite(se) && se > 0)
@@ -310,8 +311,8 @@ v7_gap <- function(d, y, spec = "headline", fe = "person_id + wave", w = NULL,
        post = c(est = unname(g$post[["est"]]), se = unname(g$post[["se"]])),
        path = g$path)
 }
-# One arm on its own weights, k by k, with its covariance: the series
-# Figure 2 draws for mothers and for fathers.
+# One group on its own weights, k by k, with its covariance: the series that the
+# figure of each side draws for mothers and for fathers (Online Appendix F.7).
 v7_arm <- function(cells, range) {
   f <- cells$cells; f <- f[f$k >= range[1] & f$k <= range[2], , drop = FALSE]
   ks <- sort(unique(f$k))
@@ -342,7 +343,7 @@ v7_pm <- function(path, ks, f = mean, col = "gap") {
   x <- x[is.finite(x)]
   if (length(x)) f(x) else NA_real_
 }
-# The precision rule of Online Appendix D.1: the first horizon after the
+# The precision rule of Online Appendix E.1: the first horizon after the
 # birth whose standard error exceeds three times the birth-wave one.
 v7_rule_k <- function(path) {
   s0 <- path$se[path$event_time == 0]
@@ -431,13 +432,13 @@ if (is.null(v7$emp_c)) stop("Block S failed; nothing else can run.", call. = FAL
 v7_emp_c <- v7$emp_c; v7_ev_c <- v7$ev_c
 
 # =============================================================================
-# C. THE HEADLINE AND THE PATHS, CENSORED AND NOT
+# C. THE MAIN ESTIMATE AND THE PATHS, CENSORED AND NOT
 V7_FIG_K <- -8:9
 v7_win <- function(g, ks) v7_window(g, ks)            # simple mean of the path over ks
-v7_block("C: headline and paths, censored at a second birth", local({
+v7_block("C: main estimate and paths, censored at a second birth", local({
   unc <- v7_gap(v7_emp, "E1", "headline")
   cen <- v7_gap(v7_emp_c, "E1", "headline")
-  if (is.null(unc) || is.null(cen)) stop("the headline fits failed")
+  if (is.null(unc) || is.null(cen)) stop("the main fits failed")
   v7$hl_unc <- unc; v7$hl_cen <- cen
   cat("  Sun-Abraham average, employed, workplace paid time:\n")
   cat(sprintf("    all person-waves          %+.4f (SE %.4f) on %s\n", unc$post[1], unc$post[2],
@@ -454,7 +455,7 @@ v7_block("C: headline and paths, censored at a second birth", local({
     r <- cs[cs$sex == "gap" & cs$outcome == "jttpewt_emp", ]
     if (nrow(r) == 1L) {
       v7$repro <- abs(r$att - unc$post[["est"]]) < 5e-4
-      cat(sprintf("  %s: the headline is %+.4f in cs_post_period_att.csv, %+.4f here\n",
+      cat(sprintf("  %s: the main estimate is %+.4f in cs_post_period_att.csv, %+.4f here\n",
                   if (isTRUE(v7$repro)) "REPRODUCED" else "*** NOT REPRODUCED",
                   r$att, unc$post[["est"]]))
     }
@@ -464,13 +465,13 @@ v7_block("C: headline and paths, censored at a second birth", local({
   v7_reg("v7.cens.sa.se", cen$post[["se"]], 4)
   v7_reg("v7.cens.sa.n", cen$n, 0)
   v7_reg("v7.cens.sa.pp", abs(cen$post[["est"]]), 1, 100,
-         note = "censored headline, percentage points, magnitude")
+         note = "censored main estimate, percentage points, magnitude")
   v7_reg("v7.cens.sa.pct", abs(cen$post[["est"]]) / base, 0, 100,
-         note = "censored headline as a percent of women's pre-birth base")
+         note = "censored main estimate as a percent of women's pre-birth base")
   v7_reg("v7.cens.sa.ppd", cen$post[["est"]], 1, 100, sign = TRUE,
-         note = "censored headline, signed percentage points")
+         note = "censored main estimate, signed percentage points")
   v7_reg("v7.cens.sa.rel.pct", cen$post[["est"]] / unc$post[["est"]], 0, 100,
-         note = "censored headline as a percent of the headline on all person-waves")
+         note = "censored main estimate as a percent of the main estimate on all person-waves")
   v7_keep("headline", unc$post[["est"]])
   v7_keep("cens_rel", cen$post[["est"]] / unc$post[["est"]])
   v7_reg("v7.unc.sa.est", unc$post[["est"]], 4, note = "reproduces SATrainingPostATT")
@@ -484,13 +485,13 @@ v7_block("C: headline and paths, censored at a second birth", local({
   }
 
   # The figure series: all person-waves, censored, and with age effects.
-  y_fig <- "E1"   # v-v9, 14 December 2026: the workplace item, as in the tables
+  y_fig <- "E1"   # the workplace item, as in the tables
   v7$y_fig <- y_fig
   pu <- v7_gap(v7_emp, y_fig); pc <- v7_gap(v7_emp_c, y_fig)
   pa <- if (all(is.na(v7_emp$AGE))) NULL else
     v7_gap(v7_emp[!is.na(v7_emp$AGE), ], y_fig, fe = "person_id + wave + AGE")
   v7$p_unc <- pu; v7$p_cen <- pc; v7$p_age <- pa
-  # what Section 5.2 reads off Figure 1's solid line.
+  # What Section 5.2 reads off the main path.
   if (!is.null(pu)) {
     pth <- pu$path
     a0 <- v7_at(pu$g, 0)
@@ -507,8 +508,7 @@ v7_block("C: headline and paths, censored at a second birth", local({
            1, note = "standard error at k = 10 over that at k = 0")
     v7_keep("fig_rule_k", v7_rule_k(pth))
   }
-  # The series the text quotes from training_event_study.R, for comparison:
-  # the solid line of Figure 1 should be the path the text describes.
+  # The same series from training_event_study.R, for comparison.
   ft <- td_out("results", "training_event_study_results.rds")
   if (file.exists(ft) && !is.null(pu)) {
     te <- readRDS(ft)
@@ -550,8 +550,8 @@ v7_block("C: headline and paths, censored at a second birth", local({
            note = "last horizon up to 9 at which the censored path clears the 5 percent level")
     v7_reg("v7.cens.nsig09", length(s), 0,
            note = "horizons 0..9 at which the censored path clears the 5 percent level")
-    # Section 5.2 says the dashed line stays close to
-    # the solid one through the second year, then is noisier and mostly above
+    # Section 5.2 says that the censored path stays close to
+    # the main one for the first two years, then is noisier and mostly above
     # it. Keep the largest distance through k = 2 in the dashed line's own
     # standard errors; from k = 3, the share of horizons at which it lies
     # above; and its standard error over the solid line's, early and late.
@@ -568,7 +568,7 @@ v7_block("C: headline and paths, censored at a second birth", local({
     v7_keep("cens_seratio_late", if (any(kl))
       mean(tb$se_censored[kl] / tb$se_all[kl]) else NA_real_)
   }
-  # Section 6.2 sets Figure 1's training path against the tenure path.
+  # Online Appendix F.2 sets the training path against the tenure path.
   if (!is.null(pu)) for (ks in list(0:3, 4:7, 6:9, 8:9))
     v7_keep(sprintf("tr_k%d%d", min(ks), max(ks)), v7_pm(pu$path, ks))
   if (!is.null(pa)) {
@@ -581,14 +581,14 @@ v7_block("C: headline and paths, censored at a second birth", local({
       m <- m[m$event_time %in% V7_FIG_K, ]
       v7_reg("v7.fig.age.maxdiff", max(abs(m$gap_all - m$gap_age)), 3,
              note = "largest distance between the age-effects line and the solid line, k = -8..9")
-      # Section 5.2 says the dotted line stays close
-      # to the solid one; keep the largest distance in its own standard errors.
+      # Online Appendix E.5 says that the path with age effects stays close
+      # to the main one; keep the largest distance in its own standard errors.
       ok <- is.finite(m$se_age) & m$se_age > 0
       v7_keep("age_maxz", if (any(ok))
         max(abs(m$gap_age - m$gap_all)[ok] / m$se_age[ok]) else NA_real_)
     }
   }
-  # Figure 2's arms, censored and not.
+  # Each side's path, censored and not.
   arms <- list()
   for (nm in c("unc", "cen")) {
     p <- if (nm == "unc") pu else pc
@@ -602,7 +602,7 @@ v7_block("C: headline and paths, censored at a second birth", local({
   }
   v7$arms <- do.call(rbind, arms)
   if (!is.null(v7$arms)) v7_csv(v7$arms, "C_which_side_arms.csv")
-  # What Section 5.2 reads off Figure 2's solid lines: the mean lead from -8
+  # What Online Appendix F.7 reads off each side's path: the mean lead from -8
   # to -2, and the means over 4 to 7 and over 8 to 9, for each side.
   wins <- list(lead = -8:-2, k47 = 4:7, k89 = 8:9)
   for (sx in c("w", "m")) {
@@ -614,8 +614,8 @@ v7_block("C: headline and paths, censored at a second birth", local({
       v7_keep(paste0("arm_", sx, "_", wn),
               if (is.null(a) || !nrow(a)) NA_real_ else v7_pm(a, wins[[wn]], col = "est"))
   }
-  # Each arm's own post-birth average, its cells weighted by their counts, as
-  # fixest aggregates them (the trpost.* keys the text quotes beside Figure 2).
+  # Each group's own post-birth average, its cells weighted by their counts, as
+  # fixest aggregates them (the trpost.* keys).
   armpost <- function(cells) {
     f <- cells$cells; a <- ifelse(f$k >= 0, f$n, 0); a <- a / sum(a)
     V <- cells$V[f$term, f$term, drop = FALSE]
@@ -630,12 +630,10 @@ v7_block("C: headline and paths, censored at a second birth", local({
       v7_reg(sprintf("v7.%s.arm.%s.post.se", nm, sx), a[["se"]], 3)
     }
   }
-  if (!is.null(pu)) {   # v-v9, 14 December 2026: either item
+  if (!is.null(pu)) {
     a <- armpost(pu$cw)
-    v7_check("mothers' arm, post-birth average (trpost)", a[["est"]],
-             v7_pn_value(paste0("trpost.employed_only.women.",
-                                if (y_fig == "E2") "training_paid_time" else
-                                  "jttpewt_any", ".att")))
+    v7_check("mothers' own post-birth average (trpost)", a[["est"]],
+             v7_pn_value("trpost.employed_only.women.jttpewt_any.att"))
   }
 }))
 
@@ -668,7 +666,7 @@ if (v7_run("I")) v7_block("I: index scale, stacked logit with person means", loc
                stringsAsFactors = FALSE)
   }
   tab <- rbind(one("E1", "O1a", "paid time against own time alone (the model's pair)"),
-               one("E1", "O1",  "paid time against own time at the workplace (Table 2's pair)"))
+               one("E1", "O1",  "paid time against own time at the workplace"))
   print(data.frame(lapply(tab, function(v) if (is.numeric(v)) round(v, 4) else v)),
         row.names = FALSE)
   v7_csv(tab, "I_index_scale.csv")
@@ -682,19 +680,19 @@ if (v7_run("I")) v7_block("I: index scale, stacked logit with person means", loc
   v7_reg("v7.idx.base_oalone", a$base_o, 3,
          note = "own time alone at the workplace, future mothers, k = -3..-1")
   v7_reg("v7.idx.base_oalone.pct", a$base_o, 1, 100)
-  cat(sprintf("  future mothers' paid-time base here: %.4f (the text types 0.298)\n", a$base_e))
+  cat(sprintf("  future mothers' paid-time base here: %.4f\n", a$base_e))
   v7_check("own time alone, future mothers' base (Grown)", a$base_o,
            v7_pn_value("Grown.pure_own.base_rate"), tol = 2e-3)
   ratio <- (a$base_e * (1 - a$base_e)) / (a$base_o * (1 - a$base_o))
   v7_reg("v7.lemma.ratio_alone", ratio, 0,
          note = "Lemma 1: points moved by an equal index shift, paid over own time alone")
   # Lambda_W = O / (1 - P) on the same bases, and the most that substitution
-  # can raise own-time training against the headline fall (Proposition 1).
+  # can raise own-time training against the main fall (Proposition 1).
   lamW <- a$base_o / (1 - a$base_e)
   v7_reg("v7.lambdaW.pct", lamW, 1, 100, note = "O / (1 - P), future mothers before the birth")
   if (!is.null(v7$hl_unc))
     v7_reg("v7.subst.max.pp", lamW * abs(v7$hl_unc$post[["est"]]), 1, 100,
-           note = "Lambda_W times the headline fall, percentage points")
+           note = "Lambda_W times the main fall, percentage points")
   v7_keep("idx_beta", a$beta); v7_keep("idx_p", a$beta_p)
   v7_keep("idx_wp_beta", w$beta); v7_keep("idx_wp_p", w$beta_p)
 }))
@@ -812,7 +810,7 @@ if (v7_run("J")) v7_block("J: job stage", local({
     posts[[y]] <- data.frame(outcome = y, est = g$post[["est"]], se = g$post[["se"]],
                              early = v7_window(g$g, 1:3)[["est"]],
                              early_se = v7_window(g$g, 1:3)[["se"]])
-    # What Section 6.2 reads off Figure 3: the smallest lead from -8 to -2,
+    # What Online Appendix F.2 reads off these paths: the smallest lead from -8 to -2,
     # the mean of those leads, the birth wave, and the largest point from
     # 6 to 9. Kept for the TEXT CHECKS; nothing is registered.
     nm <- c(NJ = "newjob", TENc = "tenure", JCHG = "change")[[y]]
@@ -924,8 +922,8 @@ if (v7_run("J")) v7_block("J: job stage", local({
 # =============================================================================
 # X. THE SHARPEST TEST: SAME EMPLOYER, SAME HOURS BAND, NO LEAVE
 # Post-birth person-waves, of mothers and of fathers alike, are kept only if
-# the parent has not changed employer since the birth (block F's two rules: no
-# reported job change and no fall in tenure), works in the same band of usual
+# the parent has not changed employer since the birth (no reported job change and
+# no fall in tenure), works in the same band of usual
 # weekly hours as in the last employed wave before the birth, and took no paid
 # parental, family or unpaid leave in the last twelve months.
 v7_sharp <- function(d) {
@@ -1009,9 +1007,9 @@ if (v7_run("P")) v7_block("P: anticipation, k = -3 as the reference", local({
 }))
 
 # =============================================================================
-# W. WAGES, THE RETURN TO TRAINING, AND THE BOUND
+# W. WAGES, THE RETURN TO TRAINING, AND THE ILLUSTRATIVE CALCULATION
 # =============================================================================
-# The bound has three steps (Section 7.2).
+# The calculation has three steps (Online Appendix G.2).
 #   1. The return to a year with paid-time training, r: on never-treated
 #      workers in the wage sample, log hourly wage on the number of earlier
 #      waves with workplace paid-time training, with person and sex-by-wave
@@ -1074,7 +1072,7 @@ if (v7_run("W")) v7_block("W: wages, the return to training, and the bound", loc
   v7_reg("v7.ret.persons", dplyr::n_distinct(nt$person_id), 0)
 
   # 2 and 3. The bound, on the workplace paid-time path, all person-waves:
-  # the headline's own path, unbinned.
+  # the main estimate's own path, unbinned.
   pe <- v7$hl_unc
   if (is.null(pe)) pe <- v7_gap(v7_emp, "E1")
   gg <- pe$g
@@ -1135,15 +1133,6 @@ if (v7_run("B")) v7_block("B: validated births, and the censored-estimates table
                note = "unmatched transitions as a percent of all transitions")
       v7_reg("v7.rob.valid.share.pct", length(val) / (length(val) + length(unm)), 1, 100,
              note = "transitions with a birth reported in the transition wave")
-      # employer_profile_checks.R block B fits the same arms on the event frame.
-      fr <- td_out("designs", "empcheck_B_validated_births.csv")
-      if (file.exists(fr)) {
-        x <- utils::read.csv(fr, stringsAsFactors = FALSE)
-        x <- x[!is.na(x$frame) & x$frame == "event sample", ]
-        g <- function(l) { y <- x$est[grepl(l, x$sample)]; if (length(y)) y[1] else NA_real_ }
-        v7_check("validated (employer_profile_checks B)", rv$est, g("^validated"))
-        v7_check("unmatched (employer_profile_checks B)", ru$est, g("^unmatched"))
-      } else cat("  empcheck_B_validated_births.csv not found; not compared\n")
     }
   }
   # The censored-estimates table: every estimate the text reports censored,
@@ -1344,7 +1333,7 @@ v7_block("Table fragments", local({
 
 # =============================================================================
 # G. THE INDEX SCALE AT GIVEN HOURS
-# Block I's stacked logit (equation 8), fitted three more ways on the employed
+# Block I's stacked logit, fitted three more ways on the employed
 # person-waves whose hours are known: as they are, reweighted to the pre-birth
 # hours distribution with block H's weights, and on full-time person-waves
 # only.
@@ -1409,7 +1398,7 @@ if (v7_run("G")) v7_block("G: index scale at given hours", local({
     v7_keep(sprintf("gidx_%s_%s", tab$pair[i], tab$version[i]), tab$beta[i])
     v7_keep(sprintf("gidx_%s_%s_se", tab$pair[i], tab$version[i]), tab$beta_se[i])
     v7_keep(sprintf("gidx_%s_%s_own", tab$pair[i], tab$version[i]), tab$own[i])
-    # own time's SE, for the reading in 6.1 and 6.5.
+    # own time's SE, for the TEXT CHECKS.
     v7_keep(sprintf("gidx_%s_%s_own_se", tab$pair[i], tab$version[i]), tab$own_se[i])
   }
 }))
@@ -1538,7 +1527,7 @@ if (v7_run("Q")) v7_block("Q: hours, every share on one estimator and sample", l
       v7_reg(paste0(s, ".lo.pct"), r$lo, 0, 100, note = "bootstrap percentile")
       v7_reg(paste0(s, ".hi.pct"), r$hi, 0, 100, note = "bootstrap percentile")
       v7_keep(sprintf("hshare_%s_%s", m, w), r$share)
-      # the interval ends, for the reading in 6.1.
+      # the interval's ends, for the TEXT CHECKS.
       v7_keep(sprintf("hshare_%s_%s_lo", m, w), r$lo)
       v7_keep(sprintf("hshare_%s_%s_hi", m, w), r$hi)
     }
@@ -1562,57 +1551,13 @@ if (v7_run("Q")) v7_block("Q: hours, every share on one estimator and sample", l
 }))
 
 # =============================================================================
-# L. SELECTION INTO EMPLOYMENT: BOUNDS ON THE TRAINING ESTIMATE
-# The headline conditions on employment, which the birth moves.
-v7_trim01 <- function(m, q) c(top = max(0, m - q) / (1 - q), bot = min(1, m / (1 - q)))
-if (v7_run("L")) v7_block("L: selection into employment, bounds on the training estimate",
-                          local({
+# L. MOTHERS BY THEIR EMPLOYMENT IN YEARS 0 TO 3 (Online Appendix E.8)
+# Mothers who worked in every observed wave of those years, against those with an
+# interruption: their training and hours before the birth, and the change in
+# training for those in work in years 4 to 7.
+if (v7_run("L")) v7_block("L: mothers by their employment in years 0 to 3", local({
   de <- v7_ev[!is.na(v7_ev$employed), , drop = FALSE]
   de$EMP <- de$employed
-  eg <- v7_gap(de, "EMP")
-  tr <- if (!is.null(v7$hl_unc)) v7$hl_unc else v7_gap(v7_emp, "E1")
-  if (is.null(eg) || is.null(tr)) stop("the employment or training fit failed")
-  tw <- de$treated == 1 & de$female == 1 & !is.na(de$k)
-  one <- function(ks, obs, p_raw) {
-    es <- mean(de$EMP[tw & de$k %in% ks] == 1)
-    m <- mean(v7_emp$E1[v7_emp$treated == 1 & v7_emp$female == 1 & v7_emp$k %in% ks],
-              na.rm = TRUE)
-    p <- max(p_raw, 0)
-    q <- if (is.finite(es) && es > 0) min(p / es, 0.999) else NA_real_
-    if (!is.finite(q) || !is.finite(m)) return(c(obs = obs, lo = NA, hi = NA, q = q,
-                                                  p_raw = p_raw, es = es, m = m))
-    t <- v7_trim01(m, q)
-    c(obs = obs, lo = obs + t[["top"]] - m, hi = obs + t[["bot"]] - m, q = q,
-      p_raw = p_raw, es = es, m = m)
-  }
-  ks <- intersect(0:9, intersect(tr$path$event_time, eg$path$event_time))
-  byk <- do.call(rbind, lapply(ks, function(k)
-    c(k = k, one(k, tr$path$gap[tr$path$event_time == k],
-                 -eg$path$gap[eg$path$event_time == k]))))
-  byk <- as.data.frame(byk)
-  # Pooled: the employment gap averaged over post-birth horizons with mothers'
-  # person-waves as weights, as CS_event_study.R pools it.
-  pk <- eg$path[eg$path$event_time >= 0, ]
-  nk <- table(de$k[tw & de$k >= 0])
-  wk <- as.numeric(nk[as.character(pk$event_time)]); wk[is.na(wk)] <- 0
-  p_pool <- if (sum(wk) > 0) sum(wk * (-pk$gap)) / sum(wk) else NA_real_
-  pool <- one(sort(unique(de$k[tw & de$k >= 0])), tr$post[["est"]], p_pool)
-  print(round(byk, 4), row.names = FALSE)
-  cat(sprintf("  pooled: observed %+.4f | bounds [%+.4f, %+.4f] | q = %.3f\n",
-              pool[["obs"]], pool[["lo"]], pool[["hi"]], pool[["q"]]))
-  v7_csv(rbind(byk, data.frame(k = NA, t(pool))), "L_lee_training.csv")
-  v7_reg("v7.lee.pool.lo", pool[["lo"]], 3); v7_reg("v7.lee.pool.hi", pool[["hi"]], 3)
-  v7_reg("v7.lee.pool.q.pct", pool[["q"]], 0, 100, note = "trimming share, pooled")
-  v7_reg("v7.lee.empgap.pp", -p_pool, 1, 100, sign = TRUE,
-         note = "mothers' employment less fathers', post-birth average, points")
-  for (k in intersect(c(0, 2, 5, 8), byk$k)) {
-    r <- byk[byk$k == k, ]
-    v7_reg(sprintf("v7.lee.k%d.lo", k), r$lo, 3); v7_reg(sprintf("v7.lee.k%d.hi", k), r$hi, 3)
-    v7_reg(sprintf("v7.lee.k%d.q.pct", k), r$q, 0, 100)
-  }
-  v7_keep("lee_lo", pool[["lo"]]); v7_keep("lee_hi", pool[["hi"]])
-
-  # Who stays.
   pre <- v7_emp %>% filter(treated == 1, female == 1, !is.na(k), k >= -3, k <= -1) %>%
     group_by(person_id) %>%
     summarise(e1_pre = mean(E1), ft_pre = mean(ft, na.rm = TRUE), .groups = "drop")
@@ -1662,10 +1607,6 @@ if (v7_run("L")) v7_block("L: selection into employment, bounds on the training 
   v7_reg("v7.lee.back.diff.pp", cv[["diff"]], 1, 100, sign = TRUE,
          note = "change from the pre-birth rate at k = 4..7, left and came back less stayed")
   v7_reg("v7.lee.back.diff.se.pp", cv[["se"]], 1, 100)
-  v7_keep("lee_stayleft_diff", lv[["diff"]])
-  v7_keep("lee_back_diff", cv[["diff"]]); v7_keep("lee_back_p", v7_p(cv[["diff"]], cv[["se"]]))
-  v7_keep("lee_back_left", mean(ch$chg[ch$stay == 0]))
-  v7_keep("lee_back_stay", mean(ch$chg[ch$stay == 1]))
 }))
 
 # =============================================================================
@@ -1673,7 +1614,7 @@ if (v7_run("L")) v7_block("L: selection into employment, bounds on the training 
 # The people and person-waves the event study uses, before the birth (k from -3
 # to -1, the window of the pre-birth bases) and after it (k >= 0), beside the
 # never-treated.
-if (v7_run("T")) v7_block("T: Table 1 on the event-study roster", local({
+if (v7_run("T")) v7_block("T: Table 1, the event-study sample", local({
   pick <- function(d, g) switch(g,
     men   = d$treated == 0 & d$female == 0,
     fbef  = d$treated == 1 & d$female == 0 & !is.na(d$k) & d$k >= -3 & d$k <= -1,
@@ -1766,8 +1707,8 @@ pn_flush()
 td_put("channels", list(second_births = v7$sb_byk, censored = v7$cens_tab, recovery = v7$rec,
                            bound = v7$bound, dfl = v7$dfl[c("unw", "rw", "share")]))
 cat("\n", strrep("=", 76), "\nSUMMARY\n", strrep("=", 76), "\n", sep = "")
-cat(if (isTRUE(v7$repro)) "  REPRODUCED: the headline Sun-Abraham average\n"
-    else "  *** the headline was not reproduced; read block C before using the censored rows\n")
+cat(if (isTRUE(v7$repro)) "  REPRODUCED: the main Sun-Abraham average\n"
+    else "  *** the main estimate was not reproduced; read block C before using the censored rows\n")
 if (length(v7$fail)) {
   cat("  BLOCKS THAT FAILED:\n"); for (v7_x in v7$fail) cat("    ", v7_x, "\n", sep = "")
 }
@@ -1775,9 +1716,8 @@ if (length(v7$missing)) {
   cat("  keys not registered (a \\pn{} that uses one stops the compile):\n")
   for (v7_x in unique(v7$missing)) cat("    ", v7_x, "\n", sep = "")
 }
-# Each draft's v7 keys against this run's: every Motherhood_training*.tex
-# beside the paper's tables/ folder that uses a \pn{v7.*} key is read, and
-# every such key must have been registered here, or the compile stops on it.
+# The paper's v7 keys against this run's. Every one must have been registered
+# here, or LaTeX stops on it.
 v7_tex <- list.files(dirname(PAPER_TABLES), pattern = "^Motherhood_training.*[.]tex$",
                      full.names = TRUE)
 v7_seen <- 0L; v7$gaps <- 0L
@@ -1795,14 +1735,13 @@ for (v7_f in v7_tex) {
   v7$gaps <- v7$gaps + length(v7_gk)
 }
 if (!v7_seen)
-  cat("  no Motherhood_training*.tex in ", dirname(PAPER_TABLES), " uses a v7 key yet:\n",
-      "  put Motherhood_training_v7.tex there to have its keys checked.\n", sep = "")
+  cat("  the LaTeX source is not in ", dirname(PAPER_TABLES), ", so its keys were not checked.\n", sep = "")
 suppressWarnings(rm(v7_f, v7_txt, v7_used, v7_gk))
 
 # ---- TEXT CHECKS ----------------------------------------------------------------
-# The v7 draft types the reading of each new result. Each row below is one
-# reading, the sections that type it, and the condition it rests on. A row
-# marked *** means this run no longer supports it: reread those sections.
+# The paper states some results in words. Each row below is one statement, the
+# section that makes it, and the condition it rests on. A row marked *** means
+# that this run no longer supports it: reread that section.
 v7_tx <- function(nm) { x <- v7$tx[[nm]]; if (is.null(x)) NA_real_ else x }
 v7$tc <- NULL
 v7_t <- function(where, says, cond) {
@@ -1810,131 +1749,81 @@ v7_t <- function(where, says, cond) {
     holds = if (length(cond) == 1 && !is.na(cond)) (if (cond) "yes" else "***") else "?",
     where = where, says = says, stringsAsFactors = FALSE))
 }
-v7_hl  <- v7_tx("headline")
-v7_tr  <- v7_pn_value("R7single.transport.kge0.E1.share_explained")
-v7_r14 <- v7_pn_value("R14.a_all_parents_kge2.E1.post_f.est") /
-  v7_pn_value("R1R4.all.kge2.E1.paid_time_workplace_the_paper_s_measure.est")
-v7_lv  <- c(v7_pn_value("R15.a_no_leave_in_the_year.E1.post_f.all.kge0.TRUE.est"),
-            v7_pn_value("R15.a_no_leave_in_the_year.E1.post_f.all.kge0.TRUE.se"))
-# the rows test the readings of the submitted v9
-# text, and the where column names its sections. After the run of 14
-# December the text changed its readings of the selection bounds, Figures 1
-# and 2, the hours shares and the contrast at given hours.
-v7_t("1, 6.1, 8", "paid-time training still falls in full-time waves from year 2 (R14)",
-     v7_r14 > 0)
-v7_t("5.1", "censoring at a second birth leaves the headline almost unchanged",
-     abs(v7_tx("cens_rel") - 1) < 0.1)
-v7_t("abstract, 1, 6.2, 6.5, 8",
-     "job stage accounts for little: 80 percent or more of the fall survives each test",
+v7_hl <- v7_tx("headline")
+v7_t("5.2", "the leads of the main path are jointly indistinguishable from zero",
+     v7_tx("fig_leads_p") >= 0.05)
+v7_t("5.2", "censored at a second birth, the path is almost the same for two years",
+     v7_tx("cens_maxz_k2") < 1)
+v7_t("5.2", "after that the censored path is noisier and mostly above the main one",
+     v7_tx("cens_seratio_late") > v7_tx("cens_seratio_early") &&
+       v7_tx("cens_above_late") > 0.5)
+v7_t("5.2, F.2", "the stage of the job accounts for little of the fall",
      v7_tx("js_rel") >= 0.8 && v7_tx("js_adj_share") <= 0.2 && v7_tx("js_diff_p") >= 0.05)
-v7_t("6.2", "job changes dip: every lead from -8 to -2 positive, the birth wave negative",
+v7_t("6.1, 7", "paid-time training falls in full-time waves from the second year (R14)",
+     v7_pn_value("R14.a_all_parents_kge2.E1.post_f.est") < 0)
+# The hours methods (block Q).
+v7_ms <- c("dfl5", "dfl11", "transport", "gest")
+v7_sh <- function(w) vapply(v7_ms, function(m) v7_tx(sprintf("hshare_%s_%s", m, w)), 0)
+v7_k0 <- v7_sh("k0"); v7_k2 <- v7_sh("k2")
+v7_t("6.1", "the paid-time gap stays negative under every hours method", all(v7_k0 < 1))
+v7_t("6.1", "the paid-time reductions run from eleven bands to transport",
+     v7_k0[["dfl11"]] == min(v7_k0) && v7_k0[["transport"]] == max(v7_k0))
+v7_t("6.1", "the reductions are larger from the second year", all(v7_k2 > v7_k0))
+v7_lv <- c(v7_pn_value("R15.a_no_leave_in_the_year.E1.post_f.all.kge0.TRUE.est"),
+           v7_pn_value("R15.a_no_leave_in_the_year.E1.post_f.all.kge0.TRUE.se"))
+v7_t("6.2, 7", "a fall remains in years without recorded leave (R15)",
+     v7_lv[1] < 0 && v7_p(v7_lv[1], v7_lv[2]) < 0.05)
+v7_t("6.3, G.2", "the calculation gives lower wages, at a return below 5 percent",
+     v7_tx("bound_implied10") < 0 && v7_tx("ret_r") < 0.05)
+v7_t("B.5", "unmatched births show a smaller fall than all births",
+     v7_tx("unm_est") < 0 && abs(v7_tx("unm_est")) < abs(v7$static$unc$est))
+v7_t("B.5", "on validated births alone the fall is as large as on all births",
+     abs(v7_pn_value("v7.rob.valid.est")) >= 0.95 * abs(v7$static$unc$est))
+v7_t("E.1", "the precision rule first fails at k = 10", v7_tx("fig_rule_k") == 10)
+v7_t("E.5, F.2", "the path with age effects stays close to the main one",
+     v7_tx("age_maxz") < 1)
+v7_t("F.2", "job changes: every lead from -8 to -2 positive, the birth wave negative",
      v7_tx("job_newjob_leadmin") > 0 && v7_tx("job_change_leadmin") > 0 &&
        v7_tx("job_newjob_k0") < 0 && v7_tx("job_change_k0") < 0)
-v7_t("6.2", "years 1 to 3 positive but below the mean of the leads: a partial return",
+v7_t("F.2", "in years 1 to 3 both are positive but below the mean of the leads",
      v7_tx("job_newjob_early") > 0 && v7_tx("job_change_early") > 0 &&
        v7_tx("job_newjob_early") < v7_tx("job_newjob_lead") &&
        v7_tx("job_change_early") < v7_tx("job_change_lead"))
-v7_t("6.2", "tenure longer in years 1 to 3 and gone by 6 to 9 (no point above a quarter)",
+v7_t("F.2", "the tenure difference is gone by six to nine years (no point above a quarter)",
      v7_tx("job_tenure_early") > 0 &&
        v7_tx("job_tenure_k69max") < 0.25 * v7_tx("job_tenure_early"))
-v7_t("6.2", "training gap not gone at 6 to 9: negative and half or more of its 0 to 3 size",
+v7_t("F.2", "the training difference is not: half or more of its size in years 0 to 3",
      v7_tx("tr_k69") < 0 && v7_tx("tr_k69") / v7_tx("tr_k03") >= 0.5)
+v7_t("F.3", "the smallest detectable effect is about the size of the whole fall",
+     abs(2.8 * v7_tx("sharp_se") / v7_hl - 1) <= 0.25)
 v7_dw <- v7_tx("arm_w_k89") - v7_tx("arm_w_k47")             # mothers, 8-9 less 4-7
 v7_dm <- v7_tx("arm_m_k89") - v7_tx("arm_m_k47")             # fathers, 8-9 less 4-7
-v7_t("5.2", "Figure 2: both sides' leads positive and of similar size (ratio 0.5 to 2)",
+v7_t("F.7", "both parents' leads are positive and of similar size (ratio 0.5 to 2)",
      v7_tx("arm_w_lead") > 0 && v7_tx("arm_m_lead") > 0 &&
        v7_tx("arm_w_lead") / v7_tx("arm_m_lead") >= 0.5 &&
        v7_tx("arm_w_lead") / v7_tx("arm_m_lead") <= 2)
-v7_t("5.2", "Figure 2: in years 8 and 9 both sides drift down, fathers 1 to 3 times as far",
+v7_t("F.7", "in the last years both drift down, fathers' somewhat more than mothers'",
      v7_dw < 0 && v7_dm < 0 && v7_dm / v7_dw > 1 && v7_dm / v7_dw <= 3)
-v7_t("5.2", "Figure 1: the dotted line (age effects) within its own SE of the solid",
-     v7_tx("age_maxz") < 1)
-v7_t("5.2", "Figure 1: the dashed line within its own SE of the solid through year 2",
-     v7_tx("cens_maxz_k2") < 1)
-v7_t("5.2", "Figure 1: from year 3 the dashed line noisier and mostly above the solid",
-     v7_tx("cens_seratio_late") > v7_tx("cens_seratio_early") &&
-       v7_tx("cens_above_late") > 0.5)
-v7_t("5.3", "index contrast negative on both pairs; significant on the workplace pair only",
-     v7_tx("idx_beta") < 0 && v7_tx("idx_wp_beta") < 0 && v7_tx("idx_p") >= 0.05 &&
-       v7_tx("idx_wp_p") < 0.05)
-v7_t("6.3",
-     "sharpest test about half the fall, its interval holding both zero and the full fall",
-     v7_tx("sharp_est") / v7_hl >= 0.3 && v7_tx("sharp_est") / v7_hl <= 0.7 &&
-       v7_tx("sharp_est") - 1.96 * v7_tx("sharp_se") <= v7_hl &&
-       v7_tx("sharp_est") + 1.96 * v7_tx("sharp_se") >= 0)
+v7_t("F.8", "reweighting to pre-birth hours barely changes the log-odds contrast",
+     abs(v7_tx("gidx_wp_rw") - v7_tx("gidx_wp_hrs")) <= 0.25 * abs(v7_tx("gidx_wp_hrs")))
 v7_rc <- c(v7_pn_value("R1rec.all.E1.2pp4.5pp8.recovery"),
            v7_pn_value("R1rec.all.E1.2pp4.5pp8.recovery_se"),
            v7_pn_value("R1rec.all.E1.2pp4.5pp8.recovery_mde"))
-v7_t("abstract, 1, 6.3, 6.5, 8",
-     "no significant recovery, and its MDE about two-thirds of the fall",
-     v7_p(v7_rc[1], v7_rc[2]) >= 0.05 && v7_rc[3] / abs(v7_hl) >= 0.55 &&
-       v7_rc[3] / abs(v7_hl) <= 0.8)
-v7_t("6.4", "no fall detectable at k = -1 against k = -3", v7_tx("ant_p") >= 0.05)
-v7_t("abstract, 7.2",
-     "missed training a small part of the ten-year wage gap: under a quarter of it",
-     v7_tx("bound_implied10") < 0 && v7_tx("bound_est10") < 0 &&
-       v7_tx("bound_implied10") / v7_tx("bound_est10") < 0.25)
-v7_t("7.2", "our return well below Ma et al.'s 5 percent, and our three-year gap below theirs",
-     v7_tx("ret_r") < 0.025 && v7_tx("bound_k3") < 0.012)
-v7_t("1, 6.3, 6.5", "a fall remains in years without leave (R15)",
-     v7_lv[1] < 0 && v7_p(v7_lv[1], v7_lv[2]) < 0.05)
-v7_t("Online Appendix A", "the unmatched transitions show a fall distinguishable from zero",
-     v7_tx("unm_est") < 0 && v7_tx("unm_p") < 0.05)
-# The hours rows, every share on one estimator (block Q).
-v7_ms <- c("dfl5", "dfl11", "transport", "gest")
-v7_sh <- function(w, s = "") vapply(v7_ms, function(m)
-  v7_tx(sprintf("hshare_%s_%s%s", m, w, s)), 0)
-v7_k0 <- v7_sh("k0"); v7_k2 <- v7_sh("k2"); v7_hi <- v7_sh("k0", "_hi")
-v7_t("6.1", "under every method, the point estimate leaves most of the all-years fall",
-     all(v7_k0 < 0.5))
-v7_t("6.1", "over all years the shares run from reweighting (smallest) to transport (largest)",
-     min(v7_k0) <= min(v7_k2) && min(v7_k0[c("dfl5", "dfl11")]) == min(v7_k0) &&
-       v7_k0[["transport"]] == max(v7_k0))
-v7_t("6.1", "the largest share of all is a from-year-2 share", max(v7_k2) >= max(v7_k0))
-v7_t("6.1", "on one estimator, transport and both reweightings differ by 15 points or more",
-     v7_k0[["transport"]] - max(v7_k0[c("dfl5", "dfl11")]) >= 0.15)
-v7_t("6.1", "eleven bands barely change the share: within a quarter of five, not significant",
-     abs(v7_k0[["dfl11"]] - v7_k0[["dfl5"]]) <= 0.25 * v7_k0[["dfl5"]] &&
-       v7_tx("hshare_diff_dfl11_k0") >= 0.05)
-v7_t("6.1", "the intervals pass one half for transport and g-estimation, not for reweighting",
-     v7_hi[["transport"]] > 0.5 && v7_hi[["gest"]] > 0.5 &&
-       v7_hi[["dfl5"]] <= 0.5 && v7_hi[["dfl11"]] <= 0.5)
-# The contrast at given hours (block G).
-v7_gp <- function(v) v7_p(v7_tx(paste0("gidx_wp_", v)), v7_tx(paste0("gidx_wp_", v, "_se")))
-v7_gd <- function(v) abs(v7_tx(paste0("gidx_wp_", v)) - v7_tx("gidx_wp_hrs"))
-v7_t("1, 6.1, 6.5, 8", "at given hours the log-odds contrast cannot be told from zero",
-     v7_gp("rw") >= 0.05 && v7_gp("ft") >= 0.05)
-v7_t("6.1", "reweighting moves the log-odds contrast under a quarter, full-time waves more",
-     v7_gd("rw") <= 0.25 * abs(v7_tx("gidx_wp_hrs")) && v7_gd("ft") > v7_gd("rw"))
-v7_t("6.1, 6.5", "own-time training at pre-birth hours cannot be told from zero",
-     v7_p(v7_tx("gidx_wp_rw_own"), v7_tx("gidx_wp_rw_own_se")) >= 0.05)
-# Selection into employment (block L).
-v7_t("5.1, 8", "the selection bounds exclude zero and are wider than the headline",
-     v7_tx("lee_hi") < 0 && v7_tx("lee_hi") - v7_tx("lee_lo") > abs(v7_hl))
-v7_t("5.1", "returners and stayers lost about the same: within a quarter, not significant",
-     v7_tx("lee_back_left") < 0 && v7_tx("lee_back_stay") < 0 &&
-       abs(v7_tx("lee_back_left") - v7_tx("lee_back_stay")) <=
-         0.25 * abs(v7_tx("lee_back_stay")) && v7_tx("lee_back_p") >= 0.05)
-v7_t("5.2", "Figure 1's leads are jointly indistinguishable from zero",
-     v7_tx("fig_leads_p") >= 0.05)
-v7_t("Online Appendix D.1", "the precision rule first fails at k = 10",
-     v7_tx("fig_rule_k") == 10)
-v7_own <- abs(v7_pn_value(paste0("R1R4.all.kge0.O1.",
-                                 "own_time_workplace_the_paper_s_worker_margin.prop")))
-v7_paid <- abs(v7_pn_value("R1R4.all.kge0.E1.paid_time_workplace_the_paper_s_measure.prop"))
-v7_t("abstract, 1, 5.3, 8", "own-time training falls by a smaller share of its base",
-     v7_own < v7_paid)
-suppressWarnings(rm(v7_ms, v7_sh, v7_k0, v7_k2, v7_hi, v7_gp, v7_gd, v7_own, v7_paid, v7_rc))
-cat("\n  TEXT CHECKS: the readings the draft types (? = an input is missing)\n")
+v7_t("F.9", "no clear recovery, and the test would miss a substantial partial one",
+     v7_p(v7_rc[1], v7_rc[2]) >= 0.05 && v7_rc[3] / abs(v7_hl) >= 0.5)
+v7_t("F.10", "no fall in the year before the birth against three years before",
+     v7_tx("ant_p") >= 0.05)
+suppressWarnings(rm(v7_ms, v7_sh, v7_k0, v7_k2, v7_rc))
+cat("\n  TEXT CHECKS: statements that the paper makes in words (? = an input is missing)\n")
 for (v7_i in seq_len(nrow(v7$tc)))
   cat(sprintf("    %-4s %-26s %s\n", v7$tc$holds[v7_i], v7$tc$where[v7_i], v7$tc$says[v7_i]))
 v7_bad <- sum(v7$tc$holds != "yes")
 cat(if (!v7_bad) sprintf("  TEXT CHECKS: all %d readings hold.\n", nrow(v7$tc))
     else sprintf("  *** TEXT CHECKS: %d of %d readings need rereading (rows not marked yes).\n",
                  v7_bad, nrow(v7$tc)))
-suppressWarnings(rm(v7_i, v7_hl, v7_tr, v7_r14, v7_lv, v7_bad, v7_dw, v7_dm))
+suppressWarnings(rm(v7_i, v7_hl, v7_lv, v7_bad, v7_dw, v7_dm))
 if (!length(v7$fail) && !length(v7$missing) && !v7$gaps)
-  cat("  every block ran, and every v7 key the draft uses was registered.\n")
+  cat("  every block ran, and every v7 key the paper uses was registered.\n")
 cat("  Next: RUN_FIGURES_PAPER.R and paper_tables.R, which writes the v7 keys into\n",
     "  tables/paper_numbers.tex and syncs the v7_*.tex fragments.\n", sep = "")
 if (exists("td_log_close", mode = "function")) try(td_log_close(), silent = TRUE)

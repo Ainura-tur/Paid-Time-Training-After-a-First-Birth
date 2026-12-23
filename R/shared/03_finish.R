@@ -1,12 +1,10 @@
 # =====================================================================
-# 03_finish.R: the last step of 03a, 03b and 03c. It writes the module's ledger
-# rows, decisions and sealed (blind) estimates, then closes the module's log.
+# 03_finish.R: the last step of 03a and 03b. It writes the module's ledger rows,
+# decisions and sealed (blind) estimates, then closes the module's log.
 # =====================================================================
 
 if (!exists("TD03_MODULE")) TD03_MODULE <- "03_unknown"
 if (!exists("TD_NO_WRITE")) TD_NO_WRITE <- FALSE
-if (exists(".t_flag_note", mode = "function"))
-  .t_flag_note("TD_NO_WRITE", FALSE)
 
 .fin_mod <- tools::file_path_sans_ext(basename(TD03_MODULE))
 cat("\n=====================================================================\n")
@@ -15,10 +13,8 @@ cat("=====================================================================\n")
 
 # ---- this module's rows ---------------------------------------------
 .fin_led <- if (length(.ledger)) bind_rows(.ledger) else NULL
-# FILL, DO NOT OVERWRITE. report() now stamps each row with TD03_LEDGER_MODULE
-# at the moment it is built, so a row that already names its producer keeps
-# that name and only unowned rows inherit the module that happens to be
-# finishing.
+# report() stamps each row with the module that built it. A row without a stamp
+# takes the name of the module that is finishing.
 if (!is.null(.fin_led) && nrow(.fin_led)) {
   if (!"module" %in% names(.fin_led)) .fin_led$module <- NA_character_
   .fin_led$module[is.na(.fin_led$module) | !nzchar(.fin_led$module)] <- .fin_mod
@@ -33,8 +29,8 @@ if (isTRUE(get0("TD03_LEDGER_RESET", ifnotfound = FALSE))) {
   for (.k in c("ledger", "ledger_blind", "ledger_decisions"))
     unlink(file.path(TD_DIR, paste0(.k, ".rds")))
   rm(.k)
-  # Once, not once per module: the second module of a pass must not wipe
-  # the first. RUN.R sets it, this line unsets it.
+  # Once, not once per module: the second module of a run must not wipe the
+  # first. The driver sets it, and this line unsets it.
   TD03_LEDGER_RESET <- FALSE
 }
 
@@ -64,7 +60,7 @@ if (isTRUE(get0("TD03_LEDGER_RESET", ifnotfound = FALSE))) {
 # ---- merge with whatever the other modules have contributed ----------
 .fin_prev <- if (td_has("ledger")) td_get("ledger") else NULL
 if (!is.null(.fin_prev) && !"module" %in% names(.fin_prev))
-  .fin_prev$module <- "pre-split"
+  .fin_prev$module <- NA_character_
 .fin_led  <- .fin_drop_untagged(.fin_led,  paste(.fin_mod, "this run"))
 .fin_prev <- .fin_drop_untagged(.fin_prev, "the carried ledger")
 .fin_all <- if (is.null(.fin_prev)) .fin_led else
@@ -145,10 +141,7 @@ if (length(.fin_dec))     td_put("ledger_decisions", .fin_dec)
 
 # ---- close the sink this module opened -------------------------------
 if (isTRUE(get0(".t_owns_sink", ifnotfound = FALSE))) {
-  # ANNOUNCED BEFORE THE CLOSE, VERIFIED AFTER. v1 of this block did both after
-  # td_log_close(), so the confirmation went to the console and not into the
-  # transcript: the 25 August 14:36 logs record the companion being planned at
-  # the top and say nothing at the foot about whether it was written.
+  # Said before the log closes, so that the log records it.
   .fin_src <- get0(".t_log_file",  ifnotfound = NA_character_)
   .fin_dst <- get0(".t_companion", ifnotfound = NA_character_)
   if (!is.na(.fin_dst))

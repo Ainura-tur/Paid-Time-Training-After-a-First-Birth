@@ -1,17 +1,15 @@
 # =============================================================================
 # 00b_make_synthetic_hilda.R
 #
-# Writes SYNTHETIC stand-ins for the analysis panels that 01_build_panel.R
-# (build v21.49) writes from the restricted HILDA release:
-#
-#   hilda_panel_data_W12_W24_slim.rds   every design (waves 12 to 24)
-#   hilda_panel_data_extended.rds       the wave 15 to 24 subset
+# Writes a SYNTHETIC stand-in for the analysis panel that 01_build_panel.R
+# (build v21.49) writes from the restricted HILDA release, under the same name,
+# hilda_panel_data_W12_W24_slim.rds.
 #
 # Purpose: let a Data Editor, a referee, or anyone without HILDA access run
-# the pipeline end to end and confirm that the code executes. The data are
-# random. They carry the same 414 columns as the v21.49 panel, in the same
-# order, with the same types, factor levels and panel attributes, and they
-# build in the structure the designs depend on:
+# the code from start to end and confirm that it works. The data are random.
+# They carry the same 414 columns as the v21.49 panel, in the same order, with
+# the same types, factor levels and panel attributes, and they build in the
+# structure the designs depend on:
 #   - an unbalanced panel with late entry, attrition and a wave-24 refresher;
 #   - absorbing parenthood on own children only, with treated persons (first
 #     birth inside the panel), never-treated persons and left-censored
@@ -20,7 +18,7 @@
 #     sharing the birth wave;
 #   - an employment-routed training module: training_module_asked, the _any
 #     and _obs twins, the gate, the dose, fee and aim items;
-#   - a fall in employer-financed (paid-time) training for mothers at the
+#   - a fall in paid-time training for mothers at the
 #     first birth, a smaller fall in own-time training, part of the fall
 #     running through a move to part-time hours, and no change for fathers;
 #   - a wage gap that stays small for four years and then opens;
@@ -29,13 +27,13 @@
 # They do NOT reproduce any published number. Every reported result needs
 # the real HILDA release. The panel carries attr(, "synthetic") = TRUE.
 #
-# run_all.R runs it from R/. To run it alone, from R/:
+# run_all.R runs it from run/. To run it alone, from run/:
 #   Rscript 00b_make_synthetic_hilda.R                # 6,000 persons
 #   N_PERSONS=12000 Rscript 00b_make_synthetic_hilda.R
 #   SYNTH_SEED=7 Rscript 00b_make_synthetic_hilda.R   # a different draw
 #
 # The files go where the loader puts them: PROJ_ROOT when 00_contract.R is
-# loaded, else HILDA_ROOT when set, else the working directory (R/).
+# loaded, else HILDA_ROOT when set, else the working directory.
 # =============================================================================
 
 suppressPackageStartupMessages({
@@ -65,15 +63,13 @@ OUT_DIR <- if (exists("PROJ_ROOT", envir = globalenv())) {
 } else getwd()
 
 # NEVER OVERWRITE THE REAL PANEL. The loader writes the real panel under the
-# same two names, so a synthetic build in the wrong folder would replace it.
+# same name, so a synthetic build in the wrong folder would replace it.
 # An existing file is overwritten only if it carries attr(, "synthetic").
-for (.f in file.path(OUT_DIR, c("hilda_panel_data_W12_W24_slim.rds",
-                                "hilda_panel_data_extended.rds"))) {
-  if (file.exists(.f) && !isTRUE(attr(readRDS(.f), "synthetic")))
-    stop(.f, " exists and is not a synthetic panel, so 00b will not ",
-         "overwrite it.\n  Build the synthetic panel in a folder that does not ",
-         "hold the real one.", call. = FALSE)
-}
+.f <- file.path(OUT_DIR, "hilda_panel_data_W12_W24_slim.rds")
+if (file.exists(.f) && !isTRUE(attr(readRDS(.f), "synthetic")))
+  stop(.f, " exists and is not a synthetic panel, so 00b will not ",
+       "overwrite it.\n  Build the synthetic panel in a folder that does not ",
+       "hold the real one.", call. = FALSE)
 rm(.f)
 
 cat(strrep("=", 72), "\n", sep = "")
@@ -96,7 +92,7 @@ OCC_ORIGIN_BREAK_WAVE             <- 20L
 OLF_LEVEL_COMPARABLE              <- FALSE
 SUPER_IS_HOUSEHOLD                <- TRUE
 
-# WPI deflators, base wave 24 = 2024 (identical to the loader and the master)
+# WPI deflators, base wave 24 = 2024 (the loader's values)
 DEFLATOR <- 149.6 / c(110.9, 114.6, 117.6, 120.4, 123.0, 125.4, 127.9,
                       130.9, 133.7, 135.7, 138.9, 143.7, 149.6)
 
@@ -116,7 +112,7 @@ to_vec <- function(m) as.vector(t(m))
 
 # ── 1. PERSONS AND HOUSEHOLD UNITS ───────────────────────────────────────────
 # Units are couples or singles. Treated couples share a first-birth wave, so
-# mothers and fathers of the same child sit in the two arms of the design.
+# a mother and a father of the same child sit in the two groups that the paper compares.
 mk_units <- function(type, n_couple, n_single) {
   data.frame(
     type      = type,
@@ -1311,9 +1307,7 @@ attr(analysis_sample, "training_gate_cols") <-
 attr(analysis_sample, "training_gate_facts") <- training_gate_facts
 attr(analysis_sample, "experience_level_cols") <- c(
   "experience_years", "actual_experience", "years_since_education",
-  "years_not_in_lf", "years_unemployed", "nonemployment_years",
-  "base_exp_cal", "exp_hybrid_cal", "exp_hybrid_fte",
-  "exp_hybrid_fte_obs", "exp_hybrid_one_obs")
+  "years_not_in_lf", "years_unemployed", "nonemployment_years")
 attr(analysis_sample, "restriction_constants") <- list(
   firm_size_break_wave  = FIRM_SIZE_BREAK_WAVE,
   study_item_break_wave = STUDY_ITEM_BREAK_WAVE,
@@ -1329,15 +1323,10 @@ f_slim <- file.path(OUT_DIR, "hilda_panel_data_W12_W24_slim.rds")
 saveRDS(analysis_sample, f_slim)
 cat(sprintf("Saved %s: %s rows x %d cols\n", f_slim,
             format(nrow(analysis_sample), big.mark = ","), ncol(analysis_sample)))
-ext_sample <- dplyr::filter(analysis_sample, wave >= 15)
-f_ext <- file.path(OUT_DIR, "hilda_panel_data_extended.rds")
-saveRDS(ext_sample, f_ext)
-cat(sprintf("Saved %s: %s rows (waves 15-24)\n", f_ext,
-            format(nrow(ext_sample), big.mark = ",")))
 
 # The panel was just replaced, so the contract's cached frame is stale. The
-# loader deletes it for the same reason (frame.rds only: ev.rds and the
-# ledger belong to the 03 stage, which rebuilds them).
+# loader deletes it for the same reason (frame.rds only: 03a and 03b write ev.rds
+# and the ledger again).
 f_frame <- file.path(OUT_DIR, "handoff", "frame.rds")
 if (file.exists(f_frame) && isTRUE(file.remove(f_frame)))
   cat("handoff/frame.rds deleted: the panel was rebuilt, so the cached frame is stale.\n")
@@ -1357,6 +1346,6 @@ cat(sprintf("Couples with both partners in the panel: %s\n",
             format(sum(!is.na(analysis_sample$partner_id) &
                          analysis_sample$partner_id %in% analysis_sample$person_id &
                          !duplicated(analysis_sample$person_id)) %/% 2, big.mark = ",")))
-cat(sprintf("Done in %.1f s. SYNTHETIC DATA: the numbers these files produce are\n",
+cat(sprintf("Done in %.1f s. SYNTHETIC DATA: the numbers this panel gives are\n",
             as.numeric(difftime(Sys.time(), .syn_t0, units = "secs"))))
 cat("random and must not be reported.\n")

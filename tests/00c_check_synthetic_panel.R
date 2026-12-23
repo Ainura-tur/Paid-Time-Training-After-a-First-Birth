@@ -6,7 +6,7 @@
 #
 #   A. Schema. The 414 columns of the v21.49 panel, in the loader's order,
 #      the factor levels, and the panel attributes the compat guards read.
-#   B. Invariants the pipeline relies on: absorbing parenthood, the roster,
+#   B. Invariants the stages rely on: absorbing parenthood, the roster,
 #      reciprocal couple links, the training gate, module and entrant-only
 #      items, empty-by-design columns, no removed column names.
 #   C. Planted structure. Simplified versions of the paper's estimating
@@ -14,11 +14,11 @@
 #      difference-in-differences, the triple difference, the Sun-Abraham
 #      women-minus-men average with common cohort weights, and the wage
 #      windows. They confirm that the designs find the effects the generator
-#      builds in. They are NOT the pipeline's code, and their numbers are
+#      builds in. They are NOT the code of the stages, and their numbers are
 #      synthetic and must not be reported.
 #
-# run_all.R runs it from R/, after 00b_make_synthetic_hilda.R. To run it
-# alone, from R/:
+# run_all.R runs it from run/, after 00b_make_synthetic_hilda.R. To run it
+# alone, from run/:
 #   Rscript ../tests/00c_check_synthetic_panel.R
 # It reads the panel and the generator from HILDA_ROOT when set, else from
 # the working directory. It stops with an error if any check in A or B fails.
@@ -190,7 +190,6 @@ did <- function(y, d) {
   c(coef(m)[["post_f"]], se(m)[["post_f"]])
 }
 r <- did("jttpewt_any", emp_ev)
-# v-v8, 8 December 2026: "paid-time", as the paper says.
 add("Static DiD, paid-time (employed)", r[1], r[2],
     "-0.075 direct, plus the part-time shift")
 r <- did("jttpeot_any", emp_ev)

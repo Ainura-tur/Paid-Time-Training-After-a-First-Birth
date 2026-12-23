@@ -1,8 +1,9 @@
 # =============================================================================
-# 05_mechanisms.R runs the further analyses, blocks R1 to R16, and writes the
+# 05_mechanisms.R runs the further analyses, blocks R1 to R15, and writes the
 # tables of Online Appendix H (the PH_ fragments, block R16). These analyses
-# were added after the main estimates had been seen. RR_BLOCKS chooses the
-# blocks to run.
+# were designed after the main estimates had been seen. RR_BLOCKS chooses the
+# blocks to run. The paper does not report R5 (earnings), R8, R9 and R13; their
+# results stay in output/diagnostics/mechanisms.
 # =============================================================================
 
 suppressPackageStartupMessages({
@@ -71,9 +72,7 @@ RR_DIR <- td_out("diagnostics", "mechanisms")
 dir.create(RR_DIR, showWarnings = FALSE, recursive = TRUE)
 rr_path <- function(f) file.path(RR_DIR, f)
 
-# State lives in an environment, not in globals assigned with <<-. The
-# master sources scripts into local frames, where <<- skips the frame the
-# object lives in (CS_event_study.R, v13). Each block's body runs in
+# State lives in an environment. Each block's body runs in
 # local(), so its working objects do not leak into the session, and a
 # block that fails is recorded and skipped rather than ending the run.
 rr <- new.env()
@@ -161,8 +160,6 @@ RR_TARGETS <- data.frame(
              "T4c, full time before the birth"),
   sample = c("all", "all", "all", "ftret", "preft"),
   item   = c("E1", "O1", "E1-O1", "E1", "E1"),
-  # the unscreened sample. With the screen, v21.49:
-  # -0.1106, -0.0189, -0.0918, -0.1056, -0.1226 on 55039, 55039, 110078, 47312, 47240.
   paper  = c(-0.1101, -0.0187, -0.0913, -0.1047, -0.1225),
   paper_n = c(55121, 55121, 110242, 47394, 47302),
   stringsAsFactors = FALSE)
@@ -191,7 +188,7 @@ rr_to01 <- function(x) {
   as.numeric(x)
 }
 
-# Full-time status. MASTER's hours arms read fulltime_num; the frame carries
+# Full-time status. MASTER's hours specifications read fulltime_num; the frame carries
 # fulltime. Either is accepted, and the coding is checked rather than assumed.
 rr_ft_col <- intersect(c("fulltime_num", "fulltime"), names(rr_ev))[1]
 rr_ev$ft <- if (!is.na(rr_ft_col)) rr_to01(rr_ev[[rr_ft_col]]) else NA_real_
@@ -219,7 +216,7 @@ if (nrow(rr_bad))
 rm(rr_bad)
 
 # ---- the employed frame and the outcomes ----------------------------------
-# The employed frame is T1's employed-only arm: employed person-waves with the
+# The employed frame is that of T1's employed-only estimate: employed person-waves with the
 # workplace paid-time item observed (54,202 in the paper).
 rr_has_any <- all(c("training_paid_time", "training_own_time") %in% names(rr_ev))
 rr_emp <- rr_ev %>% filter(employed == 1, !is.na(jttpewt_any))
@@ -244,9 +241,9 @@ if (rr_has_any) {
   cat("  training_paid_time / training_own_time absent from ev: the\n",
       "  any-place outcomes (E2, O2, O3) are skipped.\n", sep = "")
 }
-# Own time at OTHER places (O4), the clearest worker margin: training in the
-# respondent's own time somewhere other than the workplace, so the after-hours
-# workplace training the review worries about is excluded.
+# Own time at OTHER places (O4): training in the
+# respondent's own time somewhere other than the workplace, which leaves out training
+# at the workplace after hours.
 rr_o4_cand <- c("jttopot_any", "jttopot_raw")
 rr_o4_col  <- intersect(rr_o4_cand, names(rr_emp))[1]
 if (is.na(rr_o4_col)) {
@@ -296,8 +293,8 @@ RR_OUTCOMES <- c(E1 = "paid time, workplace (the paper's measure)",
 
 # ---- the samples ----------------------------------------------------------
 # ftret reproduces T4_any: treated persons full time at ANY wave in k = +1..+5,
-# with every never-treated person (MASTER section 9.3 header). preft reproduces
-# T4c and MASTER's arm E: treated persons full time at every observed wave in k
+# with every never-treated person. preft reproduces
+# T4c and MASTER's specification E: treated persons full time at every observed wave in k
 # = -3..-1, with at least two such waves. ftnow keeps full-time person-waves
 # only, treated or not.
 rr_samples <- list(all = rr_emp)
@@ -376,7 +373,7 @@ rr_coef <- function(d, y) {
     unname(stats::coef(m)["post_f"])
 }
 
-# The financing contrast as a stacked triple difference, the paper's
+# Paid time less own time as a stacked triple difference, the paper's
 # sex-specific version: person-by-source and wave-by-sex-by-source effects,
 # every two-way interaction of post, female and source.
 rr_ddd <- function(d, e, o, prop, sample, window) {
@@ -693,7 +690,7 @@ rr_block("R1/R4: difference-in-differences by sample, window and outcome", local
                                     rr_d$outcome == y][1]
   for (s in intersect(c("preft", "ftret", "ftnow"), names(rr_samples))) {
     e2 <- g(s, "k>=2", "E1"); s2 <- gs(s, "k>=2", "E1"); e0 <- g("all", "k>=0", "E1")
-    cat(sprintf("\n  %s, k >= 2: paid time %+.4f (SE %.4f), %.0f%% of the headline %+.4f%s\n",
+    cat(sprintf("\n  %s, k >= 2: paid time %+.4f (SE %.4f), %.0f%% of the main estimate %+.4f%s\n",
                 RR_SAMPLE_LABEL[[s]], e2, s2, 100 * e2 / e0, e0,
                 if (is.finite(e2 / s2) && abs(e2 / s2) >= 1.96) "" else
                   "  [not distinguishable from zero]"))
@@ -702,13 +699,13 @@ rr_block("R1/R4: difference-in-differences by sample, window and outcome", local
   rr_write(rr_d, "R1_R4_did_by_sample.csv")
 }))
 
-# ---- formal study beside the worker margin (R4) --------------------------
+# ---- formal study beside own-time training (R4) --------------------------
 if (!rr_run("R4")) rr_unselected("R4 formal study") else
 rr_block("R4: formal study enrolment", local({
   # T9's own resolution order, less edcqen: that item goes only to new-person
   # respondents who are not current students, so it is an entrant snapshot
-  # rather than a series (ENTRANT_ONLY_VARS in 00compat.R). In the current
-  # loader T9 resolves to full_time_student, built from edfts.
+  # rather than a series (ENTRANT_ONLY_VARS in 00compat.R). T9 resolves to
+  # full_time_student, built from edfts.
   t9_cand <- c("studying_now", "currently_studying", "enrolled_study",
                "full_time_student", "student", "edfts")
   sc <- RR_STUDY_COL
@@ -746,7 +743,7 @@ rr_block("R4: formal study enrolment", local({
   print(transform(rr_s[, c("sample", "window", "est", "se", "mde", "n")],
                   est = rr_num(est), se = rr_num(se), mde = rr_num(mde)),
         row.names = FALSE)
-  # The paper's T9 arm: +0.0185 (SE 0.0098) on 54,202 person-waves. The
+  # The paper's T9 estimate: +0.0185 (SE 0.0098) on 54,202 person-waves. The
   # 03-series T9 was fitted with person and wave effects, not sex-by-wave,
   # so both are shown when the design's own effects miss it.
   here <- rr_s$est[rr_s$sample == "all" & rr_s$window == "k>=0"][1]
@@ -767,18 +764,18 @@ rr_block("R4: formal study enrolment", local({
 }))
 
 # =============================================================================
-# R2. THE FINANCING CONTRAST, IN LEVELS AND IN PROPORTIONS
+# R2. PAID TIME LESS OWN TIME, IN LEVELS AND IN PROPORTIONS
 # Own time ALONE (O3) is not contrasted.
 RR_PAIRS <- list("E1-O1" = c("E1", "O1"),   # the paper's pair
-                 "E1-O2" = c("E1", "O2"),   # the review's worker margin
+                 "E1-O2" = c("E1", "O2"),   # own time at any place
                  "E2-O2" = c("E2", "O2"),   # both at any place
                  "E1-O4" = c("E1", "O4"))   # own time outside the workplace
 RR_PAIRS <- RR_PAIRS[vapply(RR_PAIRS, function(p) all(p %in% names(rr_emp)) &&
                               !all(is.na(rr_emp[[p[1]]])) && !all(is.na(rr_emp[[p[2]]])),
                             logical(1))]
 
-if (!rr_run("R2")) rr_unselected("R2 financing contrast") else
-rr_block("R2: financing contrast, level and proportional", local({
+if (!rr_run("R2")) rr_unselected("R2 paid time less own time") else
+rr_block("R2: paid time less own time, level and proportional", local({
   rr_out <- list()
   for (s in names(rr_samples)) for (w in names(RR_WINDOWS)) {
     d <- RR_WINDOWS[[w]](rr_samples[[s]])
@@ -791,10 +788,7 @@ rr_block("R2: financing contrast, level and proportional", local({
   rr_c$boot_B  <- NA_integer_
 
   # The bootstrap runs on the cells in RR_BOOT_CELLS: by default all eight,
-  # every sample in both windows. v-boot. The default once skipped the three
-  # full-time samples at k >= 0, so Table I1 mixed bootstrap and known-base
-  # standard errors across rows; a review queried it, and the three cells
-  # cost about ten minutes. RR_BOOT_B = 0 skips it.
+  # every sample in both windows. RR_BOOT_B = 0 skips it.
   cells <- trimws(strsplit(RR_BOOT_CELLS, ",")[[1]])
   cells <- cells[nzchar(cells)]
   alias <- c(k0 = "k>=0", k2 = "k>=2")
@@ -875,9 +869,9 @@ rr_block("R1: Sun-Abraham path, full-time returners, with a recovery test", loca
       # training, move back up. Late minus early is then positive.
       rc <- rr_window(p$gap, RR_LATE, RR_EARLY)
       lt <- rr_leads(p$gap, RR_LEADS)
-      # each arm's own leads, on the fits that give the
+      # each group's own leads, on the fits that give the
       # difference's test: mothers against never-mothers, fathers against
-      # childless men. Section 7 quotes both beside Table I.9's leads_p.
+      # childless men (Online Appendix F.7).
       arm_lt <- function(a) if (is.null(a)) c(chi2 = NA_real_, df = 0, p = NA_real_) else
         rr_leads(list(rt = a$rt, g = a$b, V = a$V), RR_LEADS)
       ltw <- arm_lt(p$women); ltm <- arm_lt(p$men)
@@ -988,7 +982,7 @@ rr_block("R5: earnings event study, non-employed as zeros", local({
   # The loader's own columns first. real_annual_income is
   # coalesce(fy_wages_inc_ss, fy_wages), which is wsfes where observed,
   # deflated to Wave 24 dollars. The nominal columns are deflated here with
-  # the Wage Price Index series MASTER_training_y.R uses.
+  # the Wage Price Index, as the loader does.
   ec <- RR_EARN_COL
   cand <- c("real_annual_income", "annual_income", "fy_wages_inc_ss",
             "earnings_real", "wsfes")
@@ -1020,7 +1014,7 @@ rr_block("R5: earnings event study, non-employed as zeros", local({
     cat("  ", ec, " is nominal: deflated by the WPI to Wave 24 dollars.\n", sep = "")
   }
   earn[which(earn < 0)] <- NA_real_
-  # Zero for the non-employed, as the earnings sample in Section IV defines.
+  # Zero for people out of work.
   earn[which(is.na(earn) & src$employed == 0)] <- 0
   src$ASINH_EARN <- asinh(earn)
   src$EARN_K     <- earn / 1000
@@ -1080,7 +1074,7 @@ rr_block("R6: pre-specified and age-absorbed wage paths", local({
   have <- intersect(want, names(cs))
   if (length(have) < 2L)
     stop("the results file lacks ", paste(setdiff(want, have), collapse = ", "),
-         ". CS_event_study.R writes the age arm only when `age` is on its frame.")
+         ". CS_event_study.R writes the path with age effects only when `age` is on its frame.")
   wt <- do.call(rbind, lapply(have, function(nm) {
     x <- cs[[nm]]
     data.frame(series = if (grepl("agefe", nm)) "age absorbed" else "pre-specified",
@@ -1097,8 +1091,6 @@ rr_block("R6: pre-specified and age-absorbed wage paths", local({
   rr_write(wt, "R6_wage_paths.csv")
   rr_plot_gaps(wt, "R6_wage_paths.pdf", "Women minus men, log hourly wage",
                "Wage gap around first birth: pre-specified and age-absorbed")
-  cat("  To draw both in Figure 2, add the age-absorbed gap to the wage panel\n",
-      "  that RUN_FIGURES_PAPER.R builds from timing_paths.csv.\n", sep = "")
 }))
 
 # =============================================================================
@@ -1113,11 +1105,8 @@ rr_block("R6b: wage window contrast and lead test, full covariance", local({
     src <- src %>% left_join(fr[, c("person_id", "wave", "age")],
                              by = c("person_id", "wave"))
   }
-  # THE PAPER'S VALUES ARE READ, NOT TYPED. The literals -0.058, 0.025
-  # and 7.92 were the separate-weight results. CS_event_study.R now writes
-  # the common-weight ones to wage_path_tests.csv, which is where the paper's
-  # wptest.* numbers come from, so the comparison reads that file. A missing
-  # file or row gives NA.
+  # The paper's values are read from wage_path_tests.csv, which CS_event_study.R
+  # writes and the wptest.* numbers come from. A missing file or row gives NA.
   .wpt <- tryCatch(utils::read.csv(td_out("results", "wage_path_tests.csv"),
                                    stringsAsFactors = FALSE), error = function(e) NULL)
   .pub <- function(fe, q, col) {
@@ -1410,9 +1399,9 @@ rr_block("R8: two clocks, the birth and the switch to part time", local({
 
 # =============================================================================
 # R9. THE PROPORTIONAL GAP, YEAR BY YEAR
-# The Sun-Abraham path of the proportional contrast itself: paid time less the
-# worker margin, each divided by its own pre-birth base, women minus men, by
-# year since the birth.
+# The Sun-Abraham path of the proportional contrast itself: paid time less own
+# time, each divided by its own pre-birth base, women minus men, by year since
+# the birth.
 if (!rr_run("R9")) rr_unselected("R9 proportional gap by year") else
 rr_block("R9: the proportional gap, year by year", local({
   pairs <- RR_PAIRS[intersect(c("E1-O2", "E1-O4", "E1-O1"), names(RR_PAIRS))]
@@ -1455,14 +1444,14 @@ rr_block("R9: the proportional gap, year by year", local({
     rr_write(pt_all, "R9_proportional_path.csv")
     rr_write(wt, "R9_proportional_growth.csv")
     rr_plot_gaps(pt_all, "R9_proportional_path.pdf",
-                 "Paid time less worker margin, each over its base",
+                 "Paid time less own time, each over its base",
                  "The proportional contrast by year since the birth")
   }
 }))
 
 # =============================================================================
 # R10. QUICK ROBUSTNESS CHECKS
-# The headline margins and the proportional contrasts, all employed, both
+# The main margins and the proportional contrasts, all employed, both
 # windows, under five variations: HILDA's longitudinal weights; Wave 20
 # dropped, since the training questions moved in the questionnaire that year
 # and it was the pandemic wave; Waves 12 to 19 only, the old questionnaire;
@@ -1549,15 +1538,6 @@ rr_block("R10: quick robustness checks", local({
   rownames(wide) <- NULL
   cat("\n  estimate (SE); CP_ columns are proportional contrasts, bases as known:\n")
   rr_print(wide)
-  cat("\n  Experience screen: ",
-      if (isTRUE(get0("TD_SCREEN_ON", ifnotfound = FALSE)))
-        paste0("ON, ", get0("TD_SAMPLE_RULE", ifnotfound = "?"),
-               ". This is the sensitivity run.\n")
-      else "off, the default since 14 October.\n",
-      "  For the screened sensitivity run, set TD_SCREEN=on, delete\n",
-      "  handoff/frame.rds and handoff/ev.rds, re-run 03a_design_audit.R, then\n",
-      "  this file. The screen removes mothers' person-waves at about eight\n",
-      "  times the controls' rate.\n", sep = "")
   rr$tabs$quick_checks <- tab
   rr_write(tab, "R10_quick_checks.csv")
 }))
@@ -1763,7 +1743,7 @@ rr_block("R13: part time by choice or constraint", local({
 # =============================================================================
 # R14. WHERE HOURS DID NOT CHANGE, AGAINST FATHERS
 # R8 compares mothers with never-mothers, and that comparison trends before the
-# birth (Section VI.A).
+# birth.
 if (!rr_run("R14")) rr_unselected("R14 hours fixed, against fathers") else
 rr_block("R14: where hours did not change, against fathers", local({
   if (is.na(rr_ft_col)) {
@@ -1843,7 +1823,7 @@ rr_block("R14: where hours did not change, against fathers", local({
   }
   tab <- rbind(a, b, cc)
   rr_print(tab[, c("label", "outcome", "term", "est", "se", "mde", "n")])
-  cat("\n  CP_ rows are proportional contrasts, paid time less the worker margin,\n",
+  cat("\n  CP_ rows are proportional contrasts, paid time less own time,\n",
       "  each over its own pre-birth base (bases as known). Compare with R8, which\n",
       "  uses never-mothers.\n", sep = "")
   rr$tabs$hours_fathers <- tab
@@ -1911,7 +1891,7 @@ rr_block("R15: days of leave in the last twelve months", local({
 
 # =============================================================================
 # R16. APPENDIX TABLES FOR THE ANALYSES ADDED AFTER UNBLINDING
-# Writes one LaTeX table per result that the revised text quotes, plus a
+# Writes one LaTeX table per result that the paper quotes, plus a
 # section file that \inputs them, into the build folder output/tables/.
 if (!rr_run("R16")) rr_unselected("R16 appendix tables") else
 rr_block("R16: appendix tables for the post-hoc analyses", local({
@@ -1941,8 +1921,8 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
 
   # write_table() writes one appendix table, set in \footnotesize.
   write_table <- function(file, caption, label, header, rows, notes, align, size = "\\footnotesize") {
-    # no table note ends "Post hoc." any longer; the
-    # appendix heading and its introduction say what these analyses are.
+    # The appendix heading and its introduction say that these analyses are post
+    # hoc, so the notes do not.
     notes <- sub("\\s*Post hoc\\.$", "", notes)
     body <- vapply(seq_len(nrow(rows)), function(i) {
       r <- unlist(rows[i, ], use.names = FALSE)
@@ -1962,7 +1942,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
                                   rep("", ncol - 1))
   space <- function(ncol) c("\\addlinespace", rep("", ncol - 1))
 
-  # ---- A. The financing contrast (R2) ------------------------------------
+  # ---- A. Paid time less own time (R2) -----------------------------------
   ct <- tabs[["contrast"]]
   if (!is.null(ct) && nrow(ct)) {
     ct$se_use <- ifelse(is.finite(ct$boot_se), ct$boot_se, ct$se)
@@ -1982,8 +1962,6 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
       tolower(paste(SAMPLE[s], collapse = ", ")), character(1)) else character(0)
     nob <- if (length(nob)) paste0(tolower(YEARS[names(nob)]), " rows of ", nob) else character(0)
     write_table("PH_R2_contrast.tex",
-      # "paid-time" for "employer-financed" in the
-      # captions, headers, rows and notes below, as the paper says.
       "Paid-Time Training Less Own-Time Training, in Levels and in Proportions",
       "tab:ph_contrast",
       c(" & & \\multicolumn{2}{c}{Own time at the workplace} & \\multicolumn{2}{c}{Own time at any place} \\\\",
@@ -2008,13 +1986,11 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
              "treats the bases as known, so its proportional standard errors are smaller by ",
              "construction and not comparable with these. Post hoc."),
       "llcccc", size = "\\footnotesize\\setlength{\\tabcolsep}{4pt}")
-  } else missing <- c(missing, "R2 financing contrast")
+  } else missing <- c(missing, "R2 paid time less own time")
 
   # ---- A2. Quick checks (R10) ---------------------------------------------
-  # ONE CONTRAST, TWO STANDARD ERRORS, SAID WHERE BOTH APPEAR. Tables
-  # I2 and I5 print the headline proportional contrast with its bases treated
-  # as known; Table I1 bootstraps them. The text explains the difference, and
-  # a review asked that the tables say it too.
+  # The contrast table bootstraps the bases of the proportional contrast; the
+  # other tables treat them as known, and their notes say so.
   se_of <- function(df, ...) {
     r <- pick(df, ...); if (!nrow(r) || is.na(r$se[1])) NA_real_ else r$se[1]
   }
@@ -2110,8 +2086,6 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
     rows <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
     grp <- tabs[["two_clocks_groups"]]
     ng  <- function(g) if (is.null(grp)) NA else suppressWarnings(as.integer(grp$Freq[grp$Var1 == g][1]))
-    # the first column is headed "Paid-time training". The v8 edit
-    # missed this header, which split the old label over two lines.
     write_table("PH_R14_hours_fixed.tex",
       "Training by Hours of Work from the Second Year after Birth",
       "tab:ph_hours_fixed",
@@ -2143,7 +2117,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
              "measured against women's calendar path, which the two panels share, so it is the ",
              "same in both. Post hoc."),
       # The first column wraps its labels at 93 pt, so the table fits the text width.
-      ">{\\raggedright\\arraybackslash}p{93pt}ccccc", size = "\\footnotesize\\setlength{\\tabcolsep}{3pt}")  # v-r14width, 19 October: six columns fit the text width at 3 pt
+      ">{\\raggedright\\arraybackslash}p{93pt}ccccc", size = "\\footnotesize\\setlength{\\tabcolsep}{3pt}")
   } else missing <- c(missing, "R14 hours fixed")
 
   # ---- C. Hours accounting (R7) -------------------------------------------
@@ -2388,9 +2362,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
   } else missing <- c(missing, "R13 part time by choice")
 
   # ---- H. Earnings with the non-employed kept at zero (R5) ---------------
-  # Section VII.A quotes the birth-wave gap and the late-minus-early
-  # widening in dollars, so the dollar columns print to the nearest hundred,
-  # the precision the text uses, and asinh earnings print to three decimals.
+  # Dollars print to the nearest hundred and asinh earnings to three decimals.
   ew <- tabs[["earnings_windows"]]
   if (!is.null(ew) && nrow(ew)) {
     usd <- function(x) ifelse(is.na(x), "", gsub("-", "$-$",
@@ -2414,8 +2386,6 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
         vapply(ser, one, character(1), est = "late_minus_early", se = "late_minus_early_se")),
       c("Pre-birth leads, $p$-value", vapply(ser, lp, character(1))))
     rows <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
-    # the columns read "Without age effects" and "Age effects";
-    # "Pre-specified" implied a timing the ledger does not record.
     write_table("PH_R5_earnings.tex",
       "Earnings around the First Birth, with the Non-Employed Kept at Zero", "tab:ph_earnings",
       c(" & \\multicolumn{2}{c}{Earnings, dollars} & \\multicolumn{2}{c}{asinh earnings} \\\\",
@@ -2441,24 +2411,19 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
   order <- c("PH_R2_contrast.tex", "PH_R10_checks.tex", "PH_R14_hours_fixed.tex",
              "PH_R7_hours_accounting.tex", "PH_R3_R15_exposure.tex", "PH_R12_window_share.tex",
              "PH_R13_part_time_choice.tex", "PH_R11_exit.tex", "PH_R1_recovery.tex")
-  # the v8 draft has no earnings table, so R5's
-  # fragment is removed and kept out of the appendix.
-  # so are the robustness checks (R10) and part time
-  # by whether more hours are wanted (R13). The v8 draft cites neither.
+  # The paper does not include the tables of R5, R10 and R13.
   dropped <- c("PH_R5_earnings.tex", "PH_R10_checks.tex", "PH_R13_part_time_choice.tex")
   for (f in intersect(dropped, written)) {
     # The paper's copy goes too, or the fragment audit reports a table on
     # the page that no script writes.
     for (d in unique(c(tdir, get0("PAPER_TABLES", ifnotfound = NULL)))) unlink(file.path(d, f))
-    cat("  ", f, ": not in the v8 appendix, removed\n", sep = "")
+    cat("  ", f, ": not in the paper's appendix, removed\n", sep = "")
   }
   written <- c(intersect(order, setdiff(written, dropped)),
                setdiff(written, c(order, dropped)))
   if (length(written)) {
     sec <- c("\\section{Further analyses of hours, leave and attachment}",
              "\\label{sec:app_further}",
-             # the introduction says what the tables cover,
-             # as the v8 draft's own fallback does.
              paste0("The tables in this appendix report the analyses behind ",
                     "Section~\\ref{sec:whatthisisnot}. Rows that keep only some person-waves ",
                     "after the birth (full-time waves, no leave, a given answer) select on ",

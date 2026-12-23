@@ -50,7 +50,7 @@ for (d in c("run/output/tables", "run/els-cas-templates/tables"))
   file.copy(files, d, overwrite = TRUE)
 ```
 
-- `paired_four.tex` holds the joint outcome for workplace training in paid or own time in Online Appendix E.8, and the joint tests, Table 19 and the two-date paragraph in E.9. It also defines a sentence for the Conclusion, which the current draft does not use.
+- `paired_four.tex` holds the joint outcome for workplace training in paid or own time in Online Appendix E.8, and the joint tests, Table 19 and the two-date paragraph in E.9. It also defines a sentence for the Conclusion, which the paper does not use.
 - `paired_multiplicity.tex` holds Table 16 and its paragraph in Online Appendix E.7. The net_participation stage takes the two-date estimate for any workplace training from its Panel B, so run that stage next (step 5 of Section 6 in the main README). The text and Table 4 quote that estimate.
 
 Online Appendix E.9 also has one typed sentence, on all own-time training, with numbers from Table 19. If the run is ever redone, update them there.

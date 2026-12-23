@@ -22,7 +22,7 @@ generate_paired_tables <- function(
   miss <- setdiff(needed,names(ev))
   if (length(miss)) stop("Missing roster fields: ",paste(miss,collapse=", "))
   if (!is.data.frame(ev) || nrow(ev)!=68361L || length(unique(ev$person_id))!=10902L)
-    stop("Expected the full Release 24 roster of 68,361 rows and 10,902 people. Check release, screen and cohort rules.")
+    stop("Expected the full Release 24 roster of 68,361 rows and 10,902 people. Check the release and the cohort rules.")
   if (!resume && file.exists(run_dir)) stop("Choose a fresh run_dir. Existing runs are preserved.")
   api <- new.env(parent=environment(generate_paired_tables))
   sys.source(file.path(checks,"run_hilda.R"),envir=api)
@@ -115,18 +115,18 @@ review_paired_results <- function(run_dir) {
        sprintf("Own time only, two dates: %s %s; reweighted minus two dates: %s %s.",
                f2(g("own_only","paired")),iv("own_only","paired"),
                f2(g("own_only","aligned_minus_paired")),iv("own_only","aligned_minus_paired")),
-       "own time only: Section 5.1 ('also changes little'), Section 5.4 ('allow a modest offset'), Conclusion")
+       "own time only: Section 5.1 ('little evidence of a net offset', 'allow a modest offset'), Section 5.4, Conclusion")
   flag(!is.finite(share("paired")) || share("paired")<0.5,
        sprintf("Share of the paid-time change in paid time only: two dates %.0f%%, main %.0f%%.",
                100*share("paired"),100*share("main")),
        "most of the fall is in paid time only: abstract, Introduction, Section 5.1, Conclusion")
 
-  # The paid-time row against the numbers v10.14 already prints (registry keys sel.post.*).
+  # The paid-time row against the numbers that the paper prints (registry keys sel.post.*).
   printed <- c(main=-9.76,reweighted=-9.74,two_dates=-10.12,
                reweighted_minus_two=0.37,main_minus_two=0.36)
   now <- round(c(g("paid","main"),g("paid","aligned"),g("paid","paired"),
                  g("paid","aligned_minus_paired"),g("paid","main_minus_paired")),2)
-  cat("\nPaid-time row against the values printed in v10.14 (Sections 5.3 and E.8):\n")
+  cat("\nPaid-time row against the values that the paper prints (Section 5.3 and Online Appendix E.9):\n")
   print(data.frame(row.names=NULL,quantity=names(printed),printed=sprintf("%+.2f",printed),
                    this_run=sprintf("%+.2f",now),match=abs(now-printed)<0.005))
   invisible(x)

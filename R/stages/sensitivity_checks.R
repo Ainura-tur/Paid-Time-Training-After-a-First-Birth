@@ -1,6 +1,6 @@
 # =============================================================================
-# sensitivity_checks.R registers the numbers that the presubmission review of
-# December 2026 asked for, as sens.* keys. It has three parts:
+# sensitivity_checks.R registers the checks on timing, on the hours weights and on
+# the wage calculation, as sens.* keys. It has three parts:
 #   T  timing: the Sun-Abraham post-birth average with the birth wave left out
 #      (k >= 1), for paid-time training and for the shares reporting paid time
 #      only and neither, and the static difference-in-differences without
@@ -194,7 +194,7 @@ local({
   # ======================================================== T. TIMING
   rule("T: the birth wave left out of the post-birth average")
   hl <- fit_gap(emp, "E1")
-  if (is.null(hl)) stop("the headline fits failed", call. = FALSE)
+  if (is.null(hl)) stop("the main fits failed", call. = FALSE)
   base_f <- mean(emp$E1[emp$treated == 1 & emp$female == 1 & !is.na(emp$k) &
                           emp$k >= -3 & emp$k <= -1], na.rm = TRUE)
   cat(sprintf("  paid-time training, k >= 0: %+.4f (SE %.4f) on %s person-waves\n",
@@ -212,11 +212,11 @@ local({
   }
   if (!is.finite(there)) { there <- pn_value("v7.unc.sa.est"); src <- "07's v7.unc.sa.est" }
   if (is.finite(there)) {
-    cat(sprintf("  %s: the headline Sun-Abraham average is %+.4f in %s, %+.4f here\n",
+    cat(sprintf("  %s: the main Sun-Abraham average is %+.4f in %s, %+.4f here\n",
                 if (abs(there - hl$k0[["est"]]) < 5e-4) "REPRODUCED" else "*** NOT REPRODUCED",
                 there, src, hl$k0[["est"]]))
   } else cat("  neither cs_post_period_att.csv nor 07's keys found; reproduction not checked\n")
-  check("headline, k >= 0 (07 block C)", hl$k0[["est"]], pn_value("v7.unc.sa.est"), tol = 5e-4)
+  check("main estimate, k >= 0 (07 block C)", hl$k0[["est"]], pn_value("v7.unc.sa.est"), tol = 5e-4)
   reg("sens.kge0.sa.est", hl$k0[["est"]], 4, note = "reproduces SATrainingPostATT")
   reg("sens.kge1.sa.est", hl$k1[["est"]], 4, note = "Sun-Abraham average over k >= 1, paid-time training")
   reg("sens.kge1.sa.se", hl$k1[["se"]], 4)
@@ -329,7 +329,7 @@ local({
   reg("sens.wage.r.hat", returns[["rhat"]], 4, note = "reproduces v7.ret.r.est")
   reg("sens.wage.r.hi.pct", returns[["rhi"]], 1, 100,
       note = "upper end of the return's 95 percent interval, percent")
-  # The headline path, unbinned, as block W takes it from block C.
+  # The main path, unbinned, as block W takes it from block C.
   pk <- hl$path$k; pg <- hl$path$g
   implied <- function(rate, K, d) {
     j <- which(pk >= 0 & pk <= K - 1)
