@@ -64,7 +64,7 @@ STAGES <- list(
          "ledger rows"      = "contributes 15 ledger rows")),
 
   # The main estimates, and the checks on them.
-  list(id = "master", script = "MASTER_training_y.R", mins = 5, log = "^MASTER_training_",
+  list(id = "master", script = "MASTER_training_y.R", mins = 9, log = "^MASTER_training_",
        expect = list(
          "main estimate"    = "(?m)^  paid-time training, employed, mothers less fathers: -0\\.0976 \\(SE 0\\.0219\\)",
          "run complete"     = "Run complete")),
@@ -73,7 +73,7 @@ STAGES <- list(
          "rates before"     = "Own time only 0\\.019, both 0\\.053, paid time only 0\\.245",
          "same employer"    = "(?m)^ +no job change since the birth +-0\\.109[0-9]* +0\\.017")),
   # Mechanisms and the tables of Online Appendix H. The bootstrap takes most of the time.
-  list(id = "05", script = "05_mechanisms.R", mins = 51, slow = TRUE, log = "^05_mechanisms_",
+  list(id = "05", script = "05_mechanisms.R", mins = 23, slow = TRUE, log = "^05_mechanisms_",
        pre = 'Sys.setenv(RR_BLOCKS = "all"); ',
        expect = list("main estimates" = "REPRODUCTION: 5 of 5 targets")),
   # Leave in the Wave 24 calendar. It reads the raw Wave 24 file.
@@ -83,12 +83,12 @@ STAGES <- list(
        expect = list(
          "reproduces"       = "(?m)^  all full-window fits reproduce the published values\\.",
          "written"          = "(?m)^  wrote [^\\n]*robust_30_49\\.csv")),
-  list(id = "06", script = "06_inference.R", mins = 8, log = "^06_inference_",
+  list(id = "06", script = "06_inference.R", mins = 9, log = "^06_inference_",
        expect = list(
          "main estimate"    = "(?m)^  REPRODUCED: the main gap",
          "wages"            = "(?m)^  REPRODUCED: the wage window",
          "written"          = "(?m)^  wrote [^\\n]*inference_summary\\.csv")),
-  list(id = "07", script = "07_channels.R", mins = 111, slow = TRUE, log = "^07_channels_",
+  list(id = "07", script = "07_channels.R", mins = 24, slow = TRUE, log = "^07_channels_",
        expect = list("main estimate" = "(?m)^  REPRODUCED: the main Sun-Abraham average")),
   list(id = "sensitivity", script = "sensitivity_checks.R", mins = 2, log = "^sensitivity_checks_",
        expect = list("main estimate" = "(?m)^  REPRODUCED: the main Sun-Abraham average")),

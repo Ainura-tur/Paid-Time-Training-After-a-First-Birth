@@ -177,17 +177,18 @@ so the two draw the same samples of people and their intervals must agree.
 
 | Run | Machine | Time |
 | --- | --- | --- |
-| Real mode, all stages | reference machine (Section 4.1) | about 3 hours, from the stages' own times |
+| Real mode, all stages | reference machine (Section 4.1) | 90 minutes on 23 December 2026 |
 | Synthetic mode, default | Linux, 2 cores, 7 GB RAM | about 17 minutes |
 
-On the real data, stage 07 took 111 minutes, 109 of them in block Q's person
-bootstrap of 199 replicates; `V7_Q_BOOT_B=0` skips it, and its numbers are then
-missing. 05 took 51 minutes, net_participation 12 (`NPC_B` sets its 199
-replicates), 06 8 and the selection stage 7 (`SEL_B` sets its 499 replicates).
-Every other stage that has been timed took a few minutes or less. The first run of
-wave7 builds a second panel from eighteen waves of the raw release, which has not
-been timed; later runs use that panel again and took 15 seconds. The multiple-testing
-step and the two-date package have not been timed either.
+In that run stage 07 took 24 minutes, 05 took 23, net_participation 13, 06 and the
+master 9 each, and the selection stage 7. Every other stage took two minutes or less.
+That includes the loader, which reads the raw release, and wave7, which builds a second
+panel from eighteen waves of it; later runs of wave7 use that panel again and take 15
+seconds. Times vary: an earlier run on the same machine took 111 minutes for 07 and 51
+for 05. Most of the time goes into the person bootstraps. `V7_Q_BOOT_B=0` skips the one
+in block Q of 07, and its numbers are then missing; `NPC_B` and `SEL_B` set the 199
+replicates of net_participation and the 499 of the selection stage. The
+multiple-testing step and the two-date package have not been timed.
 
 Peak memory on the real data was not recorded. The real panel has about three times
 as many person-waves as the synthetic one (134,131 against 43,153), so a workstation
@@ -276,9 +277,14 @@ The numbers in the paper come from the authors' own copy of the code at commit
 `0e1126b`. The two copies differ only in folder names, in the drawing of figures, in
 checks on a run and in lines for synthetic data, and none of these changes an
 estimate. The code at that commit also held analyses from earlier drafts, and later
-commits remove them; Section 5.1 names the unreported analyses that stay. On the
-synthetic panel the code before and after that clean-up gives the same value for every
-number and table that the paper prints, and the same estimates in every figure.
+commits remove them; Section 5.1 names the unreported analyses that stay.
+
+The code at commit `5eadcf5`, which draft v10.24 names, ran on the real data on 23
+December 2026. The panel and all 10,581 numbers that the code writes for the paper
+equal the authors' own, and so do the tables that the run built. It did not build
+Tables 15, 16 and 19, which need the steps that no driver runs (Section 6). On the
+synthetic panel the code before and after the clean-up also gives the same estimates in
+every figure.
 
 Some code serves only synthetic mode. `CS_event_study.R` accepts the synthetic panel,
 which is smaller than its floor of 15,000 persons, and `paper_numbers.R` warns instead
