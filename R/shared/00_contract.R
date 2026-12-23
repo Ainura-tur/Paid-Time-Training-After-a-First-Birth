@@ -1,13 +1,11 @@
 # =============================================================================
-# 00_contract.R, the handoff protocol. Source it first, before 00compat.R and
-# everything else. It sets the project root and its folders, the shared
-# helpers, the registry (td_put, td_get) and the analysis frame (td_frame),
-# which applies the sample rule.
+# 00_contract.R: what every script shares. Each script sources it first. It sets
+# the project root and its folders, the logs, the shared helpers, the registry
+# through which stages hand objects on (td_put, td_get) and the analysis frame
+# (td_frame).
 # =============================================================================
 
 # --- Namespace protection (avoid MASS/stats masking dplyr verbs) ------
-# Defined once here. Delete the copy at the head of the other four scripts;
-# four identical copies are harmless but they invite a fifth that is not.
 select <- dplyr::select;       filter    <- dplyr::filter
 mutate <- dplyr::mutate;       slice     <- dplyr::slice
 recode <- dplyr::recode;       rename    <- dplyr::rename
@@ -47,30 +45,19 @@ DIR_DESIGNS <- file.path(PROJ_ROOT, "output", "designs")
 DIR_RESULTS <- file.path(PROJ_ROOT, "output", "results")
 DIR_TABLES  <- file.path(PROJ_ROOT, "output", "tables")
 
-# WORK THAT IS NOT A DELIVERABLE, and needs somewhere that is not beside one.
-# pre_analysis_diagnostics.R writes six .tex fragments and a csv, of which
-# exactly one window's worth is ever kept: they are a triage step whose whole
-# purpose is that most of them are discarded.
+# Checks and intermediate results that no table reads directly.
 DIR_DIAG    <- file.path(PROJ_ROOT, "output", "diagnostics")
 
-# DIR_FIGURES IS DEFINED BELOW, not here, because it is now derived from the
-# manuscript's location and MANUSCRIPT is set further down. See the block
-# after PAPER_FIGURES.
-
-# THE MANUSCRIPT, AND THE FOLDER IT READS.
+# The LaTeX source of the paper, and the folders of tables and figures it reads.
 MANUSCRIPT   <- file.path(PROJ_ROOT, "els-cas-templates",
-                          "Motherhood_training_v10.23.tex")
+                          "Motherhood_training_v10.24.tex")
 PAPER_TABLES <- file.path(dirname(MANUSCRIPT), "tables")
-
-# And its figures folder.
 PAPER_FIGURES <- file.path(dirname(MANUSCRIPT), "figures")
-
-# AND THERE IS ONLY ONE FIGURES FOLDER, WHICH IS THAT ONE.
-DIR_FIGURES <- PAPER_FIGURES
+DIR_FIGURES   <- PAPER_FIGURES
 
 if (!file.exists(MANUSCRIPT))
-  cat("  NOTE: MANUSCRIPT does not exist:\n        ", MANUSCRIPT,
-      "\n        Update it here when the draft is renamed.\n", sep = "")
+  cat("  NOTE: the LaTeX source of the paper is not here, so the checks that read it\n",
+      "        are skipped: ", MANUSCRIPT, "\n", sep = "")
 
 
 # =============================================================================
@@ -107,43 +94,10 @@ td_out <- function(kind = c("designs", "results", "figures", "tables",
                    handoff = TD_DIR,      diagnostics = DIR_DIAG), ...)
 }
 
-# .out_path() IS td_out("results", ...)
-.out_path <- function(f) td_out("results", f)
-
-
-# BACK-COMPATIBILITY, DELIBERATELY TEMPORARY.
+# Other names for the same folders, which some stages use.
 OUTDIR      <- DIR_DESIGNS
 TD_OUTDIR   <- DIR_DESIGNS
 project_dir <- PROJ_ROOT
-
-# ---- legacy locations, reported and NOT moved -----------------------
-# Advisory by design.
-.td_legacy <- c(
-  file.path(path.expand("~"), "..", "Documents - Copy", "Y2025",
-            "HILDA_project", "training_designs"),
-  file.path(PROJ_ROOT, "training_designs"),
-  file.path(PROJ_ROOT, "figures"),
-  file.path(PROJ_ROOT, "output", "figures"),
-  file.path(dirname(MANUSCRIPT), "figs"))
-.td_legacy <- .td_legacy[dir.exists(.td_legacy)]
-# A path that resolves to a directory still in use is not legacy. Compared
-# after normalisation because PROJ_ROOT/figures and the manuscript's figures
-# folder are different strings that could, on another tree, be one directory.
-.td_live <- normalizePath(c(DIR_DESIGNS, DIR_FIGURES, DIR_RESULTS,
-                            DIR_TABLES, DIR_DIAG), mustWork = FALSE)
-.td_legacy <- .td_legacy[!normalizePath(.td_legacy, mustWork = FALSE)
-                         %in% .td_live]
-if (length(.td_legacy)) {
-  cat("\n  LEGACY ARTEFACT DIRECTORIES STILL PRESENT. Nothing writes them now:\n")
-  for (.p in .td_legacy)
-    cat(sprintf("    %s  (%d files)\n", normalizePath(.p, mustWork = FALSE),
-                length(list.files(.p, recursive = TRUE))))
-  cat("  Move anything you still want into the folder that replaces it,\n",
-      "  then delete them. Designs go to ", DIR_DESIGNS, ";\n",
-      "  figures to ", DIR_FIGURES, ".\n", sep = "")
-  rm(.p)
-}
-rm(.td_legacy, .td_live)
 
 # =============================================================================
 # PER-SCRIPT LOGGING
@@ -172,9 +126,8 @@ td_log_open <- function(script, echo = TRUE) {
     if (sink.number(type = "message") > 2L) sink(type = "message")
     while (sink.number() > .base) sink()
   }
-  # A CALLER'S SINK IS INHERITED, not replaced. Without this the master opens
-  # a second file under RUN_ALL.R and the driver's log ends where the master
-  # begins, which is what the 31 August logs show.
+  # A caller's sink is inherited, so a stage under a driver writes into the
+  # driver's log.
   if (!exists("depth", envir = .TD_LOG) && sink.number() > 0L) {
     assign("depth",  1L,      envir = .TD_LOG)
     assign("script", script,  envir = .TD_LOG)
@@ -198,11 +151,8 @@ td_log_open <- function(script, echo = TRUE) {
   assign("t0", Sys.time(), envir = .TD_LOG)
   assign("script", script, envir = .TD_LOG)
   assign("depth", 1L, envir = .TD_LOG)
-  # AND AN EXIT HOOK, so the next failure does not leave this state behind.
-  # The loader and RUN_FIGURES_EDA.R already do this; the contract's own
-  # logger did not, which is why the cleanup above was needed at all.
-  # on.exit cannot be used: it registers on the current frame, and this
-  # function returns immediately.
+  # An exit hook, so that a failed run closes its log. on.exit() cannot do it:
+  # it registers on the current frame, and this function returns immediately.
   reg.finalizer(globalenv(), function(e) {
     if (exists("con", envir = .TD_LOG)) try(td_log_close("stopped"), silent = TRUE)
   }, onexit = TRUE)
@@ -298,13 +248,6 @@ gap <- function(a, b, keys = c("event_time", "att", "se")) {
                  b[[keys[3]]][match(e, b[[keys[1]]])]^2))
 }
 
-fmt_est <- function(est, se, digits = 4) {
-  m <- mde(se)
-  sprintf(paste0("%+.", digits, "f (SE %.", digits, "f) MDE %.", digits, "f%s"),
-          est, se, m,
-          if (is.finite(m) && abs(est) < m) "  [below MDE]" else "")
-}
-
 # --- sealing ----------------------------------------------------------
 # After td_seal("mde"), a later `mde <- function(...)` in a sourced script
 # still overwrites the binding — R gives no way to prevent that without
@@ -378,8 +321,7 @@ td_seal("mde", "gap", "POWER", "ALPHA")
 # THE PATHS ARE SEALED TOO, and for the same reason the helpers are.
 td_seal("PROJ_ROOT", "TD_DIR", "LOG_DIR", "DIR_DATA", "DIR_DESIGNS",
         "DIR_RESULTS", "DIR_FIGURES", "DIR_TABLES", "DIR_DIAG", "td_out",
-        "TD_SAMPLE_LO", "TD_SAMPLE_HI", "TD_SAMPLE_RULE",
-        "WAGE_K_LO", "WAGE_K_HI", "WAGE_K_REF", ".out_path",
+        "WAGE_K_LO", "WAGE_K_HI", "WAGE_K_REF",
         "MANUSCRIPT", "PAPER_TABLES", "PAPER_FIGURES")
 
 # =============================================================================
@@ -447,154 +389,8 @@ TD_FRAME_FILES <- file.path(c(DIR_DATA, PROJ_ROOT, "."),
 # THE COLUMNS A SHARED FRAME MUST CARRY, checked on every fresh resolve.
 # need_cols in each td_frame() call states what THAT script needs.
 TD_FRAME_MUST_HAVE <- c("person_id", "wave", "female", "age",
-                        "experience_years", "employed",
-                        "educ_years", "fulltime", "had_child_this_wave")
-
-# THE ANALYSIS RESTRICTION LIVES HERE, set by TD_SAMPLE_LO, TD_SAMPLE_HI and
-# TD_SCREEN.
-.td_env <- function(nm, default) {
-  v <- trimws(Sys.getenv(nm, ""))
-  if (nzchar(v)) v else default
-}
-TD_SCREEN <- tolower(.td_env("TD_SCREEN", "off"))
-if (!TD_SCREEN %in% c("on", "off"))
-  stop("TD_SCREEN must be \"on\" or \"off\"; got \"", Sys.getenv("TD_SCREEN"),
-       "\".", call. = FALSE)
-TD_SCREEN_ON <- identical(TD_SCREEN, "on")
-TD_SAMPLE_LO <- suppressWarnings(as.numeric(.td_env("TD_SAMPLE_LO", "10")))
-TD_SAMPLE_HI <- suppressWarnings(as.numeric(.td_env("TD_SAMPLE_HI", "35")))
-rm(.td_env)
-if (is.na(TD_SAMPLE_LO) || is.na(TD_SAMPLE_HI) || TD_SAMPLE_LO > TD_SAMPLE_HI)
-  stop("TD_SAMPLE_LO/HI must be numbers with LO <= HI; got ",
-       Sys.getenv("TD_SAMPLE_LO", "10"), " and ",
-       Sys.getenv("TD_SAMPLE_HI", "35"), call. = FALSE)
-# The screen's own rule, applied or not, and the rule in force.
-TD_SAMPLE_RULE_SCREEN  <- sprintf("between(age - experience_years, %g, %g)",
-                                  TD_SAMPLE_LO, TD_SAMPLE_HI)
-TD_SAMPLE_RULE_DEFAULT <- "none"
-TD_SAMPLE_RULE <- if (TD_SCREEN_ON) TD_SAMPLE_RULE_SCREEN else "none"
-if (TD_SCREEN_ON) {
-  cat("\n  *** SCREENED RUN: ", TD_SAMPLE_RULE,
-      "\n      This is the sensitivity run. Its estimates are NOT the paper's",
-      "\n      main estimates, and clean_session_run.R will not build the paper from it.\n",
-      sep = "")
-} else if (nzchar(Sys.getenv("TD_SAMPLE_LO")) || nzchar(Sys.getenv("TD_SAMPLE_HI"))) {
-  cat("\n  NOTE: TD_SAMPLE_LO or TD_SAMPLE_HI is set, but TD_SCREEN is off, so\n",
-      "  no screen applies. Set TD_SCREEN=on to screen at those bounds.\n",
-      sep = "")
-}
-td_seal("TD_SCREEN", "TD_SCREEN_ON", "TD_SAMPLE_LO", "TD_SAMPLE_HI",
-        "TD_SAMPLE_RULE", "TD_SAMPLE_RULE_SCREEN", "TD_SAMPLE_RULE_DEFAULT")
-
-# write_breakdown decides whether screen_removals_by_group.csv is written. NA
-# keeps the old behaviour: written when the screen is on and removes rows.
-# td_frame() passes TRUE, so with the screen off the rows it would remove are
-# written once per fresh frame. Other callers, which may pass a subset of the
-# frame, cannot overwrite that count.
-td_apply_sample_rule <- function(d, write_breakdown = NA) {
-  # READ ANY EXISTING STAMP FIRST, because d is reassigned by the subset
-  # below and the attribute would go with it.
-  .prev_n <- attr(d, "rows_before_screen")
-  .prev_p <- attr(d, "persons_before_screen")
-  n0 <- nrow(d)
-  p0 <- if ("person_id" %in% names(d)) length(unique(d$person_id)) else NA_integer_
-  # SCREENING A SCREENED FRAME MUST NOT OVERWRITE THE STAMP. On 9 September
-  # a frame went through this twice, the second pass stamped the post-screen
-  # count as the pre-screen one, and \ExtractRows went blank in the paper.
-  # The earliest stamp is the true pre-screen count, so it wins.
-  .stamp <- function(x) {
-    attr(x, "td_sample_rule")        <- TD_SAMPLE_RULE
-    attr(x, "rows_before_screen")    <- if (!is.null(.prev_n)) .prev_n else n0
-    attr(x, "persons_before_screen") <- if (!is.null(.prev_p)) .prev_p else p0
-    attr(x, "screen_rule")           <- TD_SAMPLE_RULE
-    x
-  }
-  if (!all(c("age", "experience_years") %in% names(d))) {
-    if (!TD_SCREEN_ON) {
-      cat("  sample rule: none | ", format(n0, big.mark = ","), " rows kept",
-          " (age or experience_years absent, so nothing is counted)\n", sep = "")
-      return(.stamp(d))
-    }
-    cat("  sample rule: SKIPPED, age or experience_years absent from this\n")
-    cat("  frame. The narrow training file drops columns; if this is the\n")
-    cat("  frame estimates run on, they are NOT on the analysis sample.\n")
-    return(d)
-  }
-  .gap  <- d$age - d$experience_years
-  .miss <- is.na(d$age) | is.na(d$experience_years)
-  .lo   <- !.miss & .gap <  TD_SAMPLE_LO
-  .hi   <- !.miss & .gap >  TD_SAMPLE_HI
-  keep  <- if (TD_SCREEN_ON) !.miss & !.lo & !.hi else rep(TRUE, n0)
-  # WHICH BOUND BITES, AND FOR WHOM.
-  .scr <- NULL
-  if (any(.lo | .hi)) {
-    .gcol <- intersect(c("grp_life", "group_ever", "grp"), names(d))[1]
-    .g <- if (!is.na(.gcol)) as.character(d[[.gcol]]) else
-      if ("female" %in% names(d))
-        ifelse(d$female == 1, "female", "male") else "all"
-    .g[is.na(.g)] <- "unknown"
-    .bound <- ifelse(.lo, sprintf("below %g", TD_SAMPLE_LO),
-                     ifelse(.hi, sprintf("above %g", TD_SAMPLE_HI), "kept"))
-    .drop  <- .bound != "kept"
-    .scr <- as.data.frame(table(bound = .bound[.drop], group = .g[.drop]),
-                          stringsAsFactors = FALSE)
-    names(.scr)[3] <- "person_waves"
-    .scr <- .scr[.scr$person_waves > 0, , drop = FALSE]
-    .scr$grouping <- if (!is.na(.gcol)) .gcol else "female"
-    .tot <- as.data.frame(table(group = .g), stringsAsFactors = FALSE)
-    names(.tot)[2] <- "group_person_waves"
-    .scr <- merge(.scr, .tot, by = "group", all.x = TRUE)
-    .scr$pct_of_group <- round(100 * .scr$person_waves /
-                                 .scr$group_person_waves, 2)
-    # applied says whether these rows were removed or only counted.
-    .scr$applied <- TD_SCREEN_ON
-    .scr$rule    <- TD_SAMPLE_RULE_SCREEN
-    .scr <- .scr[order(.scr$bound, -.scr$person_waves), , drop = FALSE]
-  }
-  d <- d[keep, , drop = FALSE]
-  if (TD_SCREEN_ON) {
-    cat(sprintf("  sample rule: %s | %s -> %s rows (-%s)\n", TD_SAMPLE_RULE,
-                format(n0, big.mark = ","), format(nrow(d), big.mark = ","),
-                format(n0 - nrow(d), big.mark = ",")))
-    cat(sprintf("    below %g: %s | above %g: %s | age or experience NA: %s\n",
-                TD_SAMPLE_LO, format(sum(.lo), big.mark = ","), TD_SAMPLE_HI,
-                format(sum(.hi), big.mark = ","),
-                format(sum(.miss), big.mark = ",")))
-  } else {
-    cat(sprintf("  sample rule: none | %s rows kept\n",
-                format(n0, big.mark = ",")))
-    cat(sprintf(paste0("    not applied: %s would remove %s",
-                       " (below %g: %s, above %g: %s); age or experience NA,",
-                       " kept: %s\n"),
-                TD_SAMPLE_RULE_SCREEN, format(sum(.lo | .hi), big.mark = ","),
-                TD_SAMPLE_LO, format(sum(.lo), big.mark = ","), TD_SAMPLE_HI,
-                format(sum(.hi), big.mark = ","),
-                format(sum(.miss), big.mark = ",")))
-  }
-  .write <- if (is.na(write_breakdown)) TD_SCREEN_ON else isTRUE(write_breakdown)
-  if (.write && !is.null(.scr) && nrow(.scr) && exists("DIR_DESIGNS") &&
-      dir.exists(DIR_DESIGNS)) {
-    print(.scr, row.names = FALSE)
-    utils::write.csv(.scr, file.path(DIR_DESIGNS, "screen_removals_by_group.csv"),
-                     row.names = FALSE)
-    cat("    wrote screen_removals_by_group.csv",
-        if (TD_SCREEN_ON) "" else " (rows the screen would remove; none removed)",
-        "\n", sep = "")
-  }
-  d <- .stamp(d)
-  # A RULE THAT REMOVES NOTHING, WHEN A SCREEN IS ON, is either a frame
-  # already screened or a rule that does not bite, and the stamp is
-  # worthless in the first case. With no screen, removing nothing is the
-  # point and says nothing about the frame.
-  if (TD_SCREEN_ON && n0 == nrow(d) && is.null(.prev_n))
-    cat("  *** the rule removed nothing, so this frame was probably screened\n",
-        "      before it arrived. rows_before_screen now records the POST-\n",
-        "      screen count and \\ExtractRows cannot be written from it.\n",
-        "      Rebuild from the panel with no screened frame in the way:\n",
-        "        rm(panel); td_forget()\n",
-        sep = "")
-  d
-}
+                        "ever_parent", "employed", "fulltime",
+                        "jttpewt_any", "jttpeot_any", "had_child_this_wave")
 
 td_frame <- function(need_cols = c("person_id", "wave", "female"),
                      context = "") {
@@ -608,14 +404,7 @@ td_frame <- function(need_cols = c("person_id", "wave", "female"),
       cat("    Clear it once to start stamping: td_forget()\n")
       cat("    (unlink() alone leaves the copy in memory)\n")
     }
-    # The same test for the screen stamp.
-    if (is.null(attr(d, "rows_before_screen"))) {
-      cat("  frame: cached before the screen stamp, so the PRE-screen count\n")
-      cat("    is unavailable and \\ExtractRows cannot be written. Every\n")
-      cat("    post-screen count is still correct; only the extract is\n")
-      cat("    missing. Clear the cache once to pick it up:\n")
-      cat("      td_forget()   # unlink() alone leaves the memory copy\n")
-    } else if (file.exists(.fsrc) && file.mtime(.fsrc) > .fmt) {
+    else if (file.exists(.fsrc) && file.mtime(.fsrc) > .fmt) {
       cat("\n", strrep("!", 78), "\n", sep = "")
       cat("STALE FRAME. The panel has been rebuilt since this frame was cached.\n")
       cat("  panel:  ", .fsrc, "\n", sep = "")
@@ -628,28 +417,6 @@ td_frame <- function(need_cols = c("person_id", "wave", "female"),
       cat("  ev.rds too: it is derived from the frame and is stale with it.\n")
       cat(strrep("!", 78), "\n", sep = "")
     }
-    # And for the sample rule.
-    .srule <- attr(d, "td_sample_rule")
-    if (!is.null(.srule) && !identical(.srule, TD_SAMPLE_RULE)) {
-      cat("\n", strrep("!", 78), "\n", sep = "")
-      cat("FRAME SCREENED UNDER A DIFFERENT RULE.\n")
-      cat("  cached: ", .srule, "\n", sep = "")
-      cat("  now:    ", TD_SAMPLE_RULE, "\n", sep = "")
-      cat("  Returning it would give this run the other sample's estimates\n")
-      cat("  with no visible sign. Clear the cache and re-run:\n")
-      cat("    td_forget()   # unlink() alone leaves the memory copy\n")
-      cat("  Before a RUN_ALL.R pass, whose stages are separate processes,\n")
-      cat("  delete handoff/frame.rds and handoff/ev.rds instead.\n")
-      cat(strrep("!", 78), "\n", sep = "")
-      stop("td_frame: cached frame screened under ", .srule,
-           ", current rule is ", TD_SAMPLE_RULE, ". td_forget() first.",
-           call. = FALSE)
-    }
-    if (is.null(.srule))
-      cat("  frame: cached before rule stamping, so it cannot be checked\n",
-          "    against TD_SAMPLE_RULE. td_forget() once to start stamping.\n",
-          sep = "")
-    rm(.srule)
     rm(.fsrc, .fmt)
   }
   else if (exists("panel", envir = globalenv()) &&
@@ -664,13 +431,10 @@ td_frame <- function(need_cols = c("person_id", "wave", "female"),
   miss <- setdiff(need_cols, names(d))
   if (length(miss))
     stop("contract: the frame from ", src, " lacks ",
-         paste(miss, collapse = ", "), ". A narrower file may be in play: ",
-         "training_vars is a second select and has silently dropped columns ",
-         "that were present on analysis_sample.", call. = FALSE)
+         paste(miss, collapse = ", "), ". Build it with 01_build_panel.R.", call. = FALSE)
   
-  # Applied only on a FRESH resolve. A frame returned by the registry has
-  # already been through it, and re-filtering would be silent. This rule
-  # happens to be idempotent; the next one may not be.
+  # Checked only when the frame is read anew. A frame returned by the registry
+  # has already been checked.
   if (!from_registry) {
     # Refuse to persist a frame that is missing shared columns. A stop here
     # is recoverable in seconds; a narrow frame in handoff/ is a full run
@@ -681,15 +445,12 @@ td_frame <- function(need_cols = c("person_id", "wave", "female"),
       cat("FRAME REJECTED: ", src, "\n", sep = "")
       cat("  missing shared columns: ", paste(miss, collapse = ", "), "\n", sep = "")
       cat("  This frame would be PERSISTED to handoff/ and inherited by every\n")
-      cat("  later script, which cannot object because it has not run yet.\n")
-      cat("  The narrow training extract has no education column: it makes T8\n")
-      cat("  resolve schooling as NA and 03 finish in seconds.\n")
+      cat("  later script.\n")
       cat(strrep("!", 78), "\n", sep = "")
       stop("td_frame: ", src, " lacks ", paste(miss, collapse = ", "),
            ". Resolve the full panel, or add the columns to the extract.",
            call. = FALSE)
     }
-    d <- td_apply_sample_rule(d, write_breakdown = TRUE)
     # Stamp the source and its mtime so the check above can fire next time.
     if (!is.null(src) && file.exists(src)) {
       attr(d, "td_panel_file")  <- normalizePath(src, winslash = "/")

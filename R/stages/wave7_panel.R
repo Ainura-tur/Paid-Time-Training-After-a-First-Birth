@@ -75,7 +75,7 @@ local({
   FIRST_OLD <- 13                     # the main panel's first birth cohort
   TOPUP <- 11                         # the wave of HILDA's top-up sample
 
-  # The numbers as the paper prints them (v10.23), with their decimals.
+  # The numbers as the paper prints them, with their decimals.
   PAPER <- list(
     static_est = c(-0.107, 3), static_se = c(0.013, 3),
     sa_est     = c(-0.075, 3), sa_se     = c(0.020, 3), leads_p = c(0.23, 2),
@@ -104,8 +104,7 @@ local({
   named <- Sys.getenv("W07_PANEL")
   if (nzchar(named) && !file.exists(named))
     stop("W07_PANEL names a file that does not exist: ", named, call. = FALSE)
-  # sandbox_w07/ is where the authors' first build of October 2026 lies.
-  have <- c(if (nzchar(named)) named, file.path(home, FILE), file.path(PROJ_ROOT, "sandbox_w07", FILE))
+  have <- c(if (nzchar(named)) named, file.path(home, FILE))
   have <- have[file.exists(have)]
   path <- if (length(have) && !rebuild) have[1] else {
     if (identical(tolower(Sys.getenv("DATA_MODE")), "synthetic"))
@@ -240,7 +239,7 @@ local({
   if (abs(pub$att[1] - r12$all$post[["est"]]) > 5e-4 || abs(pub$se[1] - r12$all$post[["se"]]) > 5e-4)
     stop("The main panel does not reproduce the published average, so the longer panel is not fitted.",
          call. = FALSE)
-  cat("  REPRODUCED: the headline Sun-Abraham average\n")
+  cat("  REPRODUCED: the main Sun-Abraham average\n")
 
   rule("The longer panel")
   r07 <- fit(ev07)

@@ -7,9 +7,9 @@
 # its value from the outputs of the same run, and says whether the two agree at
 # the precision the paper prints. It fits no model.
 #
-# RUN IT LAST: after the full pass, the steps that no driver runs (README
-# Section 6), w24_calendar_check.R and wave7_panel.R. A number whose source is
-# not on disk is reported as NOT CHECKED, never as right.
+# RUN IT LAST: after every other stage and the steps that no driver runs (README
+# Section 6). A number whose source is not on disk is reported as NOT CHECKED, never
+# as right.
 #
 # THE TEXT. The script also looks for each passage it checks in the newest LaTeX
 # source of the paper, in the folder that MANUSCRIPT names, so a number edited in
@@ -70,8 +70,6 @@ local({
   profile  <- function() designs("T2_profile_by_event_time.csv")
   union_public <- function(v) { x <- designs("T12_compression_gaps.csv"); x[x$variable == v, ] }
   wage_loss <- function(g) { x <- designs("T0b_missingness_by_group.csv"); x[x$variable == "hourly_wage_clean", g] }
-  unmatched <- function(k) { x <- designs("T0v_unmatched_transitions.csv")
-    x$pct_of_item[x$item == "all unmatched" & substr(x$class, 1, 1) == k] }
   employer <- function(s) { x <- designs("empcheck_F_stable_employer.csv")
     x[x$frame == "event sample" & x$sample == s, ] }
   leave24 <- function() { x <- tab(td_out("results", "w24_calendar_check.csv"))
@@ -130,12 +128,14 @@ local({
   cat("  event-study sample: ", format(nrow(ev), big.mark = ","), " person-waves, ",
       format(n_distinct(ev$person_id), big.mark = ","), " people\n", sep = "")
   fr <- td_frame(need_cols = c("person_id", "wave", "female", "ever_parent", "age", "partner_id",
-                               "employed", "training_module_asked"),
+                               "employed", "training_module_asked", "had_child_this_wave",
+                               "had_pregnancy_this_wave"),
                  context = "check_text_numbers.R")
   fr <- data.frame(person_id = as.character(fr$person_id), wave = num(fr$wave), female = num(fr$female),
                    ever_parent = num(fr$ever_parent), age = num(fr$age),
                    partner_id = as.character(fr$partner_id), employed = num(fr$employed),
-                   asked = num(fr$training_module_asked), stringsAsFactors = FALSE)
+                   asked = num(fr$training_module_asked), birth = num(fr$had_child_this_wave),
+                   pregnant = num(fr$had_pregnancy_this_wave), stringsAsFactors = FALSE)
 
   # Age at the first interview in the panel, for people who are parents by then
   # and for people whose first birth the panel observes.
@@ -145,8 +145,15 @@ local({
   entry_age <- c(parent = mean(first_seen$age[first_seen$parent %in% 1], na.rm = TRUE),
                  birth  = mean(first_seen$age[first_seen$person_id %in% birth_seen], na.rm = TRUE))
 
-  # Heterosexual couples with both partners interviewed in the same wave, as
-  # RECONCILE_COUNTS.R counts them.
+  # First births, dated by the wave in which ever_parent turns on, that HILDA's birth
+  # item does not report in that wave: those it reports one wave later, and the others
+  # with a pregnancy reported in the birth wave or the wave before.
+  unmatched <- fr %>% arrange(person_id, wave) %>% group_by(person_id) %>%
+    mutate(before = lag(ever_parent), next_birth = dplyr::lead(birth), expecting = lag(pregnant)) %>%
+    ungroup() %>% filter(before %in% 0, ever_parent %in% 1, !birth %in% 1) %>%
+    mutate(later = next_birth %in% 1, expected = !later & (pregnant %in% 1 | expecting %in% 1))
+
+  # Heterosexual couples with both partners interviewed in the same wave.
   other <- fr[c("person_id", "wave", "female")]; names(other) <- c("partner_id", "wave", "p_female")
   cw <- fr[!is.na(fr$partner_id) & nzchar(fr$partner_id), ] %>%
     inner_join(other, by = c("partner_id", "wave")) %>% filter(female != p_female) %>%
@@ -236,8 +243,8 @@ local({
   check("B.4", "age at entry, already parents", s, 40, entry_age[["parent"]], tol = 1)
   check("B.4", "age at entry, first birth observed", s, 26, entry_age[["birth"]])
   s <- "9.0 percent report the birth a wave later, and 42.0 percent report a pregnancy at or before the transition."
-  check("B.5", "unmatched births reported a wave later (%)", s, 9.0, unmatched("1"), 1)
-  check("B.5", "unmatched births with a pregnancy (%)", s, 42.0, unmatched("2"), 1)
+  check("B.5", "unmatched births reported a wave later (%)", s, 9.0, 100 * mean(unmatched$later), 1)
+  check("B.5", "unmatched births with a pregnancy (%)", s, 42.0, 100 * mean(unmatched$expected), 1)
   s <- "6,762 couples and 39,150 couple-waves"
   check("B.7", "couples", s, 6762, n_distinct(cw$couple), n = TRUE)
   check("B.7", "couple-waves", s, 39150, n_distinct(paste(cw$couple, cw$wave)), n = TRUE)
@@ -327,15 +334,6 @@ local({
   check("C.5", paste0(w7, "top-up sample never asked (%)"),
         "Sixty-three percent of the employed respondents first interviewed in that wave were never asked the module", 63,
         wave7("employed and first seen in Wave 11, never asked the module (%)"))
-
-  # The highlights and the cover letter type four numbers. They have no passage in
-  # the paper to look for.
-  att <- function() { x <- tab(td_out("results", "cs_post_period_att.csv"))
-    x$att[x$sex == "gap" & x$outcome == "jttpewt_emp"] }
-  check("letter", "fall in paid-time training (points)", "", 9.8, -100 * att(), 1)
-  check("letter", "fall in any workplace training (points)", "", 9.5, abs(key("v10.state.sa.neither.pp")), 1)
-  check("letter", "  the same at pre-birth hours (points)", "", 8.5, abs(key("npc.h.any.k0.rw.pp")), 1)
-  check("letter", "people in the event-study sample", "", 10902, n_distinct(ev$person_id), n = TRUE)
 
   res <- do.call(rbind, rows)
 

@@ -1,6 +1,6 @@
 # =============================================================================
-# net_participation_checks.R registers the numbers that the second presubmission
-# review of December 2026 asked for, as npc.* keys. It has four parts:
+# net_participation_checks.R registers the results on net participation, hours and
+# cost, as npc.* keys. It has four parts:
 #   A  the net result: how much of the paid-time fall own time only offsets,
 #      with an interval that carries the uncertainty in both estimates and
 #      their covariance; the average over years 0 and 1, before most later
@@ -211,7 +211,7 @@ local({
   }
   if (!is.finite(there)) { there <- pn_value("v7.unc.sa.est"); src <- "07's v7.unc.sa.est" }
   if (is.finite(there)) {
-    cat(sprintf("  %s: the headline Sun-Abraham average is %+.4f in %s, %+.4f here\n",
+    cat(sprintf("  %s: the main Sun-Abraham average is %+.4f in %s, %+.4f here\n",
                 if (abs(there - hl[["est"]]) < 5e-4) "REPRODUCED" else "*** NOT REPRODUCED",
                 there, src, hl[["est"]]))
   } else cat("  neither cs_post_period_att.csv nor 07's keys found; reproduction not checked\n")

@@ -1,7 +1,7 @@
 # =============================================================================
-# robust_30_49.R refits the headline estimates on the conventional 30 to 49 age
-# window. It first refits the published 20 to 55 estimates and stops if they do
-# not reproduce. It writes robust_30_49.csv, which paper_tables.R reads for the
+# robust_30_49.R refits the main estimates on people aged 30 to 49 (Online Appendix
+# E.6). It first refits the published estimates on ages 20 to 55 and stops if they
+# do not reproduce. It writes robust_30_49.csv, which paper_tables.R reads for the
 # AgeWindow macros.
 # =============================================================================
 
@@ -16,11 +16,7 @@ arrange   <- dplyr::arrange;   count     <- dplyr::count
 lag       <- dplyr::lag
 
 # ---- the contract -------------------------------------------------------------
-# The frame must be td_frame()'s, screened and stamped. Sourced here when the
-# session lacks it, found the way paper_tables.R finds it.
-.rb_ok <- function()
-  exists("td_frame", mode = "function") &&
-  exists("td_apply_sample_rule", mode = "function") && exists("PROJ_ROOT")
+.rb_ok <- function() exists("td_frame", mode = "function") && exists("PROJ_ROOT")
 if (!.rb_ok()) {
   .c <- c("00_contract.R", file.path("..", "00_contract.R"))
   .c <- .c[file.exists(.c)]
@@ -32,8 +28,8 @@ if (!.rb_ok()) {
   source(.c[1])
   rm(.c)
   if (!.rb_ok())
-    stop("00_contract.R was loaded but does not provide td_frame(), ",
-         "td_apply_sample_rule() and PROJ_ROOT.", call. = FALSE)
+    stop("00_contract.R was loaded but does not provide td_frame() and PROJ_ROOT.",
+         call. = FALSE)
 }
 .rb_designs <- if (exists("DIR_DESIGNS")) DIR_DESIGNS else
   file.path(PROJ_ROOT, "output", "designs")
@@ -62,8 +58,7 @@ tryCatch(local({
 RB_AGE_LO <- 30L
 RB_AGE_HI <- 49L
 RB_TOL    <- 5e-4     # allowed |refit - published| on estimate and SE
-RB_MDE    <- 2.802    # qnorm(.975) + qnorm(.8), as 04_place_time_fees.R
-K         <- 8L       # CS_event_study.R's binning constant
+RB_MDE    <- 2.802    # qnorm(.975) + qnorm(.8)
 WT_EARLY  <- 0:4      # CS_event_study.R's windows
 WT_LATE   <- 5:10
 
@@ -72,21 +67,12 @@ cat("robust_30_49.R  started ", format(Sys.time(), "%Y-%m-%d %H:%M:%S"), "\n", s
 cat(strrep("=", 78), "\n", sep = "")
 if (.rb_owns) cat("  log: ", .rb_log, "\n", sep = "")
 
-# ---- CS_event_study.R's helpers, verbatim -----------------------------------
+# ---- helpers -----------------------------------------------------------------
 clean_num <- function(x) { x <- unclass(x); attributes(x) <- NULL
 if (is.numeric(x)) x else suppressWarnings(as.numeric(as.character(x))) }
 
-BIN <- stats::setNames(list((-200):(-K), K:200), c(as.character(-K), as.character(K)))
-fit <- function(d, y, w = NULL, fe = "id + wave") {
-  rhs <- "sunab(cohort, wave, bin.rel = BIN)"
-  f <- as.formula(paste0(y, " ~ ", rhs, " | ", fe))
-  m <- tryCatch(feols(f, data = d, weights = w, cluster = ~ id),
-                error = function(e) NULL)
-  if (is.null(m))                                  # fallback: no binning
-    m <- feols(as.formula(paste0(y, " ~ sunab(cohort, wave) | ", fe)),
-               data = d, weights = w, cluster = ~ id)
-  m
-}
+fit <- function(d, y)
+  feols(as.formula(paste0(y, " ~ sunab(cohort, wave) | id + wave")), data = d, cluster = ~ id)
 .sunab_agg_vcov <- function(m, agg_names) {
   V <- tryCatch(stats::vcov(m), error = function(e) NULL)
   if (is.null(V) || is.null(rownames(V))) return(NULL)
@@ -124,22 +110,17 @@ fit <- function(d, y, w = NULL, fe = "id + wave") {
   if (is.null(V)) V <- pick(.sunab_agg_vcov(m, nm[ok]))
   if (is.null(V)) return(NULL)
   o <- order(rt[ok])
-  list(k = rt[ok][o], b = unname(b[ok])[o], V = unname(V)[o, o, drop = FALSE],
-       binned = isTRUE(tryCatch(
-         grepl("bin.rel", paste(deparse(stats::formula(m)), collapse = "")),
-         error = function(e) FALSE)))
+  list(k = rt[ok][o], b = unname(b[ok])[o], V = unname(V)[o, o, drop = FALSE])
 }
 
 # The late-less-early contrast, as .wage_path_tests() computes it: women less
-# men at each horizon, the two sexes' covariances added, the binned tails left
-# out of both windows.
+# men at each horizon, the two sexes' covariances added.
 .rb_contrast <- function(vw, vm) {
   k  <- sort(intersect(vw$k, vm$k))
   iw <- match(k, vw$k); im <- match(k, vm$k)
   g  <- vw$b[iw] - vm$b[im]
   V  <- vw$V[iw, iw, drop = FALSE] + vm$V[im, im, drop = FALSE]
-  tails <- if (isTRUE(vw$binned) || isTRUE(vm$binned)) c(-K, K) else numeric(0)
-  at <- function(h) which(k %in% setdiff(h, tails))
+  at <- function(h) which(k %in% h)
   iE <- at(WT_EARLY); iT <- at(WT_LATE)
   if (!length(iE) || !length(iT)) return(NULL)
   ix <- c(iE, iT)
@@ -153,10 +134,6 @@ fit <- function(d, y, w = NULL, fe = "id + wave") {
 
 # ---- the frame and the roster -----------------------------------------------
 fr <- td_frame(context = "robust_30_49")
-if (is.null(attr(fr, "rows_before_screen"))) {
-  cat("  the frame carries no screen stamp; applying td_apply_sample_rule()\n")
-  fr <- td_apply_sample_rule(fr)
-}
 .need <- c("person_id", "wave", "female", "ever_parent", "age", "employed",
            "jttpewt_any", "jttpeot_any", "ln_hourly_wage_real")
 .miss <- setdiff(.need, names(fr))
@@ -214,7 +191,7 @@ cat(sprintf("Roster: %s persons (%s treated, %s never-treated), %s person-waves\
             format(n_distinct(ev$person_id[ev$treated == 0]), big.mark = ","),
             format(nrow(ev), big.mark = ",")))
 if (is.na(.lv))
-  cat("  no leave indicator on the frame; the employed-or-on-leave arm is skipped.\n")
+  cat("  no leave indicator on the frame; the employed-or-on-leave estimate is skipped.\n")
 else
   cat("  leave indicator: ", .lv, "\n", sep = "")
 rm(g_tbl, panel_rb)
@@ -253,7 +230,7 @@ rm(g_tbl, panel_rb)
   if (!nrow(r)) return(c(est = NA_real_, se = NA_real_, n = NA_real_))
   c(est = r$estimate[1], se = r$se[1], n = NA_real_)
 }
-# THE HEADLINE, published by CS_event_study.R as the gap row for
+# THE MAIN ESTIMATE, published by CS_event_study.R as the gap row for
 # jttpewt_emp in cs_post_period_att.csv. That file carries no n.
 .rb_cspa <- local({
   f <- file.path(.rb_results, "cs_post_period_att.csv")
@@ -272,7 +249,7 @@ if (RB_CW && !(exists("sa_common_gap", mode = "function") &&
   source(.sa_src[1], local = TRUE)
   rm(.sa_src)
 }
-cat("  Sun-Abraham arms: ", if (RB_CW)
+cat("  Sun-Abraham estimates: ", if (RB_CW)
       "common cohort weights, as CS_event_study.R published them" else
       "each sex on its own weights, as CS_event_study.R published them", "\n", sep = "")
 .rb_pub_sa <- function() {
@@ -333,11 +310,10 @@ cat("  Sun-Abraham arms: ", if (RB_CW)
     nn  <- nn + stats::nobs(m)
     ids <- c(ids, d$id[fixest::obs(m)])
   }
-  # On common weights the gap path is one arm against a zero arm, as
-  # CS_event_study.R hands it to .wage_path_tests().
+  # On common weights the gap path is one group against a path of zeros.
   cw <- if (RB_CW) {
     cg <- sa_common_gap(cl$women, cl$men)
-    .rb_contrast(sa_as_arm(cg, binned = isTRUE(vc$women$binned)), sa_zero_arm(cg$k))
+    .rb_contrast(sa_as_arm(cg), sa_zero_arm(cg$k))
   } else if (!is.null(vc$women) && !is.null(vc$men)) .rb_contrast(vc$women, vc$men) else NULL
   if (is.null(cw))
     cat("  [", window, "] the wage contrast could not be formed: a covariance",
@@ -345,10 +321,9 @@ cat("  Sun-Abraham arms: ", if (RB_CW)
   else
     out$wage <- list(est = cw$est, se = cw$se, p = cw$p, n = nn,
                      persons = length(unique(ids)), horizons = cw$horizons)
-  # THE HEADLINE: the Sun-Abraham post-birth average of employer-
-  # financed training on employed person-waves, women less men, the two arms'
-  # variances summed, as CS_event_study.R computes it. Unbinned, as Section 5.1
-  # says; on fixest 0.14 that is also what CS's fit() falls back to.
+  # THE MAIN ESTIMATE: the Sun-Abraham post-birth average of paid-time training on
+  # employed person-waves, women less men, the two groups' variances summed, as
+  # CS_event_study.R computes it.
   e$jttpewt_emp <- ifelse(e$employed %in% 1, e$jttpewt_any, NA_real_)
   sa <- list(); cl <- list(); nn <- 0; ids <- integer(0)
   for (sx in c("women", "men")) {
@@ -371,7 +346,7 @@ cat("  Sun-Abraham arms: ", if (RB_CW)
   }
   out$sa <- list(est = est, se = s, p = 2 * stats::pnorm(-abs(est / s)), n = nn,
                  persons = length(unique(ids)))
-  # Who identifies the static arms: treated people with employed, answered
+  # Who identifies the static estimates: treated people with employed, answered
   # person-waves on both sides of the birth inside the window.
   both <- d_all[d_all$employed %in% 1 & d_all$treated == 1, , drop = FALSE] %>%
     group_by(person_id, female) %>%
@@ -384,15 +359,15 @@ cat("  Sun-Abraham arms: ", if (RB_CW)
 
 .RB_ARMS <- list(
   sa   = list(tag = "cs_post_period_att: gap, jttpewt_emp",
-              label = "Employer-financed training, Sun-Abraham average, employed only"),
+              label = "Paid-time training, Sun-Abraham average, employed only"),
   emp  = list(tag = "T1_jttpewt_any_employed",
-              label = "Employer-financed training, employed only"),
+              label = "Paid-time training, employed only"),
   att  = list(tag = "T1_attached",
-              label = "Employer-financed training, employed or on leave"),
+              label = "Paid-time training, employed or on leave"),
   own  = list(tag = "T1_jttpeot_any_employed",
               label = "Own-time training, employed only"),
   ddd  = list(tag = "T3_ddd",
-              label = "Triple difference, employer-financed less own time"),
+              label = "Triple difference, paid time less own time"),
   wage = list(tag = "wage_path_tests: late window minus early window",
               label = "Wage gap, years 5-10 less years 0-4 (log points)"))
 
@@ -479,7 +454,7 @@ cat(sprintf(paste0("\n--- conventional window, %d-%d, by person-wave: %s of %s r
 win <- .rb_fit_window(ew, "30-49")
 tb_win <- .rb_table(win, "30-49")
 .rb_print(tb_win)
-cat(sprintf(paste0("  identifying the static arms: %s mothers and %s fathers on 20-55,",
+cat(sprintf(paste0("  identifying the static estimates: %s mothers and %s fathers on 20-55,",
                    " %s and %s on 30-49\n"),
             format(full$mothers_both, big.mark = ","), format(full$fathers_both, big.mark = ","),
             format(win$mothers_both, big.mark = ","), format(win$fathers_both, big.mark = ",")))

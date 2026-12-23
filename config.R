@@ -115,17 +115,14 @@ if (!nzchar(Sys.getenv("N_PERSONS")))  Sys.setenv(N_PERSONS = "6000")
 if (!nzchar(Sys.getenv("SYNTH_SEED"))) Sys.setenv(SYNTH_SEED = "20261021")
 
 # ── Synthetic run options ────────────────────────────────────────────────────
-# SYNTH_FULL=1 runs the slow steps at the published settings: 03c's twenty
-# DML arms with random forests instead of a quick lasso pass, and the
-# bootstraps in the employer checks, 05, couple clustering, 06 and 07 at
-# their published sizes instead of 49 replicates.
+# SYNTH_FULL=1 runs every bootstrap at its published size instead of 49 replicates.
 # SYNTH_KEEP_GOING=1 runs every stage even after one fails.
 SYNTH_FULL       <- identical(Sys.getenv("SYNTH_FULL"), "1")
 SYNTH_KEEP_GOING <- identical(Sys.getenv("SYNTH_KEEP_GOING"), "1")
 
 # ── Threads ──────────────────────────────────────────────────────────────────
-# The pipeline reads MASTER_HH_THREADS (or SLURM_CPUS_PER_TASK) and otherwise
-# caps itself at four threads.
+# N_THREADS sets the number of threads for fixest. Without it the main script uses
+# SLURM_CPUS_PER_TASK, or up to four threads.
 
 cat(sprintf("config.R: DATA_MODE = %s | HILDA_ROOT = %s\n", DATA_MODE,
             Sys.getenv("HILDA_ROOT")))

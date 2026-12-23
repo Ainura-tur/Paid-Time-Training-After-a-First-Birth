@@ -8,28 +8,24 @@
 #     DATA_MODE=real Rscript run_all.R     # restricted HILDA release
 #
 # SYNTHETIC MODE builds the synthetic panel (00b), checks it (00c), and then
-# runs the analysis stages in the order the authors' build runs them, each in
-# its own R process:
+# runs the analysis stages, each in its own R process:
 #
-#     02 -> 03a -> 03b -> 03c -> 04 -> master -> employer_checks -> 05
-#        -> pre_analysis -> robust -> couple_clustering -> 06 -> 07
+#     03a -> 03b -> master -> employer_checks -> 05 -> robust -> 06 -> 07
 #        -> sensitivity -> four_states -> selection -> identification
-#        -> net_participation -> screen -> figures -> tables
+#        -> net_participation -> figures -> tables
 #
 # It skips the stages that need the raw release or the real data: the loader,
-# the Wave 24 calendar check, the panel from Wave 7, the two reconciliations and
-# the check of the typed numbers. Unless SYNTH_FULL=1, 03c fits its DML arms with
-# a quick lasso pass and every bootstrap uses 49 replicates. Results are
+# the Wave 24 calendar check, the panel from Wave 7 and the check of the typed
+# numbers. Every bootstrap uses 49 replicates unless SYNTH_FULL=1. Results are
 # illustrative, not the paper's estimates. synthetic_mark.R prints that on every
 # figure and in every table file, and it leaves a note in run/.
 #
-# REAL MODE follows the authors' verified sequence: the loader (if the panel
-# is not on disk), clean_session_run.R, then the post-pass stages through
-# RUN_ALL.R (robust, couple_clustering, 06, 07, sensitivity, four_states,
-# selection, identification, screen, wave7, figures, tables, counts), whose checks
-# compare every stage's log with the verified run. The two steps run by hand, the
-# net_participation stage, which reads one of them, and the check of the typed
-# numbers follow (README Section 6). Real mode stops if run/ holds a synthetic run.
+# REAL MODE runs the same stages, and the three that need the real data, through
+# R/drivers/RUN_ALL.R, which compares every stage's log with the authors' verified
+# run. It builds the panel first if the panel is not on disk. The two steps run by
+# hand, the net_participation stage, which reads one of them, and the check of the
+# typed numbers follow (README Section 6). Real mode stops if run/ holds a
+# synthetic run.
 #
 # LAYOUT. The scripts sit in R/, grouped by role. The authors' scripts source
 # one another by bare file name and write their outputs beside them, so
@@ -95,22 +91,14 @@ if (DATA_MODE == "real") {
       (file.exists(PANEL) && isTRUE(attr(readRDS(PANEL), "synthetic"))))
     stop("run/ holds the output of a synthetic run. Delete that folder, or move it out of ",
          "the repository, before a run in real mode.", call. = FALSE)
-  for (f in c("RUN_ALL.R", "clean_session_run.R", "01_build_panel.R"))
+  for (f in c("RUN_ALL.R", "01_build_panel.R"))
     if (!file.exists(f)) stop("Real mode needs ", f, " in run/, copied from R/.", call. = FALSE)
-  if (!file.exists(PANEL)) {
-    cat("\n==== Building the panel from the restricted release (loader) ====\n")
-    RUN_STAGES <- "loader"
-    source("RUN_ALL.R")
-  }
-  cat("\n==== clean_session_run.R: 02 to 04, master, employer checks, 05, figures, tables and the reconciliations ====\n")
-  source("clean_session_run.R")
-  cat("\n==== Post-pass stages through RUN_ALL.R ====\n")
-  # 07 runs after 06; four_states and selection read the event roster, and
-  # the tables stage collects their numbers. wave7 builds its own panel.
-  RUN_STAGES <- c("robust", "couple_clustering", "06", "07", "sensitivity", "four_states",
-                  "selection", "identification", "screen", "wave7", "figures", "tables", "counts")
+  # Every stage but net_participation and text_numbers, which wait for the steps run by hand.
+  RUN_STAGES <- c(if (!file.exists(PANEL)) "loader", "03a", "03b", "master", "employer_checks", "05", "w24",
+                  "robust", "06", "07", "sensitivity", "four_states", "selection", "identification",
+                  "wave7", "figures", "tables")
   source("RUN_ALL.R")
-  cat("\nReal-mode pipeline complete. Steps 3 to 5 of README Section 6 remain: Tables 15, 16\n",
+  cat("\nThe real-mode stages are complete. Steps 3 to 5 of README Section 6 remain: Tables 15, 16\n",
       "and 19, and the numbers of the net_participation stage, need them. Step 5 also checks\n",
       "the numbers that the paper types.\n", sep = "")
 } else {
@@ -147,38 +135,16 @@ cat("  schema and invariant checks passed (run/run_logs/run_all_00c_console.log)
 source("synthetic_mark.R")
 mark_synthetic_run()
 
-# The stage table, in the order of clean_session_run.R and the post-pass stages.
-# clean_session_run.R draws the figures and tables before the post-pass
-# stages, and RUN_ALL.R redraws them after; here they run once, at the end. `pre`
-# mirrors what the authors' drivers run before each script: the employer
-# checks and the figures need the contract in scope, and 05 runs every
-# block. TD03_LEDGER_RESET goes to the first ledger contributor, as
-# RUN_ALL.R does on a full pass. pre_analysis_diagnostics.R writes
-# headline_figures.csv, which paper_tables.R reads.
+# The stages, in the order of RUN_ALL.R. `pre` is code that the stage's process
+# runs before the script. TD03_LEDGER_RESET makes 03a start the ledger again, as
+# RUN_ALL.R does, and 05 runs every block.
 SYN_STAGES <- list(
-  list(id = "02",       script = "02fte_experience.R"),
   list(id = "03a",      script = "03a_design_audit.R", pre = "TD03_LEDGER_RESET <- TRUE; "),
   list(id = "03b",      script = "03b_fee_descriptives.R"),
-  list(id = "03c",      script = "03c_experience_units.R",
-       pre = if (SYNTH_FULL) "" else "DML_FAST <- TRUE; DML_REPS <- 1L; DML_FOLDS <- 2L; "),
-  list(id = "04",       script = "04_place_time_fees.R"),
   list(id = "master",   script = "MASTER_training_y.R"),
-  # The employer checks' bootstrap draws 1000 replicates in the published run.
-  list(id = "employer_checks",  script = "employer_profile_checks.R",
-       pre = paste0('source("00_contract.R"); panel <- td_frame(context = "employer_checks"); ',
-                    if (SYNTH_FULL) "" else "BOOT_R <- 49L; ")),
+  list(id = "employer_checks",  script = "employer_profile_checks.R"),
   list(id = "05",       script = "05_mechanisms.R", pre = 'Sys.setenv(RR_BLOCKS = "all"); '),
-  list(id = "pre_analysis", script = "pre_analysis_diagnostics.R"),
   list(id = "robust",   script = "robust_30_49.R"),
-  # couple_clustering checks its roster against fixed real-data counts unless
-  # R8_ROSTER is set; here it is set from 03a's own roster, so the check
-  # still tests that both scripts draw the same roster.
-  list(id = "couple_clustering", script = "couple_clustering.R",
-       pre = paste0(if (SYNTH_FULL) "" else "R8_B <- 49L; ",
-                    '.ev <- readRDS(file.path("handoff", "ev.rds")); ',
-                    "R8_ROSTER <- c(persons = length(unique(.ev$person_id)), ",
-                    "treated = length(unique(.ev$person_id[.ev$treated == 1])), ",
-                    "rows = nrow(.ev)); rm(.ev); ")),
   list(id = "06",       script = "06_inference.R"),
   # 07: second births, hours, job stage, leave and Table 1.
   list(id = "07",       script = "07_channels.R"),
@@ -197,18 +163,12 @@ SYN_STAGES <- list(
   # synthetic data, so the two numbers this stage reads from it stay blank.
   list(id = "identification", script = "identification_checks.R"),
   list(id = "net_participation", script = "net_participation_checks.R"),
-  # screen_audit.R writes screen_audit_sa.csv, which paper_tables.R reads for
-  # the screen comparison in the appendix.
-  list(id = "screen",   script = "screen_audit.R"),
-  # The figures and tables run as RUN_ALL.R's post-pass runs them, which is
-  # the run that leaves the final versions in real mode.
-  list(id = "figures",  script = "RUN_FIGURES_PAPER.R", pre = 'source("00_contract.R"); '),
+  list(id = "figures",  script = "RUN_FIGURES_PAPER.R"),
   list(id = "tables",   script = "paper_tables.R"))
 
-# Bootstrap sizes. The published runs use 199 or more replicates. A synthetic
-# run only has to exercise the code, so every bootstrap (employer_checks, 05,
-# couple_clustering, 06 and 07, which falls back on RR_BOOT_B) uses 49 unless
-# SYNTH_FULL=1. For 05, 06 and 07 a value already in the environment wins.
+# Bootstrap sizes. The published runs use 199 or more replicates. A synthetic run
+# only has to exercise the code, so 05, 06, 07 and net_participation, which draws as
+# many as 07 did, use 49 unless SYNTH_FULL=1. A value already in the environment wins.
 if (!SYNTH_FULL)
   for (.v in c("REV_BOOT_B", "RR_BOOT_B"))
     if (!nzchar(Sys.getenv(.v))) do.call(Sys.setenv, stats::setNames(list("49"), .v))

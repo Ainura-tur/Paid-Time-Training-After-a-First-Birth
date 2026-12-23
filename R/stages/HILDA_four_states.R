@@ -1,7 +1,8 @@
-# Companion for Motherhood_training_v10. Source from the replication package's R/ folder.
-# The functions below read the event roster in memory and return aggregate estimates.
-# For the paper's estimator source sa_common_weights.R before calling estimate_v10().
-# The function never alters the project registry, the panel, or manuscript inputs.
+# HILDA_four_states.R: estimate_v10(), the estimates for the four training groups
+# (paid time only, own time only, both, neither). four_states.R calls it. The
+# functions read the event roster in memory and return aggregate estimates. They
+# need sa_common_weights.R, and they never alter the registry, the panel or the
+# files that the paper reads.
 
 estimate_v10 <- function(ev, out, mode, tol = 1e-7) {
   stopifnot(mode %in% c("synthetic", "real"), length(mode) == 1L,
@@ -219,11 +220,11 @@ estimate_v10 <- function(ev, out, mode, tol = 1e-7) {
   if (mode=="real") {
     if (flow$roster != 68361 || flow$employed != 57271 || flow$people != 10902 ||
         flow$parents != 2708 || flow$skipped != 8 || flow$event_n != 55121)
-      warning("Roster or fitted sample differs from v10. Reconcile before use.")
+      warning("The event roster or the fitted sample differs from the paper's.")
     if (abs(ref$g$post["est"]+.0976)>.000051 ||
         abs(fitted$contrast$g$post["est"]+.0931)>.000051 ||
         max(abs(pooled$estimate[1:3]-c(-.0941,-.0028,-.0160)))>.000051)
-      warning("One or more estimates differ from rounded v10 values. Review sample and specification.")
+      warning("One or more estimates differ from the paper's.")
   }
   if (!dir.exists(out) && !dir.create(out, recursive=TRUE)) stop("Cannot create output directory.")
   for (name in names(estimates)) {
@@ -248,7 +249,7 @@ estimate_v10 <- function(ev, out, mode, tol = 1e-7) {
       z <- pp[pp$outcome==states[i], ]
       plot(0,0,type="n",xlim=c(-8,8),ylim=limits,bty="n",xaxt="n",
            xlab="Years from first birth",ylab="Percentage points",
-           main=c("Paid time only","Own time only","Both schedules","Neither schedule")[i])
+           main=c("Paid time only","Own time only","Both","Neither")[i])
       axis(1,at=seq(-8,8,2))
       abline(h=0,col="#A0B1BF"); abline(v=-.5,lty=3,col="#8195A3")
       segments(z$k,100*z$lo,z$k,100*z$hi,col="#578F9E",lwd=1.6)

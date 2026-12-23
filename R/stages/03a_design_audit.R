@@ -1,16 +1,13 @@
 # =====================================================================
 # 03a_design_audit.R is part one of the blind design audit: designs T0b, T1,
-# T2, T4 to T7, T9 and T12. Run alone, it logs standard errors, minimum
-# detectable effects and a verdict for each design, and writes the point
-# estimates to BLIND_training_estimates.rds.
+# T2, T4 to T7, T9 and T12. It logs the standard error, the smallest detectable
+# effect and a verdict for each design, and writes the point estimates to
+# BLIND_training_estimates.rds, so that the designs were chosen before any
+# estimate was seen.
 # =====================================================================
 
 TD03_MODULE <- "03a_design_audit.R"
-# 03_logging.R is sourced UNCONDITIONALLY and BEFORE the guard, so the
-# transcript is named for the module producing the output rather than
-# for whichever module happened to trigger the prelude. In a warm
-# session the guard below skips 03_common.R, and when the logging lived
-# inside it that skip took the log name with it.
+# 03_logging.R comes first, so that the log carries this module's name.
 source("03_logging.R")
 if (!isTRUE(get0(".TD03_COMMON_DONE", ifnotfound = FALSE))) {
   source("03_common.R")
@@ -28,11 +25,9 @@ pn_begin("03a_design_audit.R", build_tag = attr(panel, "build_tag"))
 
 # =====================================================================
 # T0b. COMPLETE-CASE RATES BY GROUP, BEFORE ANY DESIGN RUNS
-# The F1 diagnostic measures missingness separately for childless men, fathers,
-# never-mothers and mothers, and mothers are highest on nearly every variable:
-# tenure_employer 29.5% against 14.5% for never-mothers, precarious_score 37.5%
-# against 19%, hourly_wage_clean 36% against 19%, training_paid_time_obs 22.5%
-# against 8%.
+# Missing data differ by group: they are most common for mothers on nearly every
+# variable, so the rates are printed for childless men, fathers, never-mothers
+# and mothers.
 .g4_src <- if ("group_ever_life" %in% names(panel)) "group_ever_life" else
   if ("group_ever" %in% names(panel) &&
       all(tapply(as.character(panel$group_ever), panel$person_id,
@@ -53,15 +48,13 @@ if (exists("panel") && all(c("female", "ever_parent") %in% names(panel))) {
                             ifelse(female == 0 & .ep_life == 0, "childless men",
                                    ifelse(female == 0 & .ep_life == 1, "fathers",
                                           ifelse(female == 1 & .ep_life == 0, "never-mothers", "mothers")))))
-  # the gated course count where the panel has it, so this table
-  # describes the column T5b estimates on. The ungated one is complete by
-  # construction, which is why the manuscript flagged its zero.
+  # the gated course count where the panel has it, which is the column that T5b
+  # uses; the ungated one is complete by construction.
   .crs_t0b <- if ("total_courses_z" %in% names(panel)) "total_courses_z" else
     "total_courses"
   .vars <- intersect(c("hourly_wage_clean", "training_paid_time_obs",
                        "jttpewt_obs", .crs_t0b,
                        "total_training_hours_z", "tenure_employer",
-                       "precarious_score", "housework_hours",
                        "experience_years", "educ_years"), names(panel))
   if (length(.vars) && any(!is.na(.g4))) {
     cat("\n--- T0b. Missingness by group (%) ---\n")
@@ -75,9 +68,7 @@ if (exists("panel") && all(c("female", "ever_parent") %in% names(panel))) {
       if (exists("DIR_DESIGNS")) DIR_DESIGNS else NA_character_
     if (is.na(.t0b_dir)) {
       cat("  *** T0b_missingness_by_group.csv NOT WRITTEN: neither OUTDIR\n",
-          "      nor DIR_DESIGNS is set, so there is nowhere to put it.\n",
-          "      paper_tables.R will fall back to the manuscript's typed\n",
-          "      values, which are on the OLD grouping.\n", sep = "")
+          "      nor DIR_DESIGNS is set, so there is nowhere to put it.\n", sep = "")
     } else {
       .t0b_out <- file.path(.t0b_dir, "T0b_missingness_by_group.csv")
       .ok <- tryCatch({ utils::write.csv(.tab, .t0b_out, row.names = FALSE)
@@ -98,9 +89,8 @@ if (exists("panel") && all(c("female", "ever_parent") %in% names(panel))) {
           "      estimate conditioning on it, and prefer one that does not.\n",
           sep = "")
     # A variable at 0% in EVERY group is usually never-NA by
-    # CONSTRUCTION rather than fully observed. experience_years is the
-    # case in point: the Mincer proxy fills it wherever ehtjb is missing,
-    # so its 0% conceals the 5.2%/4.4% proxy split.
+    # construction rather than fully observed: the loader fills
+    # experience_years, for example, wherever the survey item is missing.
     .zero <- .tab$variable[apply(.num, 1,
                                  function(z) all(z < 0.05, na.rm = TRUE))]
     if (length(.zero)) {
@@ -129,7 +119,7 @@ nonemp_zero <- ev %>% filter(employed == 0) %>%
             # measured: among the non-employed who WERE asked
             rate_obs = if ("jttpewt_obs" %in% names(ev))
               round(mean(jttpewt_obs, na.rm = TRUE), 3) else NA_real_,
-            # what the unconditional arm below actually reads, with the
+            # what the unconditional estimate below reads, with the
             # never-asked imputed to zero
             rate_any = round(mean(jttpewt_any, na.rm = TRUE), 3))
 cat("Among the non-employed:\n"); print(as.data.frame(nonemp_zero), row.names = FALSE)
@@ -138,20 +128,20 @@ if (!is.na(nonemp_zero$rate_obs)) {
   .n_imputed <- nonemp_zero$n - round(nonemp_zero$n * nonemp_zero$pct_asked / 100)
   cat(sprintf(paste0("rate_obs is MEASURED on the %.1f%% who were asked; ",
                      "rate_any imputes\nzero to the other %s and is what ",
-                     "the unconditional arm below reads.\nThe gap between ",
+                     "the unconditional estimate below reads.\nThe gap between ",
                      "them is the imputation, not behaviour.\n"),
               nonemp_zero$pct_asked, format(.n_imputed, big.mark = ",")))
   if (nonemp_zero$rate_obs > 0.01) {
     cat(sprintf(paste0("THE ZERO IS NOT A TRUE ZERO. A non-employed ",
-                       "person-wave that WAS asked\nreports employer-funded ",
+                       "person-wave that WAS asked\nreports paid-time ",
                        "training %.1f%% of the time, so the unconditional\n",
-                       "arm is understated by roughly %s person-waves. ",
+                       "estimate is understated by roughly %s person-waves. ",
                        "Report the direction\nas well as the existence of ",
                        "the imputation.\n"),
                 100 * nonemp_zero$rate_obs,
                 format(round(.n_imputed * nonemp_zero$rate_obs),
                        big.mark = ",")))
-    note(paste0("T1: the unconditional arm imputes zero to ",
+    note(paste0("T1: the unconditional estimate imputes zero to ",
                 format(.n_imputed, big.mark = ","), " non-employed ",
                 "person-waves that were never asked, while those that WERE ",
                 "asked report ", sprintf("%.3f", nonemp_zero$rate_obs),
@@ -165,14 +155,14 @@ if (!is.na(nonemp_zero$rate_obs)) {
   }
 } else {
   cat("jttpewt_obs is absent, so whether the zero is true or imputed is\n")
-  cat("UNTESTED here. Rebuild on the v21.6 loader or later.\n")
+  cat("UNTESTED here.\n")
 }
 if (!is.null(.tg) && !is.null(.tg$structural_zero_note))
   cat("\nLoader's declaration:\n", strwrap(.tg$structural_zero_note,
                                            width = 72, prefix = "  "),
       sep = "\n")
 
-# The unconditional arm WANTS the imputed zero: dropping it rebuilds the
+# The unconditional estimate WANTS the imputed zero: dropping it rebuilds the
 # employed-only sample, which is the comparison T1 exists to make. That
 # is a declaration, so it is made to the guard rather than left implicit.
 assert_training_gate(c("jttpewt_any", "jttpeot_any"),
@@ -204,7 +194,7 @@ for (out in c("jttpewt_any", "jttpeot_any", "any_training")) {
   report(paste0("T1_", out, "_employed"), paste(out, "employed only"),
          m2, "post_f", "pp", bm, bmf)
 
-  # --- AGE FIXED EFFECTS, THE SAME ARM WITH ONE MORE ABSORPTION --------
+  # --- THE SAME ESTIMATE WITH AGE FIXED EFFECTS --------------------------
   if ("age" %in% names(d_emp)) {
     m3 <- fixest::feols(
       stats::as.formula(paste0(out, " ~ post + post_f | ", fe_block("age"))),
@@ -220,20 +210,17 @@ for (out in c("jttpewt_any", "jttpeot_any", "any_training")) {
       cat(sprintf(paste0("  [%s] age absorbed: %+.4f against %+.4f",
                          " without (%+.4f).\n"), out, .e3, .e2, .e3 - .e2))
     cat("  A move here is age composition, not parenthood.\n")
-    if (isTRUE(get0("TD_SCREEN_ON", ifnotfound = FALSE)))
-      cat("  The two are entangled by the screen, which cuts on age minus\n",
-          "  experience.\n", sep = "")
     rm(.e2, .e3)
   } else {
-    cat(sprintf("  [T1_%s] no `age` column, so the age-absorbed arm is skipped.\n",
+    cat(sprintf("  [T1_%s] no `age` column, so the estimate with age effects is skipped.\n",
                 out))
   }
 }
 
-# ---- Paper numbers: A.5, who leaves the wage sample while still working ----
+# ---- Paper numbers: B.3, who leaves the wage sample while still working ----
 .need <- c("is_self_employed", "fy_business_income_nonzero", "fy_wages")
 if (!all(.need %in% names(panel)))
-  stop("A.5 paper numbers need ", paste(setdiff(.need, names(panel)), collapse = ", "),
+  stop("the numbers of Online Appendix B.3 need ", paste(setdiff(.need, names(panel)), collapse = ", "),
        " in the frame.", call. = FALSE)
 .mo <- ev %>% filter(treated == 1, female == 1, employed == 1)
 pn_register("selfemp_mothers_pre", mean(.mo$is_self_employed[.mo$k < 0] == 1, na.rm = TRUE),
@@ -265,26 +252,25 @@ drop_unc <- raw_gap_drop(ev, "jttpewt_any")
 drop_emp <- raw_gap_drop(ev %>% filter(employed == 1), "jttpewt_any")
 emp_margin <- drop_unc - drop_emp
 
-cat("\nRaw women-minus-men change in employer-funded training, k = -1 to 0:\n")
+cat("\nRaw women-minus-men change in paid-time training, k = -1 to 0:\n")
 cat(sprintf("  unconditional            : %+.4f\n", drop_unc))
 cat(sprintf("  employed only            : %+.4f\n", drop_emp))
 cat(sprintf("  difference, the employment margin: %+.4f\n", emp_margin))
-cat(sprintf("  manuscript headline      : %s\n",
+cat(sprintf("  manuscript estimate      : %s\n",
             if (is.finite(MS_HEADLINE)) sprintf("%+.4f", MS_HEADLINE) else "not registered yet"))
-# The share is taken against the UNCONDITIONAL RAW DROP, not against the
-# manuscript headline (R21).
+# The share is taken against the unconditional raw drop, not against the paper's
+# main estimate.
 if (!is.na(emp_margin) && !is.na(drop_unc) && drop_unc != 0)
   cat(sprintf("  employment margin as a share of the unconditional drop: %.0f%%\n",
               100 * emp_margin / drop_unc))
 if (!is.na(drop_unc) && is.finite(MS_HEADLINE) && MS_HEADLINE != 0) {
-  cat(sprintf("  raw unconditional drop against the headline: %+.4f vs %+.4f",
+  cat(sprintf("  raw unconditional drop against the main estimate: %+.4f vs %+.4f",
               drop_unc, MS_HEADLINE))
   cat(sprintf("  (%.0f%% of it)\n", 100 * drop_unc / MS_HEADLINE))
   cat("  The raw two-period change does not reproduce the published\n")
   cat("  coefficient and is not meant to: one is a difference in means, the\n")
   cat("  other an interaction-weighted estimate over all horizons. Quote\n")
-  cat("  the margin as a share of the raw drop and keep the reproduction\n")
-  cat("  question with G3, where the published specification is re-run.\n")
+  cat("  the margin as a share of the raw drop.\n")
 }
 
 # The same reconciliation over k = -1 to +1. The twelve-month reference
@@ -305,15 +291,12 @@ if (!is.na(emp_margin2) && !is.na(drop_unc2) && drop_unc2 != 0)
   cat(sprintf("  employment margin as a share of the two-wave fall: %.0f%%\n",
               100 * emp_margin2 / drop_unc2))
 
-cat("\nIf the headline is the unconditional path, that share of it is the\n")
-cat("employment fall rather than a training decision, and the experience\n")
-cat("path has already counted it. Name the estimand in the text, and if\n")
-cat("the independence claim in the discussion is to stand, report the\n")
-cat("employed-only version there.\n")
+cat("\nIn the unconditional path, that share is the fall in employment rather\n")
+cat("than a change in training among the employed. Name the estimand in the\n")
+cat("text.\n")
 note(sprintf(paste("T1: name the estimand. The employment margin is %+.3f of the",
                    "%+.3f unconditional drop at the birth wave (%.0f%%) and",
-                   "%.0f%% over the two-wave window. Report employed-only",
-                   "where the independence claim is made."),
+                   "%.0f%% over the two-wave window."),
              emp_margin, drop_unc,
              100 * emp_margin / drop_unc,
              100 * emp_margin2 / drop_unc2))
@@ -337,7 +320,7 @@ if (length(leave_col)) {
   m_att <- fixest::feols(stats::as.formula(paste0("jttpewt_any ~ post + post_f | ", fe_block())),
                          data = d_att, cluster = ~person_id,
                          notes = FALSE, warn = FALSE)
-  report("T1_attached", "employer-funded, employed or on parental leave",
+  report("T1_attached", "paid-time, employed or on parental leave",
          m_att, "post_f", "pp", bm_pewt, bm_f_pewt, status = "PREFERRED")
   cat("  Compare against the two rows above. If this sits close to the\n")
   cat("  employed-only version, the composition change at the birth wave is\n")
@@ -379,7 +362,7 @@ prof <- ev %>%
   arrange(k) %>%
   mutate(gap = round(rate_1 - rate_0, 4),
          d_gap = round(gap - lag(gap), 4))
-cat("Employer-funded training rate by event time (employed only):\n")
+cat("Paid-time training rate by event time (employed only):\n")
 print(as.data.frame(prof %>% mutate(across(c(rate_0, rate_1), ~round(.x, 4)))),
       row.names = FALSE)
 write.csv(prof, file.path(OUTDIR, "T2_profile_by_event_time.csv"),
@@ -411,7 +394,7 @@ if (!is.na(d0) && !is.na(d1) && sign(d0) == sign(d1) && (d0 + d1) != 0) {
 
 # Never-treated placebo, in calendar time. It should be flat. If it moves,
 # some of the raw event-time movement above is the survey rather than the
-# birth (R4).
+# birth.
 nt_rate <- ev %>%
   filter(treated == 0, employed == 1, !is.na(jttpewt_any)) %>%
   group_by(wave, female) %>%
@@ -419,7 +402,7 @@ nt_rate <- ev %>%
 nt_wide <- nt_rate %>%
   select(wave, female, nt) %>%
   pivot_wider(names_from = female, values_from = nt, names_prefix = "female_")
-cat("\nNever-treated employer-funded training rate by wave:\n")
+cat("\nNever-treated paid-time training rate by wave:\n")
 print(as.data.frame(nt_wide %>% mutate(across(-wave, ~round(.x, 3)))),
       row.names = FALSE)
 if ("female_1" %in% names(nt_wide)) {
@@ -432,7 +415,7 @@ if ("female_1" %in% names(nt_wide)) {
                    error = function(e) NA_real_)
   cat(sprintf("Linear drift: women %+.4f per wave, men %+.4f per wave.\n", sl, sl_m))
   
-  # J8. THE SAME DRIFT WITHOUT THE REFRESHER WAVE.
+  # THE SAME DRIFT WITHOUT THE REFRESHER WAVE.
   .nt_pre <- nt_wide[nt_wide$wave < STUDY_ITEM_BREAK_WAVE, , drop = FALSE]
   if (nrow(.nt_pre) >= 4) {
     .sl_f2 <- tryCatch(unname(stats::coef(stats::lm(female_1 ~ wave,
@@ -462,7 +445,7 @@ if ("female_1" %in% names(nt_wide)) {
   rm(.nt_pre)
   # -------------------------------------------------------------------
   # THE DRIFT IS SEX-SPECIFIC, AND COMMON WAVE FIXED EFFECTS DO NOT
-  # ABSORB IT (R10)
+  # ABSORB IT
   # -------------------------------------------------------------------
   if (is.finite(sl) && is.finite(sl_m)) {
     dd <- sl - sl_m
@@ -477,14 +460,11 @@ if ("female_1" %in% names(nt_wide)) {
       m_last  <- nt_wide$female_0[which.max(nt_wide$wave)]
       f_first <- nt_wide$female_1[which.min(nt_wide$wave)]
       f_last  <- nt_wide$female_1[which.max(nt_wide$wave)]
-      # Named so they cannot collide with anything at top level (F12).
-      # Revision 2 bound dm and df here and then bound dm to a function and
-      # df to an absolute miss inside T8.
       move_m <- m_last - m_first; move_f <- f_last - f_first
       move_ratio <- if (abs(move_f) > 0) abs(move_m) / abs(move_f) else NA_real_
       cat(sprintf("End to end: men %+.3f, women %+.3f, ratio %.2f.\n",
                   move_m, move_f, move_ratio))
-      # Three bands, not two (R17). A single threshold turns a continuous
+      # Three bands, not two. A single threshold turns a continuous
       # ratio into a categorical verdict, and on a ratio near the cut the
       # verdict flips on the third decimal of a mean. The middle band says
       # the test cannot discriminate rather than picking a side.
@@ -505,7 +485,7 @@ if ("female_1" %in% names(nt_wide)) {
       cat("  Either way wave^female removes the differential, so no estimate\n",
           " below turns on the answer.\n")
       
-      # The decisive test, which the ratio above is only a proxy for (R18).
+      # The decisive test, which the ratio above is only a proxy for.
       # Composition can only move a series by changing WHO is in it.
       n_all <- dplyr::n_distinct(ev$wave)
       bal_ids <- ev %>% count(person_id) %>% filter(n == n_all) %>%
@@ -521,7 +501,7 @@ if ("female_1" %in% names(nt_wide)) {
       cat("drift here cannot be attrition.\n")
       
       # Fitted at PERSON-WAVE level with clustered errors, not as a slope
-      # through thirteen wave means (R19).
+      # through thirteen wave means.
       drift_fit <- function(d) {
         if (dplyr::n_distinct(d$person_id) < 50) return(c(est = NA, se = NA))
         # The interaction is built as a column rather than left to formula
@@ -551,7 +531,7 @@ if ("female_1" %in% names(nt_wide)) {
         z_ful <- abs(ff["est"]) / ff["se"]
         z_bal <- abs(bb["est"]) / bb["se"]
         # T2c cites this drift as the reason for its correction, so it needs
-        # to know whether the drift is established (R20).
+        # to know whether the drift is established.
         .drift_z   <<- unname(z_ful)
         .drift_est <<- unname(ff["est"])
         .drift_se  <<- unname(ff["se"])
@@ -626,7 +606,7 @@ cat("Compare gap_adj with gap above. Where they differ, the difference is\n")
 cat("calendar drift, and the adjusted series is the one to show.\n")
 
 # ---------------------------------------------------------------------
-# T2b. THE TWO CLOCKS (R1)
+# T2b. THE TWO CLOCKS
 # ---------------------------------------------------------------------
 ev_shift <- ev %>%
   mutate(k_shift = ifelse(treated == 1, k + 1L, NA_integer_),
@@ -635,11 +615,11 @@ ev_shift <- ev %>%
 d <- ev_shift %>% filter(employed == 1, !is.na(jttpewt_any))
 m_nat <- fixest::feols(stats::as.formula(paste0("jttpewt_any ~ post + post_f | ", fe_block())),
                        data = d, cluster = ~person_id, notes = FALSE, warn = FALSE)
-report("T2_clock_natural", "employer-funded, natural clock", m_nat,
+report("T2_clock_natural", "paid-time, natural clock", m_nat,
        "post_f", "pp", bm_pewt, bm_f_pewt)
 m_shf <- fixest::feols(stats::as.formula(paste0("jttpewt_any ~ post_shift + post_shift_f | ", fe_block())),
                        data = d, cluster = ~person_id, notes = FALSE, warn = FALSE)
-report("T2_clock_shifted", "employer-funded, clock shifted one wave",
+report("T2_clock_shifted", "paid-time, clock shifted one wave",
        m_shf, "post_shift_f", "pp", bm_pewt, bm_f_pewt)
 
 # The comparison of the two coefficients IS the diagnostic, so blinding
@@ -664,23 +644,21 @@ if (RELEASE_CLOCK) {
                 100 * SHIFT_MATERIAL))
     cat("  twelve-month reference window is doing real work, and the birth\n")
     cat("  cannot be placed inside or outside it without the interview\n")
-    cat("  month. Extract hhhqivw and proceed with Block H.\n")
-    note("T2: shifted clock materially larger. Extract hhhqivw, run Block H.")
+    cat("  month.\n")
+    note("T2: the shifted clock is materially larger; the interview month is needed.")
   } else {
     cat(sprintf("  VERDICT: the shifted clock is not more than %.0f%% larger.\n",
                 100 * SHIFT_MATERIAL))
     cat("  The reference window is not driving the birth-wave coefficient.\n")
-    cat("  Close the concern in a footnote and skip Block H entirely.\n")
-    note("T2: shifted clock not materially larger. Skip Block H; footnote the bound.")
+    note("T2: the shifted clock is not materially larger; report the bound.")
   }
 }
 
-cat("\nThis is a bound, not a fix. Dating the birth within the reference\n")
-cat("window needs the interview month, which the loader does not read;\n")
-cat("see the interview_date keyword set in 01_discovery_extended.R.\n")
+cat("\nThis is a bound. 05 dates the birth within the reference window, with the\n")
+cat("quarter of the birth and the interview date.\n")
 
 # ---------------------------------------------------------------------
-# T2c. WHAT THE SEX-BY-WAVE TERM CHANGES (R10)
+# T2c. WHAT THE SEX-BY-WAVE TERM CHANGES
 # ---------------------------------------------------------------------
 cat("\n--- T2c. The sex-specific calendar trend ---\n")
 m_common <- fixest::feols(jttpewt_any ~ post + post_f | person_id + wave,
@@ -695,16 +673,14 @@ est_of_m <- function(m, term) tryCatch(
 b_common <- est_of_m(m_common, "post_f")
 b_sexwv  <- est_of_m(m_sexwv,  "post_f")
 # Taken from fixest's own coefficient table, the same source report() reads.
-# stats::se() does not exist, so the first version of this block silently
-# returned NA and printed "SE NA" and a NA precision cost (R11).
 se_of <- function(m, term) tryCatch(
   unname(fixest::coeftable(m)[term, "Std. Error"]),
   error = function(e) NA_real_)
 se_common <- se_of(m_common, "post_f")
 se_sexwv  <- se_of(m_sexwv,  "post_f")
-report("T2c_fe_common", "employer-funded, common wave FE", m_common,
+report("T2c_fe_common", "paid-time, common wave FE", m_common,
        "post_f", "pp", bm_pewt, bm_f_pewt, status = "diagnostic")
-report("T2c_fe_sex_wave", "employer-funded, sex-by-wave FE", m_sexwv,
+report("T2c_fe_sex_wave", "paid-time, sex-by-wave FE", m_sexwv,
        "post_f", "pp", bm_pewt, bm_f_pewt, status = "PREFERRED")
 if (is.finite(b_common) && is.finite(b_sexwv) && b_common != 0) {
   mv <- (b_sexwv - b_common) / abs(b_common)
@@ -719,7 +695,7 @@ if (is.finite(b_common) && is.finite(b_sexwv) && b_common != 0) {
                 100 * FE_MOVE_MATERIAL))
     # Whether the move can be ATTRIBUTED to a sex-specific drift is a
     # separate question from whether it is large, and the drift block
-    # answers it (R20). Naming a mechanism the data has not established
+    # answers it. Naming a mechanism the data has not established
     # is the failure this script exists to prevent.
     if (is.finite(.drift_z) && .drift_z >= stats::qnorm(1 - ALPHA / 2)) {
       cat(sprintf("  The never-treated differential drift is %+.5f (SE %.5f),\n",
@@ -756,10 +732,8 @@ if (is.finite(b_common) && is.finite(b_sexwv) && b_common != 0) {
     cat(sprintf("  VERDICT: the move is under the pre-set %.0f%%, so the drift\n",
                 100 * FE_MOVE_MATERIAL))
     cat("  does not carry the coefficient. Keep the corrected specification\n")
-    cat("  anyway, since it costs almost nothing, and report the comparison\n")
-    cat("  in a footnote as the answer to the placebo objection.\n")
-    note(paste("T2c: the sex-by-wave term leaves post_f essentially unchanged.",
-               "Keep it and footnote the comparison."))
+    cat("  anyway, since it costs almost nothing.\n")
+    note("T2c: the sex-by-wave term leaves post_f essentially unchanged.")
   }
   if (is.finite(se_common) && is.finite(se_sexwv) && se_common > 0) {
     cat(sprintf(paste("  The same precision cost, about %.2fx, applies to every",
@@ -771,9 +745,7 @@ if (is.finite(b_common) && is.finite(b_sexwv) && b_common != 0) {
     cat("  which block each row used.\n")
   }
   # The word "predicts" requires a drift to predict from, so the sign
-  # sentence is gated on the same test the attribution above is gated on
-  # (F7). Revision 2 printed it unconditionally, three lines after
-  # declining to attribute the move to the drift at all.
+  # sentence is gated on the same test as the attribution above.
   drift_established <- is.finite(.drift_z) &&
     .drift_z >= stats::qnorm(1 - ALPHA / 2)
   if (drift_established) {
@@ -796,18 +768,13 @@ if (is.finite(b_common) && is.finite(b_sexwv) && b_common != 0) {
 # =====================================================================
 cat("\n--- T4. Full-time returners ---\n")
 
-# Three definitions of full-time are in play across these scripts and they
-# are not the same: the loader builds fulltime from HILDA's esdtl status
-# code, the fallback here is an hours threshold, and the FTE weight in 02
-# divides by FT_HOURS = 38. Which one is in force is printed rather than
-# left to be inferred (F12).
+# The loader builds fulltime from HILDA's esdtl status code. The fallback here is
+# an hours threshold, and the log says which one is in force.
 if (!"fulltime" %in% names(ev)) {
   ev$fulltime <- ifelse(is.na(ev$hours_worked_clean), NA_real_,
                         as.numeric(ev$hours_worked_clean >= 35))
   cat("fulltime absent from the panel; built here as hours_worked_clean >= 35.\n")
-  cat("  That is NOT the loader's definition (esdtl status code) and not the\n")
-  cat("  FTE weight's reference week (FT_HOURS = 38). Reconcile before\n")
-  cat("  quoting T4 beside anything from 02.\n")
+  cat("  That is NOT the loader's definition (esdtl status code).\n")
   note("T4: fulltime was built from a 35-hour threshold here, not the loader's esdtl rule. Reconcile the definition.")
 } else {
   cat("fulltime taken from the panel (loader definition, esdtl status code).\n")
@@ -830,7 +797,7 @@ for (nm in c("any", "all")) {
                       person_id %in% ids | treated == 0)
   m <- fixest::feols(stats::as.formula(paste0("jttpewt_any ~ post + post_f | ", fe_block())),
                      data = d4, cluster = ~person_id, notes = FALSE, warn = FALSE)
-  report(paste0("T4_", nm), paste("employer-funded, full-time returners", nm),
+  report(paste0("T4_", nm), paste("paid-time, full-time returners", nm),
          m, "post_f", "pp", bm_pewt, bm_f_pewt,
          status = if (nm == "any") "PREFERRED" else "secondary")
 }
@@ -838,7 +805,7 @@ cat("If the coefficient survives here the part-time composition story is\n")
 cat("NARROWED, not closed: both rules select on full-time status AFTER the\n")
 cat("birth, which is selection on an outcome. Report the 'any' rule, which\n")
 cat("retains enough mothers to be informative, mention the strict rule only\n")
-cat("as a direction-of-travel check (R6), and read T4c below beside both.\n")
+cat("as a check of direction, and read T4c below beside both.\n")
 note("T4: report the 'any' returner rule; the strict rule is too thin to carry a null.")
 note(paste("T4: both returner rules select on POST-birth full-time status.",
            "Cite T4c, which restricts on pre-birth status, beside them."))
@@ -862,18 +829,18 @@ if ("fulltime" %in% names(ev)) {
     cat("  Too few mothers to carry a null. If the coefficient is\n")
     cat("  insignificant here, read the MDE before calling it one: a\n")
     cat("  pre-birth restriction on a three-wave window is a small\n")
-    cat("  subsample and an underpowered arm is not evidence of absence.\n")
-    note("T4c: fewer than 100 mothers; the arm cannot carry a null on its own.")
+    cat("  subsample and an underpowered estimate is not evidence of absence.\n")
+    note("T4c: fewer than 100 mothers; the estimate cannot carry a null on its own.")
   }
   d4c <- ev %>% filter(employed == 1, !is.na(jttpewt_any),
                        person_id %in% pre_ft | treated == 0)
   m4c <- fixest::feols(
     stats::as.formula(paste0("jttpewt_any ~ post + post_f | ", fe_block())),
     data = d4c, cluster = ~person_id, notes = FALSE, warn = FALSE)
-  report("T4c_pre_birth_ft", "employer-funded, full time BEFORE the birth",
+  report("T4c_pre_birth_ft", "paid-time, full time BEFORE the birth",
          m4c, "post_f", "pp", bm_pewt, bm_f_pewt, status = "secondary (post-hoc)")
   cat("  T4c restricts on a PRE-treatment value, so it is conditioning and\n")
-  cat("  not selection. It is the arm to cite when the hours alternative is\n")
+  cat("  not selection. It is the estimate to cite when the hours alternative is\n")
   cat("  raised. It was designated post-hoc; say so.\n")
   
   cat(sprintf(paste0("  Mothers: T4c %s vs T4_any %s. The pre-birth rule KEEPS\n",
@@ -885,9 +852,8 @@ if ("fulltime" %in% names(ev)) {
                      big.mark = ",")))
 } else {
   cat("\n  T4c SKIPPED: `fulltime` is not on the event frame, so the\n")
-  cat("  pre-birth restriction cannot be built. Section 9.3 then rests on\n")
-  cat("  T4 alone, which selects on POST-birth status. State that limit\n")
-  cat("  rather than letting T4 stand as though it closed the question.\n")
+  cat("  pre-birth restriction cannot be built, which leaves T4 alone, and T4\n")
+  cat("  selects on POST-birth status.\n")
   note("T4c: fulltime absent; the hours alternative is narrowed but not answered.")
 }
 
@@ -915,8 +881,7 @@ if (any(c("total_courses_z", "total_courses") %in% names(ev))) {
     if ("training_module_asked" %in% names(ev))
       .cz[is.na(ev$training_module_asked) | ev$training_module_asked != 1] <- NA_real_
     cat("NOTE: total_courses_z is absent, so T5b gated total_courses here.\n",
-        "  A trainee who gave no count still reads 0. Rebuild on loader\n",
-        "  v21.48 for the loader's rule.\n", sep = "")
+        "  A trainee who gave no count still reads 0.\n", sep = "")
   }
   ev$courses_z <- .cz
   cat(sprintf(paste("  courses: observed on %s person-waves after the module",
@@ -957,9 +922,7 @@ if (all(c("any_training", "total_training_hours") %in% names(ev))) {
     ev$train_hours_z <- ifelse(!is.na(ev$any_training) & ev$any_training == 0,
                                0, ev$total_training_hours)
     cat("NOTE: total_training_hours_z is absent, so T5 rebuilt it locally\n",
-        "  and its zeros include never-asked person-waves, which inherits\n",
-        "  the T1 imputation. Rebuild on the v21.9 loader for measured\n",
-        "  zeros only.\n", sep = "")
+        "  and its zeros include never-asked person-waves.\n", sep = "")
   }
   cov_gain <- ev %>% filter(employed == 1) %>%
     summarise(n = n(),
@@ -981,7 +944,7 @@ if (all(c("any_training", "total_training_hours") %in% names(ev))) {
          m_unc, "post_f", "hours", status = "PREFERRED")
   
   # The conditional-on-training version is dropped rather than footnoted
-  # (R5). It is selected on the outcome AND uninformative; its MDE is
+  #. It is selected on the outcome AND uninformative; its MDE is
   # printed as the reason, and the estimate is not reported.
   d5b <- ev %>% filter(employed == 1, !is.na(total_training_hours),
                        total_training_hours > 0)
@@ -1032,7 +995,7 @@ if ("partner_id" %in% names(ev)) {
     # NOT absorb a sex-specific calendar path: the two partners sit on
     # opposite sides of the couple-wave mean, so a drift that moves women
     # relative to men survives it and lands in post_f, which is exactly the
-    # coefficient of interest here (R10).
+    # coefficient of interest here.
     fe_t6 <- if (FE_SEX_WAVE) "couple_id^wave + wave^female" else
       "couple_id^wave + female"
     m6 <- fixest::feols(stats::as.formula(paste0(
@@ -1056,7 +1019,7 @@ if ("partner_id" %in% names(ev)) {
     s2 <- report("T6_couple_sep", "same, separate couple and wave FE", m6b,
                  "post_f", "pp", bm_pewt, bm_f_pewt, status = "secondary")
     if (!is.null(s1) && !is.null(s2) && !is.na(s1) && !is.na(s2)) {
-      # Labelled as the COMBINED change (R15). This line used to call the
+      # Labelled as the COMBINED change. This line used to call the
       # whole ratio the cost of the interaction, which the decomposition
       # immediately below then contradicted. The combined figure is worth
       # printing because it is what a reader comparing the two reported
@@ -1065,7 +1028,7 @@ if ("partner_id" %in% names(ev)) {
                   s1, s2, s1 / s2))
       cat("  The interacted version guarantees each partner is compared with\n")
       cat("  the other in the same wave, so household shocks difference out.\n")
-      # The conclusion is COMPUTED, not asserted (R24).
+      # The conclusion is COMPUTED, not asserted.
       if (!is.null(s3) && !is.na(s3)) {
         cat(sprintf("  decomposed: couple-by-wave costs %.2fx holding the\n",
                     s1 / s3))
@@ -1101,7 +1064,7 @@ if ("partner_id" %in% names(ev)) {
 }
 
 # =====================================================================
-# T7. ANTICIPATION  (R7)
+# T7. ANTICIPATION 
 # =====================================================================
 cat("\n--- T7. Anticipation ---\n")
 
@@ -1129,7 +1092,7 @@ if (length(cand)) {
   cat("in T7_indicator_coverage.csv.\n")
 }
 
-# J3. The coding is determined by the loader rather than asserted here.
+# The coding is determined by the loader rather than asserted here.
 # It picks the (event, flag) code pair that maximises the share of events
 # carrying exactly one quarter flag, and returned event code 2 and flag
 # code 1 in all thirteen waves, with 90 to 98 per cent single-flagged.
@@ -1153,10 +1116,7 @@ if ("had_pregnancy_this_wave" %in% names(ev)) {
   birth_src <- "event_pregnancy == 2 (loader-determined code)"
 } else {
   stop("T7: neither had_pregnancy_this_wave nor event_pregnancy is on the ",
-       "panel. The two pre-v17 fallbacks were removed in v21.8 because ",
-       "compat_panel_check() stops on a panel carrying either, so they ",
-       "were unreachable; see COMPAT_DEPRECATED for their names. Rebuild ",
-       "on the v21.6 loader or later.", call. = FALSE)
+       "panel. Rebuild it with 01_build_panel.R.", call. = FALSE)
 }
 
 if (!is.na(birth_src)) {
@@ -1182,8 +1142,7 @@ if (!is.na(birth_src)) {
               100 * mean(d7$expecting[d7$female == 0], na.rm = TRUE)))
   cat("  Both rates are on the employed estimation sample, not on the raw\n")
   cat("  cross-tabulation above, which is over all person-waves. The two\n")
-  cat("  differ and appearing next to each other invites reading one as a\n")
-  cat("  check on the other (R21).\n")
+  cat("  differ, and one is not a check on the other.\n")
   # lebth is the BIRTH item and exists in all 13 waves of the release; leprg,
   # which the loader reads, is the PREGNANCY item with a twelve-month window.
   lebth_col <- intersect(c("had_child_this_wave", "event_child",
@@ -1234,7 +1193,7 @@ if (!is.na(birth_src)) {
       note(sprintf(paste("Cohort check: %.1f%% of never-treated men report a birth",
                          "against %.1f%% of never-treated women. ever_parent is",
                          "likely missing non-resident fathers, which contaminates",
-                         "the male comparison group in both 02 and 03."), pm, pf))
+                         "the male comparison group."), pm, pf))
     else
       note(sprintf(paste("Cohort check: never-treated birth reports are %.1f%%",
                          "male against %.1f%% female, so the ever_parent rule",
@@ -1245,9 +1204,7 @@ if (!is.na(birth_src)) {
     filter(treated == 1, k >= -3, k <= 2) %>%
     group_by(k, female) %>%
     # n_obs and n_lead are the denominators the two percentages are actually
-    # taken over (F10). Revision 2 printed n = n() beside rates computed
-    # with na.rm = TRUE, so the counts and the rates could not be multiplied
-    # together, which is the fault R21 fixes elsewhere.
+    # taken over; n counts all rows.
     summarise(n = n(),
               n_obs = sum(!is.na(preg_rep)),
               pct_preg_rep = round(100 * mean(preg_rep, na.rm = TRUE), 1),
@@ -1308,11 +1265,6 @@ if (!is.na(birth_src)) {
         cat("  noisier version of it, and the noise is one-directional.\n")
       }
       note("T7: leprg is the PREGNANCY item and fires at k = -1 and k = 0. Report the contemporaneous pre-birth indicator; the lead adds women who were not yet pregnant.")
-      # J4: this note recommended the loader rename the two columns and add
-      # lebth. All three are done, so the note is a record rather than a
-      # request. Left in the log because a reader of an archived run needs
-      # to know which side of the change it was made on.
-      note("Loader: DONE at v17. event_pregnancy and event_child are separate columns, had_pregnancy_this_wave and had_child_this_wave are derived from them, and the quarter items for both are read and reconciled.")
     } else if (!is.na(pk) && pk == 0L) {
       cat("The item fires only in the birth wave, so it dates the birth and\n")
       cat("the lead is the anticipation regressor.\n")
@@ -1395,18 +1347,18 @@ if (!is.na(birth_src)) {
       notes = FALSE, warn = FALSE)
     report("T7_expecting_gap", "lead of the birth report, women less men",
            m7, "expecting_f", "pp", bm_pewt, bm_f_pewt, status = "secondary")
-    # The lead arm's sample is smaller AND the loss is not random (R23).
+    # The lead estimate's sample is smaller AND the loss is not random.
     n_contemp <- tryCatch(stats::nobs(m7p), error = function(e) NA_integer_)
     n_lead    <- tryCatch(stats::nobs(m7),  error = function(e) NA_integer_)
     if (is.finite(n_contemp) && is.finite(n_lead) && n_contemp > 0) {
-      cat(sprintf(paste("\n  The lead arm loses %s of %s person-waves (%.0f%%)",
-                        "relative to the\n  contemporaneous arm."),
+      cat(sprintf(paste("\n  The lead estimate loses %s of %s person-waves (%.0f%%)",
+                        "relative to the\n  contemporaneous one."),
                   format(n_contemp - n_lead, big.mark = ","),
                   format(n_contemp, big.mark = ","),
                   100 * (n_contemp - n_lead) / n_contemp))
       cat(" The lead is undefined at a person's final\n")
       cat("  observed wave, so the loss falls on attriters and is not random.\n")
-      note(sprintf(paste("T7: the lead arm drops %.0f%% of the sample,",
+      note(sprintf(paste("T7: the lead estimate drops %.0f%% of the sample,",
                          "non-randomly, on top of pooling first and later",
                          "pregnancies. Prefer the contemporaneous indicator."),
                    100 * (n_contemp - n_lead) / n_contemp))
@@ -1421,38 +1373,10 @@ if (!is.na(birth_src)) {
     cat("\nThe leprgq* quarter items are not in the panel. With them the\n")
     cat("event could be placed within the twelve-month reference window\n")
     cat("directly, which would separate anticipation from a straddling\n")
-    cat("reference period rather than bounding the two together. Add them\n")
-    cat("to the loader's variable map alongside leprg if T7 is to carry\n")
-    cat("weight in the paper.\n")
-    note("T7: add leprgq* to the loader's variable map to date the event within the reference window. NOTE this was done at v19; if the pattern above found nothing, the panel predates it.")
+    cat("reference period rather than bounding the two together.\n")
+    note("T7: the quarter items (leprgq*) are not on this panel, so the event cannot be dated within the reference window.")
   } else {
     cat("\nQuarter items present:", paste(qtr, collapse = ", "), "\n")
-  }
-} else {
-  # Fallback to the fertility module, with the coding corrected. Kept only
-  # so the script runs against an older panel build.
-  preg_var <- intersect(c("self_or_partner_pregnant", "currently_pregnant"),
-                        names(ev))
-  if (length(preg_var)) {
-    pv <- preg_var[1]
-    cat("No life-event pregnancy item; falling back to", pv,
-        "which is a module-wave item.\n")
-    # Module items exist in waves 15, 19 and 23 only; assert_module_waves()
-    # checks that.
-    assert_module_waves(ev, pv, context = "T7 module fallback",
-                        allow_span = TRUE)
-    d7 <- ev %>%
-      mutate(preg = as.integer(!is.na(.data[[pv]]) & .data[[pv]] == 1)) %>%
-      filter(employed == 1, !is.na(jttpewt_any))
-    print(as.data.frame(
-      d7 %>% filter(treated == 1, female == 1, k >= -3, k <= 1) %>%
-        group_by(k) %>% summarise(n = n(),
-                                  pct_pregnant = round(100 * mean(preg), 1),
-                                  .groups = "drop")), row.names = FALSE)
-    cat("Treat any profile from this indicator as uninterpretable until its\n")
-    cat("wave coverage and its coding have both been checked.\n")
-  } else {
-    cat("No usable indicator; T7 skipped.\n")
   }
 }
 
@@ -1461,7 +1385,7 @@ if (!is.na(birth_src)) {
 # =====================================================================
 cat("\n--- T9. Substitution into formal study ---\n")
 
-# J5. full_time_student_yes first: it is the loader's 0/1 indicator, and the
+# full_time_student_yes first: it is the loader's 0/1 indicator, and the
 # raw full_time_student is a 1/2 questionnaire code that the == 1 test below
 # happens to read correctly.
 STUDY_DO_NOT_USE <- c("enrolled_in_course", "enrolled_in_course_yes",
@@ -1474,7 +1398,7 @@ study_col <- setdiff(study_col, STUDY_DO_NOT_USE)
 if (length(study_col)) {
   sc <- study_col[1]
   assert_not_entrant_only(sc, context = "T9 study outcome", data = panel)
-  # J6. Wave 24 carries a sample refresher, so a study series running
+  # Wave 24 carries a sample refresher, so a study series running
   # through it compares two samples. This is an event study with person
   # and wave fixed effects, which absorb a common composition shift, so
   # the span is declared rather than the wave dropped.
@@ -1530,7 +1454,7 @@ if (length(study_col)) {
   report("T9_study_vs_training", "mother x post x study, against training",
          m9b, "post_f_s", "pp", bm_study, status = "PREFERRED")
 
-  # --- STUDY AGAINST EMPLOYER-FINANCED, NOT AGAINST BOTH CHANNELS -----
+  # --- STUDY AGAINST PAID-TIME TRAINING, NOT AGAINST BOTH CHANNELS ----
   long9 <- long9 %>%
     mutate(ch_own       = as.integer(channel == "own_time"),
            ch_study     = as.integer(channel == "study"),
@@ -1544,10 +1468,10 @@ if (length(study_col)) {
                        data = long9, cluster = ~person_id,
                        notes = FALSE, warn = FALSE)
   report("T9_study_vs_employer",
-         "mother x post x study, against employer-financed",
+         "mother x post x study, against paid-time",
          m9c, "post_f_study", "pp", bm_pewt, status = "post-hoc")
   report("T9_owntime_vs_employer",
-         "mother x post x own-time, against employer-financed",
+         "mother x post x own-time, against paid-time",
          m9c, "post_f_own", "pp", bm_pewt, status = "post-hoc")
   .c9 <- tryCatch(fixest::coeftable(m9c), error = function(e) NULL)
   if (!is.null(.c9) && all(c("post_f", "post_f_study", "post_f_own")
@@ -1559,25 +1483,16 @@ if (length(study_col)) {
                 .c9["post_f", "Estimate"] + .c9["post_f_study", "Estimate"]))
     cat("  The three levels are what the pooled model constrained. Compare\n")
     cat("  the study level against T9_study_gap, which fits it alone: they\n")
-    cat("  answer different questions and only one belongs in the abstract.\n")
+    cat("  answer different questions.\n")
     rm(.c9)
   }
   cat("  A POSITIVE coefficient here is substitution: mothers move into\n")
-  cat("  study as they move out of employer-funded training, and the\n")
+  cat("  study as they move out of paid-time training, and the\n")
   cat("  training fall overstates the fall in skill investment. A zero or\n")
-  cat("  negative coefficient closes the objection and should be reported\n")
-  cat("  in the text, because a referee will raise it whether or not the\n")
-  cat("  paper does.\n")
-  note("T9: report the study-substitution result either way; it is the obvious objection to the training section.")
+  cat("  negative coefficient is no sign of it.\n")
 } else {
-  cat("No study-enrolment indicator in the panel, so the substitution\n")
-  cat("objection cannot be answered. The release carries edcqen, edccenr,\n")
-  cat("edfts, caeft and caept in all 13 waves, so this clears the\n")
-  cat("event-time coverage bar. Of the additive changes on the list this\n")
-  cat("is the one that can change a claim rather than sharpen it: if\n")
-  cat("mothers substitute study for employer training, the section is\n")
-  cat("measuring a channel switch and not a reduction in investment.\n")
-  note("T9: extract a current-study indicator (edcqen or edfts). Until then the substitution objection to the training section is unanswered.")
+  cat("No study-enrolment indicator in the panel, so T9 is skipped.\n")
+  note("T9 skipped: the panel has no study-enrolment indicator.")
 }
 
 
@@ -1595,11 +1510,6 @@ if (!exists("ev") || !all(.t12_need %in% names(ev))) {
   } else {
     .miss <- setdiff(.t12_need, names(ev))
     cat("  Reason: missing columns:", paste(.miss, collapse = ", "), "\n")
-    if (any(c("union_member", "public_sector") %in% .miss))
-      cat("  NOTE: these two are in the loader's slim-panel select but NOT in\n",
-          "  training_vars, so a frame built from hilda_panel_data_training.rds\n",
-          "  will never have them. Use the slim panel, or add them to\n",
-          "  training_vars and rebuild.\n", sep = "")
     rm(.miss)
   }
 } else {
@@ -1697,7 +1607,7 @@ if (!exists("ev") || !all(.t12_need %in% names(ev))) {
   
   # ---------------------------------------------------------------------
   # 3. THE LEVELS.
-  cat("\n  Employer-financed training rate, by compression and sex:\n")
+  cat("\n  Paid-time training rate, by compression and sex:\n")
   .t12_lev <- .d12 %>%
     dplyr::group_by(female, pub_pre, uni_pre) %>%
     summarise(n = dplyr::n(),
@@ -1752,32 +1662,24 @@ if (!exists("ev") || !all(.t12_need %in% names(ev))) {
       cat(sprintf("  [skip] T12_%s: fit failed.\n", .sp)); next
     }
     report(paste0("T12_", .sp, "_interaction"),
-           paste("employer-financed withdrawal,", .sp, "interaction"),
+           paste("paid-time withdrawal,", .sp, "interaction"),
            .m, .term, "pp", bm_pewt, bm_f_pewt,
            status = "descriptive (post-hoc)")
   }
   
-  # THE GRADING IS THE RESULT HERE, and it was expected before the fit.
-  # T1 gives -0.116 on 54,202 with SE 0.0156. A split at roughly a sixth of
-  # the sample scales the thin arm's SE by about sqrt(6), their difference
-  # by more, and the MDE lands near the size of the whole effect. Read the
-  # MDE printed above against the effect it is being asked to split.
-  cat("\n  READ THE MDE AGAINST THE EFFECT, NOT AGAINST ZERO. The quantity\n")
-  cat("  being split is -0.116. An interaction MDE of the same order means\n")
-  cat("  the design can detect only a heterogeneity as large as the whole\n")
-  cat("  effect: 'zero in one arm and double in the other' is detectable,\n")
-  cat("  anything gentler is not. On this project's own convention that is\n")
-  cat("  a bound, and the precedent is explicit: the conditional-on-training\n")
-  cat("  dosage regression was DROPPED rather than reported as a null\n")
-  cat("  because its MDE of 21.1 exceeded its base of 17.9.\n")
-  cat("\n  WHAT TO TAKE FROM T12. The LEVELS above, as evidence for the\n")
-  cat("  regime Section 3.2 assumes. The interaction is reported with its\n")
-  cat("  MDE and licenses a bound, not a heterogeneity claim, and the\n")
-  cat("  public-sector arm would not separate compression from parental\n")
-  cat("  leave entitlement even if it were powered.\n")
+  # Read the smallest detectable effect against the effect that is being split.
+  cat("\n  READ THE MDE AGAINST THE EFFECT, NOT AGAINST ZERO. An interaction\n")
+  cat("  whose MDE is close to the whole effect can detect only a difference\n")
+  cat("  as large as that effect, such as zero in one group and double in the\n")
+  cat("  other. Anything smaller goes undetected, so the row is a bound and\n")
+  cat("  not evidence that the groups are alike.\n")
+  cat("\n  WHAT TO TAKE FROM T12. The LEVELS above, as evidence for the wage\n")
+  cat("  compression that the model assumes (Online Appendix A.1). The\n")
+  cat("  public-sector row would not separate compression from parental leave\n")
+  cat("  entitlement even if it were precise.\n")
   
-  note(paste("T12: the compression LEVEL is well powered and tests the",
-              "Acemoglu-Pischke premise Section 3.2 assumes. The birth-response",
+  note(paste("T12: the compression LEVEL is precise and tests the premise of",
+              "Acemoglu and Pischke that the model assumes. The birth-response",
               "interaction is not; report it as a bound against its MDE."))
   
   # Archive the levels.
@@ -1788,7 +1690,7 @@ if (!exists("ev") || !all(.t12_need %in% names(ev))) {
                    file.path(DIR_DESIGNS, "T12_compression_gaps.csv"),
                    row.names = FALSE)
   cat(sprintf(paste0("  wrote T12_compression_gaps.csv (%d row(s)). These carry",
-                     " the four\n  percentages the Section 3.2 footnote quotes:",
+                     " the four\n  percentages that Online Appendix A.1 gives:",
                      " %s.\n"),
               nrow(.t12_gaps),
               paste(sprintf("%.1f/%.1f", .t12_gaps$rate_yes_pct,

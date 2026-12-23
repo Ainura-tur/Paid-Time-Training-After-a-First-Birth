@@ -22,9 +22,8 @@ SA_SCHEMES <- c("pooled", "average", "minimum")
 #
 # m$coefficients holds the cohort-level coefficients; coef(m) holds fixest's
 # aggregated path. The cell count is the number of estimation rows carrying
-# each sunab dummy, which is how fixest's aggregate() weights them (05's
-# rr_es() and CS's .sunab_agg_vcov() use the same rule). vcov(m) is the
-# cohort-level covariance. A fit with vcov = "iid", as the bootstrap uses, is
+# each sunab dummy, which is how fixest's aggregate() weights them. vcov(m) is
+# the cohort-level covariance. A fit with vcov = "iid", as the bootstrap uses, is
 # fine: pass need_V = FALSE and V is not read.
 # -----------------------------------------------------------------------------
 sa_cells <- function(m, need_V = TRUE, check = TRUE, tol = 1e-8) {
@@ -54,7 +53,7 @@ sa_cells <- function(m, need_V = TRUE, check = TRUE, tol = 1e-8) {
     V <- V[cn[sel], cn[sel], drop = FALSE]
   }
   if (check) {
-    # fixest's own path, rebuilt from the cells with each arm's own weights.
+    # fixest's own path, rebuilt from the cells with each group's own weights.
     ag <- stats::coef(m)
     if (!any(grepl(":cohort::", names(ag), fixed = TRUE))) {
       ak  <- suppressWarnings(as.numeric(sub(".*::(-?[0-9]+)$", "\\1", names(ag))))
@@ -82,13 +81,13 @@ sa_cells <- function(m, need_V = TRUE, check = TRUE, tol = 1e-8) {
 #   k, g, V        the gap path and its covariance (rt is k, for 05's helpers)
 #   path           data.frame(event_time, gap, se), the shape gap() returns
 #   post           c(est, se): the common-weight post-birth average
-#   post_w, post_m each arm on the common weights (their difference is post)
-#   separate       list(post = c(est, se), path): each arm on its own weights
-#                  over its own cells, then differenced; the old estimator
+#   post_w, post_m each group on the common weights (their difference is post)
+#   separate       list(post = c(est, se), path): each group on its own weights
+#                  over its own cells, then differenced
 #   composition    separate post less common post
-#   support        share of each arm's weight outside common support
-#   weights        the cells, with both arms' counts and the common weights
-# Standard errors add the two arms' variances, the paper's convention for
+#   support        share of each group's weight outside common support
+#   weights        the cells, with both groups' counts and the common weights
+# Standard errors add the two groups' variances, the paper's convention for
 # disjoint persons; the couple block bootstrap supplies the covariance.
 # -----------------------------------------------------------------------------
 sa_common_gap <- function(cw, cm, scheme = "pooled", post_from = 0, k_range = NULL) {
@@ -101,7 +100,7 @@ sa_common_gap <- function(cw, cm, scheme = "pooled", post_from = 0, k_range = NU
   }
   both <- inner_join(fw, fm, by = c("g", "k"), suffix = c("_w", "_m"))
   both <- both[order(both$k, both$g), , drop = FALSE]
-  if (!nrow(both)) stop("sa_common_gap(): the two arms share no cohort-by-event cell.")
+  if (!nrow(both)) stop("sa_common_gap(): the two groups share no cohort-by-event cell.")
 
   # Mass of each common cell, and the per-horizon and post-average weights.
   both <- both %>% group_by(k) %>%
@@ -119,7 +118,7 @@ sa_common_gap <- function(cw, cm, scheme = "pooled", post_from = 0, k_range = NU
   } else mass * post / sum(mass[post])
   both$w_post <- w_post
 
-  # Linear combinations over each arm's own coefficient vector.
+  # Linear combinations over each group's own coefficient vector.
   ks <- sort(unique(both$k))
   Aw <- matrix(0, length(ks), nrow(fw), dimnames = list(ks, fw$term))
   Am <- matrix(0, length(ks), nrow(fm), dimnames = list(ks, fm$term))
@@ -140,7 +139,7 @@ sa_common_gap <- function(cw, cm, scheme = "pooled", post_from = 0, k_range = NU
   V  <- if (haveV) Aw %*% Vw %*% t(Aw) + Am %*% Vm %*% t(Am) else NULL
   post_se <- if (haveV) sqrt(drop(t(aw) %*% Vw %*% aw) + drop(t(am) %*% Vm %*% am)) else NA_real_
 
-  # The old estimator: each arm on its own weights over all its own cells.
+  # Each group on its own weights over all its own cells.
   own <- function(f, Vf) {
     p  <- f$k >= post_from
     a  <- stats::setNames(ifelse(p, f$n, 0) / sum(f$n[p]), f$term)
@@ -196,7 +195,7 @@ sa_schemes <- function(cw, cm, post_from = 0, k_range = NULL) {
     stringsAsFactors = FALSE)
 }
 
-# A gap path in the shape of .event_vcov()'s output, and a zero arm to pair it
+# A gap path in the shape of .event_vcov()'s output, and a zero group to pair it
 # with, so .wage_path_tests(vw, vm) and .rv_gap_path(vw, vm) take the common-
 # weight gap without being rewritten: vw - 0 is the gap, V + 0 its covariance.
 sa_as_arm   <- function(gp, binned = FALSE) list(k = gp$k, b = gp$g, V = gp$V, binned = binned)
@@ -208,7 +207,7 @@ sa_zero_arm <- function(k) list(k = k, b = rep(0, length(k)),
 #   Rscript sa_common_weights.R
 # Simulated panel; the true effect is -0.10 for mothers and 0 for fathers in
 # every cohort, and mothers' post-birth person-waves thin more in early
-# cohorts, so the two arms' weights differ as on the employed frame.
+# cohorts, so the two groups' weights differ as on the employed frame.
 # =============================================================================
 if (sys.nframe() == 0L) {
   suppressPackageStartupMessages(library(fixest))

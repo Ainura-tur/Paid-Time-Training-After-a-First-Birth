@@ -175,7 +175,7 @@ local({
   }
   if (!is.finite(there)) { there <- pn_value("v7.unc.sa.est"); src <- "07's v7.unc.sa.est" }
   if (is.finite(there)) {
-    cat(sprintf("  %s: the headline Sun-Abraham average is %+.4f in %s, %+.4f here\n",
+    cat(sprintf("  %s: the main Sun-Abraham average is %+.4f in %s, %+.4f here\n",
                 if (abs(there - hl[["est"]]) < 5e-4) "REPRODUCED" else "*** NOT REPRODUCED",
                 there, src, hl[["est"]]))
   } else cat("  neither cs_post_period_att.csv nor 07's keys found; reproduction not checked\n")

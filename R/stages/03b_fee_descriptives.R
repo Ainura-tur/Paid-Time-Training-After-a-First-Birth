@@ -5,11 +5,7 @@
 # =====================================================================
 
 TD03_MODULE <- "03b_fee_descriptives.R"
-# 03_logging.R is sourced UNCONDITIONALLY and BEFORE the guard, so the
-# transcript is named for the module producing the output rather than
-# for whichever module happened to trigger the prelude. In a warm
-# session the guard below skips 03_common.R, and when the logging lived
-# inside it that skip took the log name with it.
+# 03_logging.R comes first, so that the log carries this module's name.
 source("03_logging.R")
 if (!isTRUE(get0(".TD03_COMMON_DONE", ifnotfound = FALSE))) {
   source("03_common.R")
@@ -20,19 +16,16 @@ if (!isTRUE(get0(".TD03_COMMON_DONE", ifnotfound = FALSE))) {
 }
 
 # =====================================================================
-# T3. FUNDING-SOURCE TRIPLE DIFFERENCE
+# T3. TRIPLE DIFFERENCE, PAID-TIME LESS OWN-TIME TRAINING
 # Stack the two outcomes so that each person contributes two rows per wave.
 # person_id^source fixed effects remove each person's propensity to train
 # through each channel, so the identifying variation is the change in the
-# WITHIN-PERSON GAP between employer-funded and own-time training, differenced
+# WITHIN-PERSON GAP between paid-time and own-time training, differenced
 # against fathers.
 # =====================================================================
-cat("\n--- T3. Funding-source triple difference ---\n")
+cat("\n--- T3. Triple difference, paid-time less own-time training ---\n")
 
-# age IS CARRIED THROUGH. transmute() keeps only what it names, so the
-# age-absorbed arm below would have found no `age` column and skipped itself
-# with a message that reads like a missing panel column rather than a dropped
-# one.
+# age is carried through for the age-absorbed version below.
 long <- bind_rows(
   ev %>% transmute(person_id, wave, k, treated, female, employed, post,
                    age = if ("age" %in% names(ev)) age else NA_real_,
@@ -51,7 +44,7 @@ cat(sprintf("Stacked cell: %s person-wave-sources, %s persons\n",
             format(dplyr::n_distinct(long$person_id), big.mark = ",")))
 
 # The sex-by-wave path has to be absorbed here as well, and by source,
-# because the two outcomes drift differently in calendar time (R10). With
+# because the two outcomes drift differently in calendar time. With
 # wave^source^female in the block, post_f_e is identified off event timing
 # within a sex-by-wave-by-source cell.
 fe_ddd <- if (FE_SEX_WAVE) "person_id^source + wave^source^female" else
@@ -66,14 +59,13 @@ report("T3_ddd_post_f", "mother x post, common across sources", m_ddd,
        "post_f", "pp", bm_peot, bm_f_peot, status = "secondary")
 
 # A version that also drops any wave-specific shock common to a person. post_e
-# IS RETAINED (F4). person_id^wave absorbs post and post_f, both of which are
+# IS RETAINED. person_id^wave absorbs post and post_f, both of which are
 # constant within a person-wave, and it also absorbs wave^female because female
 # is time-invariant, so the sex-by-wave path is removed here without naming it.
 # post_e = post x employer is NOT absorbed: it varies across the two source
-# rows of a person-wave. Revision 2 dropped it, which constrained fathers'
-# post-birth change in the employer-minus-own gap to zero and left post_f_e as
-# a mothers-only difference in differences rather than the triple difference
-# the plain version estimates.
+# rows of a person-wave. Without it, post_f_e would be a mothers-only difference
+# in differences rather than the triple difference that the plain version
+# estimates.
 m_ddd2 <- fixest::feols(y ~ post_e + post_f_e | person_id^wave + source^wave +
                           person_id^source, data = long, cluster = ~person_id,
                         notes = FALSE, warn = FALSE)
@@ -89,7 +81,7 @@ s_sat3 <- report("T3_ddd_sat_sexwave",
                  "saturated, sex-specific source x wave restored", m_ddd3,
                  "post_f_e", "pp", bm_pewt, bm_f_pewt, status = "post-hoc")
 
-# --- AND THE SAME ARM WITH AGE ABSORBED -------------------------------
+# --- THE SAME ESTIMATE WITH AGE EFFECTS --------------------------------
 .bp_e <- if (exists("base_f"))      base_f[1]      else NA_real_
 .bp_o <- if (exists("base_f_peot")) base_f_peot[1] else NA_real_
 if (is.finite(.bp_e) && is.finite(.bp_o) && .bp_o > 0) {
@@ -137,11 +129,8 @@ if (.pois_ok) {
     report("T3_ddd_poisson", "proportional triple difference, Poisson",
            m_ddd_p, "post_f_e", "log pt", NA_real_, NA_real_,
            status = "post-hoc")
-    # stats::nobs, NOT fixest::nobs, WHICH IS NOT A FUNCTION. The call
-    # errored, tryCatch returned NA, the retained-fraction line printed "NA
-    # of 112,618" and the separation guard below compared NA and never
-    # fired. It needed to: the fit retained 11,012 rows, under a tenth of
-    # the stack, which is exactly the case the guard exists to announce.
+    # A Poisson fit drops every group without variation, so the share of rows it
+    # keeps is part of the result.
     .np <- tryCatch(as.integer(stats::nobs(m_ddd_p)),
                     error = function(e)
                       tryCatch(as.integer(m_ddd_p$nobs),
@@ -183,7 +172,7 @@ if ("age" %in% names(long) && !all(is.na(long$age))) {
                 .e4, .e3b, .e4 - .e3b))
   rm(.e4, .e3b)
 } else {
-  cat("  no `age` column on the stack, so the age-absorbed arm is skipped.\n")
+  cat("  no `age` column on the stack, so the estimate with age effects is skipped.\n")
 }
 if (!is.null(s_sat) && !is.null(s_sat3) && !is.na(s_sat) && !is.na(s_sat3)) {
   .e2 <- tryCatch(unname(fixest::coeftable(m_ddd2)["post_f_e", "Estimate"]),
@@ -193,10 +182,9 @@ if (!is.null(s_sat) && !is.null(s_sat3) && !is.na(s_sat) && !is.na(s_sat3)) {
   cat(sprintf(paste0("  post_f_e: %+.4f with source^wave, %+.4f with",
                      " wave^source^female (%+.4f).\n"),
               .e2, .e3, .e3 - .e2))
-  cat("  Read the move against the plain model's -0.0978. A shift toward it\n")
-  cat("  says the preferred estimate rested on the common-wave restriction,\n")
-  cat("  which is the assumption T2c rejects elsewhere on identification\n")
-  cat("  grounds. Precision is not the ground to choose on.\n")
+  cat("  Read the move against the plain model above. A shift toward it says\n")
+  cat("  that the saturated estimate rested on a source-by-wave path common\n")
+  cat("  to women and men.\n")
   rm(.e2, .e3)
 }
 if (!is.null(s_plain) && !is.null(s_sat) && !is.na(s_plain) && !is.na(s_sat)) {
@@ -227,7 +215,7 @@ if (length(thin))
 
 # =====================================================================
 # T3b. THE AIM CONTRAST, WHICH IS THE DIRECT TEST T3 PROXIES FOR
-# T3 above is a funding-source triple difference: employer-funded against
+# T3 above is a triple difference: paid-time training against
 # own-time, used as a PROXY for general against specific human capital on the
 # reasoning that an employer pays for what it can appropriate.
 if (exists("ev") && all(c("promotion_training_z", "maintenance_training_z")
@@ -295,18 +283,9 @@ if (exists("ev") && all(c("promotion_training_z", "maintenance_training_z")
   cat("  If they disagree, the unconditional one is the answer to a level\n")
   cat("  question and the conditional one to a composition question, and\n")
   cat("  they are answers to different questions rather than a conflict.\n")
-  cat("  T3's funding contrast is now a ROBUSTNESS CHECK on this, not a\n")
-  cat("  stand-in for it.\n")
   rm(.aim_pairs)
 } else if (exists("ev")) {
   cat("\n  [skip] T3b: the aim columns are not on this frame.\n")
-  cat("  They reach the TRAINING panel at loader v21.30. A panel built\n")
-  cat("  earlier has them on the slim panel and not here, which is the\n")
-  cat("  gap v21.30 closed: v21.29 derived and selected them and put them\n")
-  cat("  in no register, so the script that would test the hypothesis\n")
-  cat("  could not see them.\n")
-  cat(sprintf("  This panel's build_tag: %s. Rebuild on v21.30 or later.\n",
-              tryCatch(attr(panel, "build_tag"), error = function(e) "unknown")))
 }
 
 # =====================================================================
@@ -316,16 +295,6 @@ if (exists("ev") && all(c("promotion_training_z", "maintenance_training_z")
 if (exists("ev") && all(.fee_need %in% names(ev))) {
   cat("\n--- T3c. The fee margin: who contributed to the cost ---\n")
   .fee_min_cell <- 100L   # below this a cell is suppressed, not shown
-
-  # TD_NO_WRITE DOES NOT REACH THE CSVs THIS BLOCK WRITES, and on the fast path
-  # that is a mismatch worth naming rather than discovering later. v24.1
-  # suppresses the ledger, the decisions file and the sealed estimates so a
-  # partial run cannot overwrite a complete one.
-  if (exists("TD_NO_WRITE") && isTRUE(TD_NO_WRITE))
-    cat("  NOTE: TD_NO_WRITE is TRUE. This block still writes its own CSVs,\n",
-        "        so they will be newer than the preserved ledger. The ledger's\n",
-        "        T3c rows are from the last full pass; these tables are not.\n",
-        sep = "")
 
   # mother_ever is female AND treated. treated is person-level here, set
   # from the cohort variable, so this reproduces the loader's group_ever
@@ -339,7 +308,7 @@ if (exists("ev") && all(.fee_need %in% names(ev))) {
                     female == 1 & treated == 0 ~ "never_mothers",
                     TRUE                       ~ "mothers"))
 
-  # ---- the four groups, which is what C5 plots -----------------------
+  # ---- the four groups ------------------------------------------------
   .tr <- .fe_d %>% dplyr::filter(!is.na(any_training), any_training == 1,
                                  !is.na(training_self_funded))
   if (nrow(.tr)) {
@@ -385,12 +354,12 @@ if (exists("ev") && all(.fee_need %in% names(ev))) {
                          "incidence gives %.2f%%, which is %.0f%% of the gap.\n"),
                   .obs, .nm, .cf,
                   100 * (.cf - .nm) / max(.obs - .nm, 1e-9)))
-      cat("  A figure near 100 means C5 is the headline training result seen\n")
-      cat("  through a conditional denominator and is NOT a second margin.\n")
-      cat("  A figure near 0 means mothers genuinely meet fees more often.\n")
+      cat("  A figure near 100 means that the gap in the share follows from the\n")
+      cat("  fall in training itself, seen through a conditional denominator.\n")
+      cat("  A figure near 0 means that mothers meet fees more often.\n")
       note(sprintf(paste("T3c: denominator accounts for %.0f%% of the",
                          "mothers-against-never-mothers gap in the conditional",
-                         "fee share. Read C5 accordingly."),
+                         "fee share."),
                    100 * (.cf - .nm) / max(.obs - .nm, 1e-9)))
       rm(.cf)
     }
@@ -426,7 +395,7 @@ if (exists("ev") && all(.fee_need %in% names(ev))) {
     rm(.gate_lost)
     .hz$share <- round(.hz$share, 1)
     cat("\n  By horizon and sex. p_t is training incidence, p_s the gated\n")
-    cat("  fee column, share = p_s/p_t is what C5 and the v1 table plot.\n")
+    cat("  fee column, and share = p_s/p_t.\n")
     print(.hz, row.names = FALSE)
     write.csv(.hz, file.path(OUTDIR, "T3c_fee_by_horizon_decomposed.csv"),
               row.names = FALSE)
@@ -500,9 +469,8 @@ if (exists("ev") && all(.fee_need %in% names(ev))) {
              BM_PROP * .base_fee_f, status = "descriptive (post-hoc)")
     else cat("  [skip] T3c_prebirth: fit failed.\n")
 
-    # The same hash RUN_FIGURES_EDA.R uses, reproduced rather than
-    # imported so this file stays standalone. Persons, not person-waves,
-    # so a person's pre- and post-birth records never straddle the halves.
+    # Persons are split into two halves by a hash of their identifier, so that
+    # one person's records never fall in both.
     .h <- vapply(as.character(.pre$person_id), function(x)
       sum(utf8ToInt(x) * seq_along(utf8ToInt(x))) %% 2L, integer(1))
     .conf <- .pre[.h == 1L, , drop = FALSE]
@@ -520,7 +488,7 @@ if (exists("ev") && all(.fee_need %in% names(ev))) {
                BM_PROP * .base_fee_f, status = "confirmation (discovery-derived)")
         cat("  This is the only row in T3c estimated on data that did not\n")
         cat("  produce the specification. If the pre-birth gap is here, the\n")
-        cat("  fee difference precedes motherhood and the paper says so.\n")
+        cat("  fee difference precedes motherhood.\n")
       }
     } else cat("  [skip] T3c_prebirth_conf: confirmation half too thin.\n")
     rm(.h, .conf)
@@ -554,10 +522,9 @@ if (exists("ev") && all(.fee_need %in% names(ev))) {
                       .m3c4, "post_f", "pp", BM_PROP * .base_fee_z,
                       BM_PROP * .base_fee_z_f,
                       status = "diagnostic (power only)")
-      cat("  READ THE MDE, NOT THE COEFFICIENT. The loader's raw\n")
-      cat("  pre-against-post difference on this margin returned |t| 0.98\n")
-      cat("  with k = 0 excluded, so this design was specified already\n")
-      cat("  knowing its answer and the coefficient carries no evidential\n")
+      cat("  READ THE MDE, NOT THE COEFFICIENT. The loader's raw comparison\n")
+      cat("  of this item before and after the birth was seen before this\n")
+      cat("  design was written, so the coefficient carries no evidential\n")
       cat("  weight. Quote the MDE and the level rows; not this number.\n")
       if (!is.null(.se3c) && is.finite(.se3c) && is.finite(.base_fee_z_f))
         note(sprintf(paste("T3c: the fee dynamic has MDE %.4f against mothers'",
@@ -612,13 +579,6 @@ if (exists("ev") && all(.fee_need %in% names(ev))) {
   cat("\n  [skip] T3c: the fee columns are not on this frame.\n")
   cat(sprintf("  Missing: %s\n",
               paste(setdiff(.fee_need, names(ev)), collapse = ", ")))
-  cat("  training_self_funded has been derived since v18; its gated twin\n")
-  cat("  training_self_funded_z arrives at loader v21.43. A panel built\n")
-  cat("  earlier carries the ungated column alone, and the ungated column\n")
-  cat("  conditions on the outcome, so the level rows would answer a\n")
-  cat("  composition question while appearing to answer a level one.\n")
-  cat(sprintf("  This panel's build_tag: %s. Rebuild on v21.43 or later.\n",
-              tryCatch(attr(panel, "build_tag"), error = function(e) "unknown")))
 }
 rm(.fee_need)
 if (exists(".hz_lo")) rm(.hz_lo, .hz_hi)

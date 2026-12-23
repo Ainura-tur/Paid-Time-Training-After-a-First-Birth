@@ -34,7 +34,7 @@
 #     is compared with the change among same-sex never-treated workers employed
 #     in the same two waves. Mothers less fathers are averaged with pooled
 #     paired-parent weights over the cells that all four groups support. Beside
-#     it, the headline cohort-by-horizon coefficients are reaggregated on the
+#     it, the main cohort-by-horizon coefficients are reaggregated on the
 #     same cells and weights, which separates the employment restriction from
 #     the change in cells and weights.
 #  4. A bootstrap that resamples people with their full histories, within sex
@@ -164,8 +164,8 @@ local({
   if (mode == "real") {
     got <- c(fits$paid$g$post[["est"]], fits$contrast$g$post[["est"]], fits$own$g$post[["est"]])
     if (any(abs(got - c(-0.0976, -0.0931, -0.00447)) > c(5.1e-5, 5.1e-5, 5.1e-6)) || fits$paid$n != 55121)
-      warning("The refitted event studies differ from v10 (paid -0.0976, paid less own -0.0931, ",
-              "own -0.00447, n 55,121). Reconcile the roster before using these results.", call. = FALSE)
+      warning("The refitted event studies differ from the paper's (paid -0.0976, paid less own -0.0931, ",
+              "own -0.00447, n 55,121).", call. = FALSE)
   }
 
   # ------------------------------------------ person-by-wave matrices for the paired check
@@ -261,7 +261,7 @@ local({
     pf <- agg(cc, cc$d_f); pm <- agg(cc, cc$d_m)
     ca <- paired_cells(wp, asked_only = TRUE)
     pq <- agg(ca, ca$d_f - ca$d_m)
-    # The headline coefficients on the paired cells and weights.
+    # The main coefficients on the paired cells and weights.
     hc <- merge(cells[["1"]]$paid[c("g", "k", "est")], cells[["0"]]$paid[c("g", "k", "est")],
                 by = c("g", "k"), suffixes = c("_f", "_m"))
     rc <- merge(cc[c("g", "k", "mass", "support")], hc, by = c("g", "k"))
@@ -286,12 +286,12 @@ local({
 
   say("3. Paired check: point estimates ...")
   pt <- estimate_all(rep(1, P))
-  # The unit-weight replicate must reproduce the headline fit exactly.
+  # The unit-weight replicate must reproduce the main fit exactly.
   hk <- as.character(fits$paid$g$k)
   if (abs(pt$head_post - fits$paid$g$post[["est"]]) > 1e-9 ||
       max(abs(pt$head_path[hk] - fits$paid$g$g)) > 1e-9 ||
       abs(pt$own_post - fits$own$g$post[["est"]]) > 1e-9)
-    stop("The bootstrap estimator does not reproduce the headline fit.", call. = FALSE)
+    stop("The bootstrap estimator does not reproduce the main fit.", call. = FALSE)
   pcells <- pt$cells
   sup <- pcells[pcells$support, ]
   # The proportional contrast's SE with the pre-birth rates treated as known. The
@@ -300,12 +300,12 @@ local({
   se_p <- fits$paid$g$post[["se"]]; se_o <- fits$own$g$post[["se"]]; se_c <- fits$contrast$g$post[["se"]]
   cov_po <- (se_p^2 + se_o^2 - se_c^2) / 2
   prop_known_se <- sqrt(se_p^2 / pt$base_p^2 + se_o^2 / pt$base_o^2 - 2 * cov_po / (pt$base_p * pt$base_o))
-  # Share of the headline's post-birth weight that lies inside the paired support.
+  # Share of the main estimate's post-birth weight that lies inside the paired support.
   hw <- pt$hp$weights
   in_sup <- paste(hw$g, hw$k) %in% paste(sup$g, sup$k)
   head_share_in_support <- sum(hw$w_post[in_sup])
 
-  # ------------------------------------------ 2. who enters the headline fit
+  # ------------------------------------------ 2. who enters the main fit
   say("2. Audit of the fitted sample ...")
   key_d <- paste(d$person_id, d$wave)
   jr <- match(paste(pinfo$person_id, pinfo$cohort - 1), key_d)
@@ -604,7 +604,7 @@ local({
   reg("sel.support.cells.post", sum(sup$k >= 0), 0, note = "post-birth cells in the paired support")
   reg("sel.support.cohorts", length(unique(sup$g)), 0, note = "cohorts in the paired support")
   reg("sel.support.headline_share.pct", head_share_in_support, 0, 100,
-      note = "share of the headline post-birth weight inside the paired support")
+      note = "share of the main post-birth weight inside the paired support")
   reg("sel.paired.mothers.people", paired_people(1), 0, note = "mothers in a post-birth paired cell")
   reg("sel.paired.fathers.people", paired_people(0), 0, note = "fathers in a post-birth paired cell")
   reg("sel.paired.mothers.pw", sum(sup$nP_f[sup$k >= 0]), 0, note = "mother-horizon pairs after the birth")
@@ -661,7 +661,7 @@ local({
     say(sprintf("Post-birth average, %-27s %s (bootstrap SE %s) [%s, %s]", paste0(nm, ":"),
                 f2(r[["point"]]), s2(r[["boot_se"]]), f2(r[["lo"]]), f2(r[["hi"]])))
   }
-  say(sprintf("Paired support: %d post-birth cells in %d cohorts, holding %.0f%% of the headline's post-birth weight; %s mothers and %s fathers",
+  say(sprintf("Paired support: %d post-birth cells in %d cohorts, holding %.0f%% of the main estimate's post-birth weight; %s mothers and %s fathers",
               sum(sup$k >= 0), length(unique(sup$g)), 100 * head_share_in_support,
               format(paired_people(1), big.mark = ","), format(paired_people(0), big.mark = ",")))
   say(sprintf("Paired leads, joint p = %s", if (is.finite(lead_p)) sprintf("%.2f", lead_p) else "not computed"))
