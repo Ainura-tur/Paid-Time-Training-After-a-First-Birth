@@ -535,10 +535,9 @@ if ("female_1" %in% names(nt_wide)) {
         .drift_z   <<- unname(z_ful)
         .drift_est <<- unname(ff["est"])
         .drift_se  <<- unname(ff["se"])
-        # BOTH sides of the ratio have to be detectable. A denominator near
-        # zero makes the retained fraction arbitrarily large or small
-        # regardless of the numerator, which is how a synthetic test of this
-        # block produced -5673%.
+        # BOTH sides of the ratio have to be detectable: a denominator near zero
+        # makes the retained fraction arbitrarily large or small, whatever the
+        # numerator.
         if (z_ful < zcrit) {
           cat(sprintf("  The FULL-panel differential is %.1f standard errors from\n",
                       z_ful))
@@ -943,9 +942,8 @@ if (all(c("any_training", "total_training_hours") %in% names(ev))) {
   report("T5_hours_uncond", "training hours, structural zeros included",
          m_unc, "post_f", "hours", status = "PREFERRED")
   
-  # The conditional-on-training version is dropped rather than footnoted
-  #. It is selected on the outcome AND uninformative; its MDE is
-  # printed as the reason, and the estimate is not reported.
+  # The version for trainees only is selected on the outcome and uninformative.
+  # Its MDE is printed as the reason, and the estimate is not reported.
   d5b <- ev %>% filter(employed == 1, !is.na(total_training_hours),
                        total_training_hours > 0)
   if (nrow(d5b) > MIN_N) {
@@ -1019,11 +1017,9 @@ if ("partner_id" %in% names(ev)) {
     s2 <- report("T6_couple_sep", "same, separate couple and wave FE", m6b,
                  "post_f", "pp", bm_pewt, bm_f_pewt, status = "secondary")
     if (!is.null(s1) && !is.null(s2) && !is.na(s1) && !is.na(s2)) {
-      # Labelled as the COMBINED change. This line used to call the
-      # whole ratio the cost of the interaction, which the decomposition
-      # immediately below then contradicted. The combined figure is worth
-      # printing because it is what a reader comparing the two reported
-      # specifications sees; it is not an attribution.
+      # The COMBINED change is what a reader who compares the two reported
+      # specifications sees. The decomposition below splits it into the
+      # interaction and the sex-by-wave term.
       cat(sprintf("  combined change from the separate-effects specification:\n  SE %.4f against %.4f (%.2fx), covering BOTH the couple-by-wave\n  interaction and the sex-by-wave term\n",
                   s1, s2, s1 / s2))
       cat("  The interacted version guarantees each partner is compared with\n")
@@ -1332,8 +1328,7 @@ if (!is.na(birth_src)) {
     cat("Too few pre-birth pregnancy waves; T7 not estimated.\n")
   }
   
-  # The lead-based version, kept for continuity with the previous run and
-  # as a check that the two constructions agree. Where the item fires in
+  # The lead-based version, as a check that the two constructions agree. Where the item fires in
   # both the pregnancy and the birth wave these select nearly the same
   # person-waves, so a material disagreement would mean the contiguity
   # restriction on the lead is doing something unintended.
@@ -1619,10 +1614,7 @@ if (!exists("ev") || !all(.t12_need %in% names(ev))) {
     arrange(female, pub_pre, uni_pre)
   print(as.data.frame(.t12_lev), row.names = FALSE)
   
-  # Defined BEFORE .t12_gap, which calls it. It was below, which parses
-  # and fails on the first call: R resolves a closure's free variables at
-  # call time, so the error surfaces as 'could not find function' inside
-  # a function that is plainly correct.
+  # Defined before .t12_gap, which calls it.
   .mde_or <- if (exists("mde", mode = "function")) mde else function(s) 2.802 * s
   
   .t12_gap <- function(v, lab) {

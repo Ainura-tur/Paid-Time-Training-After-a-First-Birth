@@ -195,9 +195,9 @@ sa_schemes <- function(cw, cm, post_from = 0, k_range = NULL) {
     stringsAsFactors = FALSE)
 }
 
-# A gap path in the shape of .event_vcov()'s output, and a zero group to pair it
-# with, so .wage_path_tests(vw, vm) and .rv_gap_path(vw, vm) take the common-
-# weight gap without being rewritten: vw - 0 is the gap, V + 0 its covariance.
+# A gap path in the shape of one sex's path, and a zero path to pair it with, for
+# functions that take two paths and difference them: the gap less zero is the gap,
+# with its own covariance.
 sa_as_arm   <- function(gp, binned = FALSE) list(k = gp$k, b = gp$g, V = gp$V, binned = binned)
 sa_zero_arm <- function(k) list(k = k, b = rep(0, length(k)),
                                 V = matrix(0, length(k), length(k)), binned = FALSE)

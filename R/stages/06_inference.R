@@ -283,7 +283,7 @@ clean_num <- function(x) { x <- unclass(x); attributes(x) <- NULL
   if (is.numeric(x)) x else suppressWarnings(as.numeric(as.character(x))) }
 # A column read as a number the way 03a and 05 read it: a factor by its
 # labels, a logical as 0/1, a labelled column by its values. CS_event_study.R's
-# clean_num() above stays for the columns CS converts, so the roster is CS's.
+# clean_num() above reads the columns that CS converts, so the roster is CS's.
 .rv_num <- function(x) {
   if (is.factor(x)) x <- as.character(x)
   x <- unclass(x); attributes(x) <- NULL
@@ -311,7 +311,7 @@ clean_num <- function(x) { x <- unclass(x); attributes(x) <- NULL
   if (is.null(vcov)) feols(f, data = d, cluster = ~id, notes = FALSE, warn = FALSE)
   else feols(f, data = d, vcov = vcov, notes = FALSE, warn = FALSE)
 }
-# The post-birth average, equation (4): CS_event_study.R's att_overall().
+# The post-birth average of one sex: CS_event_study.R's att_overall().
 .rv_att <- function(m) tryCatch({
   a <- summary(m, agg = "att")$coeftable
   unname(a[grep("ATT|att", rownames(a))[1], 1:2]) }, error = function(e) c(NA_real_, NA_real_))
@@ -322,8 +322,8 @@ clean_num <- function(x) { x <- unclass(x); attributes(x) <- NULL
   ok <- !is.na(k) & grepl("::", nm)
   data.frame(k = k[ok], b = unname(b[ok]))
 }
-# CS_event_study.R's covariance helpers, verbatim. coef() on a sunab fit is
-# the aggregated path while vcov() is the cohort-by-period matrix, so the
+# The covariance of a path. coef() on a sunab fit is the aggregated path while
+# vcov() is the cohort-by-period matrix, so the
 # covariance of the path is rebuilt with the shares fixest aggregates by.
 .sunab_agg_vcov <- function(m, agg_names) {
   V <- tryCatch(stats::vcov(m), error = function(e) NULL)
@@ -554,8 +554,8 @@ if (anyNA(ev$couple)) stop("some roster persons have no couple cluster")
 ev$attached <- if (is.na(LV)) as.integer(ev$employed %in% 1) else {
   .lvv <- .rv_num(ev[[LV]]); as.integer(ev$employed %in% 1 | (!is.na(.lvv) & .lvv == 1)) }
 if (exists(".lvv")) rm(.lvv)
-# The main estimate's frame, as CS_event_study.R builds it, and the financing
-# contrast within each employed person-wave.
+# The main estimate's frame, as CS_event_study.R builds it, and paid-time less
+# own-time training within each employed person-wave.
 ev$jttpewt_emp <- ifelse(ev$employed %in% 1, ev$jttpewt_any, NA_real_)
 ev$jttpeot_emp <- ifelse(ev$employed %in% 1, ev$jttpeot_any, NA_real_)
 .both <- ev$employed %in% 1 & !is.na(ev$jttpewt_any) & !is.na(ev$jttpeot_any)
@@ -826,12 +826,11 @@ if (!rv_run("STATIC")) cat("\nSTATIC: not selected in REV_BLOCKS\n") else
 })
 
 # =============================================================================
-# SADDD. THE FINANCING CONTRAST AS AN EVENT STUDY
-# Equation (3) by sex on paid-time less own-time training within each
-# employed person-wave, averaged over k >= 0 with equation (4)'s weights, women
-# less men.
+# SADDD. PAID TIME LESS OWN TIME AS AN EVENT STUDY
+# The event study by sex of paid-time less own-time training within each employed
+# person-wave, averaged over k >= 0 on common cohort weights, women less men.
 if (!rv_run("SADDD")) cat("\nSADDD: not selected in REV_BLOCKS\n") else
-.rv_block("SADDD", "the financing contrast as an event study", {
+.rv_block("SADDD", "paid time less own time as an event study", {
   m <- list()
   for (sx in c("women", "men")) {
     d <- ev[ev$female == (sx == "women"), , drop = FALSE]
@@ -1026,7 +1025,7 @@ if (!rv_run("STAYLEAVE")) cat("\nSTAYLEAVE: not selected in REV_BLOCKS\n") else
 # Each replicate draws couple clusters with replacement, gives each drawn
 # person a new id per draw so a cluster drawn twice counts as two sets of
 # people, and refits both sex-specific Sun-Abraham estimates: the main estimate, the wage
-# path and the financing contrast.
+# path and paid time less own time.
 if (!rv_run("BOOT")) cat("\nBOOT: not selected in REV_BLOCKS\n") else
 if (REV_BOOT_B < 1L) {
   cat("\nBOOT: REV_BOOT_B is 0, so the bootstrap is skipped and its rows are kept\n",
@@ -1104,7 +1103,7 @@ if (REV_BOOT_B < 1L) {
   if (isTRUE(R$repro_wage))
     cat(sprintf("  wage window: bootstrap SE %.4f against the summed %.4f (ratio %.3f)\n",
                 se_le, R$wage$se, se_le / R$wage$se))
-  cat(sprintf("  financing contrast: bootstrap SE %.4f\n", se_dd))
+  cat(sprintf("  paid time less own time: bootstrap SE %.4f\n", se_dd))
   # The sign is what matters: a positive correlation means summing the
   # variances overstates the gap's SE, a negative one that it understates it.
   # The correlation's own sampling error at this many replicates decides
@@ -1135,7 +1134,7 @@ if (REV_BOOT_B < 1L) {
   .rv_add("sa_arm_corr_se", rho_se, "BOOT",
           basis = "approximate sampling SE of that correlation, (1 - r^2) / sqrt(B - 1)")
   .rv_add("sa_dd_se_couple", se_dd, "BOOT",
-          basis = "SD of the Sun-Abraham financing contrast over the replicates")
+          basis = "SD of paid time less own time, Sun-Abraham, over the replicates")
   .rv_add("boot_sd_women", sdv(out[, "att_w"]), "BOOT", basis = "SD of the women's average")
   .rv_add("boot_sd_men", sdv(out[, "att_m"]), "BOOT", basis = "SD of the men's average")
   .rv_add("boot_wage_horizons_lost", hz_bad, "BOOT",

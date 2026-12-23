@@ -148,8 +148,7 @@ if (!exists(".ledger") || !exists(".blind") || !exists(".decide"))
 .drift_z <- NA_real_; .drift_est <- NA_real_; .drift_se <- NA_real_
 note <- function(txt) .decide[[length(.decide) + 1]] <<- txt
 
-# benchmark   is 25% of the POOLED pre-birth base, kept for comparability
-#             with earlier runs of this script.
+# benchmark   is 25% of the POOLED pre-birth base.
 # benchmark_f is 25% of WOMEN'S OWN pre-birth base. Every post_f term is a
 #             mother-specific contrast, so this is the scale the claim in
 #             the text is actually made on. Both are carried; neither
@@ -254,8 +253,7 @@ fingerprint(PANEL, panel)
 
 
 # ---------------------------------------------------------------------
-# DISCOVERY ARRIVALS: columns the loader added after the discovery run, checked
-# present.
+# COLUMNS THAT SOME DESIGNS NEED, checked present.
 # ---------------------------------------------------------------------
 arrivals_check <- function(p, spec) {
   out <- do.call(rbind, lapply(seq_len(nrow(spec)), function(i) {
@@ -299,9 +297,7 @@ arrivals_check <- function(p, spec) {
               "dates the BIRTH; leprg dates the PREGNANCY, see T7",
               "dates the pregnancy inside the twelve-month window"),
   stringsAsFactors = FALSE))
-# Conditional on the table, not printed regardless of it. Revision 2
-# printed the sentence unconditionally, so it would have contradicted the
-# table the moment any of the columns arrived.
+# The sentence follows the table.
 .arr_missing <- sum(.arrivals$status != "present")
 if (.arr_missing == nrow(.arrivals)) {
   cat("None of the", nrow(.arrivals),
@@ -431,8 +427,7 @@ cov_wave <- ev %>%
   group_by(wave) %>%
   summarise(n = n(),
             n_emp = sum(employed == 1, na.rm = TRUE),
-            # % of person-waves the module was actually put to. Replaces
-            # the two pct_obs_* columns, which were 100 by construction.
+            # % of person-waves to which the module was put.
             asked_all = if (.have_gate)
               round(100 * mean(training_module_asked == 1), 1) else NA_real_,
             asked_emp = if (.have_gate)

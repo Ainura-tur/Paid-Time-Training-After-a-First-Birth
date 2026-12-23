@@ -198,9 +198,8 @@ td_log_close <- function(status = "completed") {
   .sm <- if (exists("sk_msg", envir = .TD_LOG)) get("sk_msg", envir = .TD_LOG) else 0L
   # ONE conditional call, not a loop: there is at most one message sink and
   # sink.number(type = "message") is a connection number floored at 2
-  # (stderr), so a while() over it cannot terminate once it reaches the
-  # floor. Comparing against a captured .sm made this safe by accident;
-  # writing it as a loop invited the copy that was not.
+  # (stderr), so a while() over it would never end once it reaches the
+  # floor.
   if (sink.number(type = "message") > max(.sm, 2L)) sink(type = "message")
   while (sink.number() > .so) sink()
   try(close(get("con", envir = .TD_LOG)), silent = TRUE)
@@ -212,9 +211,7 @@ td_log_close <- function(status = "completed") {
 # Safety net: if a script errors, the sinks are still open and every
 # subsequent message disappears into a closed file. This restores them.
 td_log_rescue <- function() {
-  # Same correction: `> 0` on a connection number that floors at 2 spins
-  # forever. td_log_rescue() is the thing you call when a run has already
-  # gone wrong, so an infinite loop here would be found at the worst moment.
+  # One call and not a loop, for the reason given in td_log_close().
   if (sink.number(type = "message") > 2L) sink(type = "message")
   while (sink.number() > 0) sink()
   invisible(NULL)

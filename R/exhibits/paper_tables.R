@@ -26,8 +26,7 @@ if (!isTRUE(get0("PT_KEEP_SINK", ifnotfound = FALSE)) &&
       "session\n  accounts for it, so a previous run died with it open. ",
       "Unwinding to ", .pt2_base, "\n  and opening this run's own log. ",
       "td_log_rescue() does the same by hand.\n", sep = "")
-  # The message sink floors at 2, so `> 0` here spins forever. The contract
-  # found that the hard way in td_log_rescue().
+  # The message sink floors at 2, so a loop on `> 0` would never end.
   while (sink.number(type = "message") > 2L) sink(type = "message")
   while (sink.number() > .pt2_base) sink()
 }
@@ -1212,7 +1211,9 @@ if (!is.na(.man) && file.exists(.man)) {
   .defd <- unique(gsub(".*\\{\\\\([A-Za-z]+)\\}.*", "\\1", regmatches(.tx,
     gregexpr("\\\\(?:new|provide|renew)command\\{\\\\[A-Za-z]+\\}", .tx,
              perl = TRUE))[[1]]))
-  .gap <- setdiff(.use, c(nm, .defd))
+  # \SyntheticData is a switch and not a number: a draft that finds it defined
+  # prints the notice for synthetic data. Only synthetic_mark.R may define it.
+  .gap <- setdiff(.use, c(nm, .defd, "SyntheticData"))
 
   if (length(.gap)) {
     writeLines(c("",
@@ -1225,7 +1226,7 @@ if (!is.na(.man) && file.exists(.man)) {
 
     # THE REPORT IS NARROWER THAN THE EMISSION. A run that lists \Delta as a
     # missing macro teaches the reader to skim this block, so the ones named
-    # here are those that look like the pipeline's own.
+    # here are those that look like the code's own.
     .tex_own <- c("AddToHook", "AtBeginDocument", "AtEndDocument", "Delta",
                   "DeclareHookRule", "ExplSyntaxOn", "ExplSyntaxOff", "Gamma",
                   "Omega", "FloatBarrier", "RaggedRight", "WriteBookmarks",
@@ -1452,12 +1453,12 @@ if (!is.na(.ml_tex) && file.exists(.ml_tex) && dir.exists(TEXDIR)) {
     stem <- sub("[.]tex$", "", f)
     frag <- paste(readLines(file.path(TEXDIR, f), warn = FALSE), collapse = "\n")
     # \safeinput{tables/...}{fallback} counts as an input.
-    inp  <- grepl(paste0("\\\\(safe)?input\\{tables/", stem, "\\}"), .src, fixed = FALSE)
+    inp  <- grepl(paste0("\\\\(safe)?input\\{tables/", stem, "(\\.tex)?\\}"), .src)
     fl   <- .nm(.lab1(frag))
     # The manuscript's label for a body-only fragment is the one in the
     # float that inputs it: take the last label before the \input.
     ml <- NA_character_
-    i  <- regexpr(paste0("\\\\(safe)?input\\{tables/", stem, "\\}"), .src)
+    i  <- regexpr(paste0("\\\\(safe)?input\\{tables/", stem, "(\\.tex)?\\}"), .src)
     if (i > 0) {
       before <- substr(.src, 1, i)
       ll <- .nm(.lab1(before)); if (length(ll)) ml <- tail(ll, 1)

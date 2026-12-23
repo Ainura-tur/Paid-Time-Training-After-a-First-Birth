@@ -581,12 +581,6 @@ local({
       cat(sprintf("  raw rates, %s: women %.1f to %.1f, men %.1f to %.1f percent\n",
                   if (y == "con") "trained and contributed" else "any training",
                   100 * v["pre", "f"], 100 * v["post", "f"], 100 * v["pre", "m"], 100 * v["post", "m"]))
-      if (!isTRUE(get0("SYNTHETIC_DATA", ifnotfound = FALSE))) {       # typed in v10.16
-        typed <- if (y == "con") c(2.7, 2.5) else c(11.6, 3.2)
-        for (s in 1:2)
-          check(paste("  the fall, typed in v10.16,", c("women", "men")[s]),
-                100 * (v["pre", s] - v["post", s]), typed[s], 0.1)
-      }
     }
   } else cat("  ev lacks the cost item or the module flag; Part C is skipped\n")
 

@@ -275,10 +275,10 @@ They stay in the code so that readers can see what was run.
 The numbers in the paper come from the authors' own copy of the code at commit
 `0e1126b`. The two copies differ only in folder names, in the drawing of figures, in
 checks on a run and in lines for synthetic data, and none of these changes an
-estimate. The code at that commit also held analyses that the paper does not report,
-and later commits remove them. On the synthetic panel the code before and after that
-clean-up gives the same value for every number and table that the paper prints, and
-the same estimates in every figure.
+estimate. The code at that commit also held analyses from earlier drafts, and later
+commits remove them; Section 5.1 names the unreported analyses that stay. On the
+synthetic panel the code before and after that clean-up gives the same value for every
+number and table that the paper prints, and the same estimates in every figure.
 
 Some code serves only synthetic mode. `CS_event_study.R` accepts the synthetic panel,
 which is smaller than its floor of 15,000 persons, and `paper_numbers.R` warns instead

@@ -130,7 +130,7 @@ if (nrow(v7_bad)) stop(nrow(v7_bad), " treated persons carry more than one first
                        call. = FALSE)
 rm(v7_bad)
 
-# Columns the new blocks use. Each is read if present and NA otherwise, and a
+# Columns that some blocks use. Each is read if present and NA otherwise, and a
 # block whose column is absent says so and skips.
 v7_ev$H      <- v7_num(v7_ev, "hours_worked_clean")
 v7_ev$TEN    <- v7_num(v7_ev, "tenure_employer")
@@ -153,7 +153,7 @@ v7_ev$TB <- factor(as.character(cut(v7_ev$TEN, c(-Inf, 1, 2, 5, 10, Inf), right 
                                     labels = V7_TBANDS)), levels = V7_TBANDS)
 v7_ev$E1all <- dplyr::coalesce(as.numeric(v7_ev$jttpewt_any), 0)
 
-# Block F's two stable-employer flags, by its rules (employer_profile_checks.R): job
+# The two flags for the same employer, by the rules of employer_profile_checks.R: job
 # changes reported from the birth wave on (event_job_change = 2), and falls
 # in employer tenure from the birth wave on, each counted over the person's
 # waves in ev, employed or not.
@@ -922,8 +922,8 @@ if (v7_run("J")) v7_block("J: job stage", local({
 # =============================================================================
 # X. THE SHARPEST TEST: SAME EMPLOYER, SAME HOURS BAND, NO LEAVE
 # Post-birth person-waves, of mothers and of fathers alike, are kept only if
-# the parent has not changed employer since the birth (block F's two rules: no
-# reported job change and no fall in tenure), works in the same band of usual
+# the parent has not changed employer since the birth (no reported job change and
+# no fall in tenure), works in the same band of usual
 # weekly hours as in the last employed wave before the birth, and took no paid
 # parental, family or unpaid leave in the last twelve months.
 v7_sharp <- function(d) {
@@ -1333,7 +1333,7 @@ v7_block("Table fragments", local({
 
 # =============================================================================
 # G. THE INDEX SCALE AT GIVEN HOURS
-# Block I's stacked logit (equation 8), fitted three more ways on the employed
+# Block I's stacked logit, fitted three more ways on the employed
 # person-waves whose hours are known: as they are, reweighted to the pre-birth
 # hours distribution with block H's weights, and on full-time person-waves
 # only.
@@ -1398,7 +1398,7 @@ if (v7_run("G")) v7_block("G: index scale at given hours", local({
     v7_keep(sprintf("gidx_%s_%s", tab$pair[i], tab$version[i]), tab$beta[i])
     v7_keep(sprintf("gidx_%s_%s_se", tab$pair[i], tab$version[i]), tab$beta_se[i])
     v7_keep(sprintf("gidx_%s_%s_own", tab$pair[i], tab$version[i]), tab$own[i])
-    # own time's SE, for the reading in 6.1 and 6.5.
+    # own time's SE, for the TEXT CHECKS.
     v7_keep(sprintf("gidx_%s_%s_own_se", tab$pair[i], tab$version[i]), tab$own_se[i])
   }
 }))
@@ -1527,7 +1527,7 @@ if (v7_run("Q")) v7_block("Q: hours, every share on one estimator and sample", l
       v7_reg(paste0(s, ".lo.pct"), r$lo, 0, 100, note = "bootstrap percentile")
       v7_reg(paste0(s, ".hi.pct"), r$hi, 0, 100, note = "bootstrap percentile")
       v7_keep(sprintf("hshare_%s_%s", m, w), r$share)
-      # the interval ends, for the reading in 6.1.
+      # the interval's ends, for the TEXT CHECKS.
       v7_keep(sprintf("hshare_%s_%s_lo", m, w), r$lo)
       v7_keep(sprintf("hshare_%s_%s_hi", m, w), r$hi)
     }

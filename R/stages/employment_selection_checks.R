@@ -20,8 +20,8 @@
 #
 # What it does
 #  1. Refits the Sun-Abraham event studies as estimate_v10() fits them: paid
-#     time, own time, paid less own time, and paid time only less both
-#     schedules. It records each fit's observation count, and it fits the
+#     time, own time, paid less own time, and paid time only less both. It
+#     records each fit's observation count, and it fits the
 #     static version of the last contrast.
 #  2. Audits the fitted sample. At each horizon k it counts the mothers and
 #     fathers in the fit: those observed employed at k = -1, those observed

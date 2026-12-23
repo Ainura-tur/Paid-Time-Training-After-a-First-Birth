@@ -87,7 +87,7 @@ s_sat3 <- report("T3_ddd_sat_sexwave",
 if (is.finite(.bp_e) && is.finite(.bp_o) && .bp_o > 0) {
   # BOTH LEVELS COME OUT OF m_ddd, which is why the plain model is used here
   # and not m_ddd3. Own time is the omitted source, so post_f is its
-  # mother-by-post effect and post_f + post_f_e is the employer margin's.
+  # mother-by-post effect and post_f + post_f_e is that of paid time.
   # m_ddd3 absorbs person^wave, which takes post_f with it, so it can give
   # the contrast but not the two levels the proportions need.
   .ct <- tryCatch(fixest::coeftable(m_ddd), error = function(e) NULL)
@@ -106,7 +106,7 @@ if (is.finite(.bp_e) && is.finite(.bp_o) && .bp_o > 0) {
                 100 * .lv_o / .bp_o, .bp_o,
                 100 * (.lv_e / .bp_e - .lv_o / .bp_o)))
     cat(sprintf(paste0("    A decline on own-time equal in PROPORTION to the",
-                       " employer margin's\n    would be %+.4f in levels. The",
+                       " fall in paid time\n    would be %+.4f in levels. The",
                        " level triple difference is negative\n    whenever the",
                        " own-time fall is smaller than that.\n"),
                 .bp_o * .lv_e / .bp_e))

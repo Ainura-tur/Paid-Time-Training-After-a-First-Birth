@@ -374,7 +374,7 @@ local({
   wg3 <- three(ev[!is.na(ev$LNW), ], ev_c[!is.na(ev_c$LNW), ], "LNW")
   csv(rbind(data.frame(outcome = "paid-time training", tr3),
             data.frame(outcome = "log hourly wage", wg3)), "F_paths_three_versions.csv")
-  # Against the series 07 drew in ch_paths.pdf.
+  # Against 07's series of the same path.
   fc <- td_out("diagnostics", "channels", "C_paths_all_and_censored.csv")
   if (file.exists(fc)) {
     old <- utils::read.csv(fc)
