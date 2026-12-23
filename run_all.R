@@ -158,19 +158,19 @@ SYN_STAGES <- list(
   list(id = "selection", script = "employment_selection_checks.R",
        pre = if (SYNTH_FULL) "" else 'Sys.setenv(SEL_B = "49"); '),
   # identification: trends, cohorts and Figures 1(a), 3 and 7. net_participation:
-  # any workplace training, hours and the cost of training; its bootstrap draws
-  # as many replicates as 07's block Q did. The two-date package cannot run on
-  # synthetic data, so the two numbers this stage reads from it stay blank.
+  # any workplace training, hours and the cost of training. The two-date package
+  # cannot run on synthetic data, so the two numbers that this stage reads from it
+  # stay blank.
   list(id = "identification", script = "identification_checks.R"),
   list(id = "net_participation", script = "net_participation_checks.R"),
   list(id = "figures",  script = "RUN_FIGURES_PAPER.R"),
   list(id = "tables",   script = "paper_tables.R"))
 
 # Bootstrap sizes. The published runs use 199 or more replicates. A synthetic run
-# only has to exercise the code, so 05, 06, 07 and net_participation, which draws as
-# many as 07 did, use 49 unless SYNTH_FULL=1. A value already in the environment wins.
+# only has to exercise the code, so 05, 06, 07 and net_participation use 49 unless
+# SYNTH_FULL=1. A value already in the environment wins.
 if (!SYNTH_FULL)
-  for (.v in c("REV_BOOT_B", "RR_BOOT_B"))
+  for (.v in c("REV_BOOT_B", "RR_BOOT_B", "NPC_B"))
     if (!nzchar(Sys.getenv(.v))) do.call(Sys.setenv, stats::setNames(list("49"), .v))
 
 res <- list()
