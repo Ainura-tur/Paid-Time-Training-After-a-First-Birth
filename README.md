@@ -170,25 +170,28 @@ prints a red rule where each of those numbers belongs.
 The synthetic panel uses its own seed (`SYNTH_SEED`), so a given seed and panel
 size always give the same panel. Each bootstrap sets its seed where it runs. The
 selection stage's bootstrap uses `SEL_SEED`, default 20261215, and the two-date
-package uses 20261218. The net_participation stage uses the seed of 07's block Q,
-so the two draw the same samples of people and their intervals must agree.
+package uses 20261218. The net_participation stage uses the seed of 07's block Q, so
+its first 199 samples of people are block Q's. It checks that the intervals on those
+samples agree.
 
 ### 4.3 Memory and runtime
 
 | Run | Machine | Time |
 | --- | --- | --- |
-| Real mode, all stages | reference machine (Section 4.1) | 90 minutes on 23 December 2026 |
+| Real mode, all stages | reference machine (Section 4.1) | about 3 hours and 10 minutes |
 | Synthetic mode, default | Linux, 2 cores, 7 GB RAM | about 17 minutes |
 
-In that run stage 07 took 24 minutes, 05 took 23, net_participation 13, 06 and the
-master 9 each, and the selection stage 7. Every other stage took two minutes or less.
-That includes the loader, which reads the raw release, and wave7, which builds a second
-panel from eighteen waves of it; later runs of wave7 use that panel again and take 15
-seconds. Times vary: an earlier run on the same machine took 111 minutes for 07 and 51
-for 05. Most of the time goes into the person bootstraps. `V7_Q_BOOT_B=0` skips the one
-in block Q of 07, and its numbers are then missing; `NPC_B` and `SEL_B` set the 199
-replicates of net_participation and the 499 of the selection stage. The
-multiple-testing step and the two-date package have not been timed.
+Most of the time goes into the person bootstraps. The net_participation stage draws
+1,999 replicates (`NPC_B`), which take about 110 minutes: 199 took 11. In a run on 23
+December 2026, stage 07 took 24 minutes, 05 took 23, 06 and the master 9 each, and the
+selection stage, with 499 replicates (`SEL_B`), 7. Every other stage took two minutes or
+less. That includes the loader, which reads the raw release, and wave7, which builds a
+second panel from eighteen waves of it; later runs of wave7 use that panel again and
+take 15 seconds. Times vary: an earlier run on the same machine took 111 minutes for 07
+and 51 for 05.
+`NPC_B=0` skips the bootstrap of net_participation and `V7_Q_BOOT_B=0` the one in block
+Q of 07; the numbers that rest on them are then missing. The multiple-testing step and
+the two-date package have not been timed.
 
 Peak memory on the real data was not recorded. The real panel has about three times
 as many person-waves as the synthetic one (134,131 against 43,153), so a workstation
@@ -279,12 +282,15 @@ checks on a run and in lines for synthetic data, and none of these changes an
 estimate. The code at that commit also held analyses from earlier drafts, and later
 commits remove them; Section 5.1 names the unreported analyses that stay.
 
-The code at commit `5eadcf5`, which draft v10.24 names, ran on the real data on 23
-December 2026. The panel and all 10,581 numbers that the code writes for the paper
-equal the authors' own, and so do the tables that the run built. It did not build
-Tables 15, 16 and 19, which need the steps that no driver runs (Section 6). On the
-synthetic panel the code before and after the clean-up also gives the same estimates in
-every figure.
+The code at commit `5eadcf5` ran on the real data on 23 December 2026. The panel and
+all 10,581 numbers that the code writes for the paper equal the authors' own, and so do
+the tables that the run built. It did not build Tables 15, 16 and 19, which need the
+steps that no driver runs (Section 6). On the synthetic panel the code before and after
+the clean-up also gives the same estimates in every figure.
+
+One setting has changed since then. The net_participation stage now draws 1,999
+bootstrap samples, not 199. This changes only the intervals of the hours adjustments, in
+Tables 5 and 25 and in the text that cites them.
 
 Some code serves only synthetic mode. `CS_event_study.R` accepts the synthetic panel,
 which is smaller than its floor of 15,000 persons, and `paper_numbers.R` warns instead
@@ -367,7 +373,8 @@ under a minute and ends with PASS.
    RUN_STAGES <- c("net_participation", "tables", "text_numbers"); source("RUN_ALL.R")
    ```
 
-   The bootstrap takes about 12 minutes. Afterwards every table fragment,
+   The bootstrap takes almost two hours; `NPC_B=0` skips it in the run of step 2,
+   whose intervals this step replaces. Afterwards every table fragment,
    figure and number that the paper reads is in `run/els-cas-templates/`. The last
    stage, `check_text_numbers.R`, covers the numbers that the paper does not read
    from a file because the authors typed them. It recomputes each one from this
@@ -376,7 +383,7 @@ under a minute and ends with PASS.
 6. Three steps look at the LaTeX source, which this repository does not hold.
    07 checks the `v7.*` keys that each `Motherhood_training*.tex` beside the
    tables folder uses, `paper_tables.R` reports the macros that the draft named by
-   `MANUSCRIPT` in `00_contract.R` (`Motherhood_training_v10.24.tex`) uses but no
+   `MANUSCRIPT` in `00_contract.R` (`Motherhood_training_v10.25.tex`) uses but no
    stage wrote, and `check_text_numbers.R` looks for each sentence that it checks.
    Without the source they say so and go on. None of these steps produces an
    exhibit.
@@ -394,7 +401,7 @@ RUN_STAGES <- c("four_states", "selection"); source("RUN_ALL.R")
 
 ## 7. Exhibits and the code that produces them
 
-This map follows the current draft, `Motherhood_training_v10.24.tex`. Table 6 is
+This map follows the current draft, `Motherhood_training_v10.25.tex`. Table 6 is
 in Appendix A. Tables 7 to 35 and Figures 2 to 8 are in the online appendix. The
 file column names a table fragment in `run/els-cas-templates/tables/` or a figure
 in `run/els-cas-templates/figures/`. "Typed" means that the draft builds the table

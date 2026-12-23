@@ -19,8 +19,9 @@
 #      (tab:overlap).
 # Everything here is post hoc. The frame, the Sun-Abraham estimator, the hours
 # weights and the adjustments are copied from 07_channels.R. The bootstrap uses
-# block Q's seed and order of persons, so its intervals for paid-time training
-# must equal those that 07 registered, and the script checks that they do.
+# block Q's seed and order of persons, so its first draws are block Q's. On those
+# draws its intervals for paid-time training must equal the ones that 07
+# registered, and the script checks that they do.
 # Inputs: handoff/ev.rds (required). The two-date estimate for any workplace
 # training comes from paired_multiplicity.tex, which the two-date bundle
 # (HILDA_paired_v10_14/) writes, so run that bundle first; without the file the
@@ -28,9 +29,8 @@
 # checks against earlier numbers.
 # Outputs: output/numbers/net_participation_checks.csv (the npc.* keys) and
 # csvs in output/diagnostics/net_participation/. No microdata are written.
-# Settings: NPC_B sets the number of bootstrap draws (default: the number that
-# 07's block Q used, or 199). With 199 draws the run takes about as long as
-# block Q does, or less.
+# Settings: NPC_B sets the number of bootstrap draws (default 1,999, which take
+# almost two hours on the authors' machine; 0 skips the bootstrap).
 # The work runs inside local(), so the script adds nothing to the global
 # environment and cannot shadow a helper that 00_contract.R seals.
 # =============================================================================
@@ -411,8 +411,8 @@ local({
   })
 
   B_reg <- pn_value("v7.hshare.B")
-  B_n <- suppressWarnings(as.integer(Sys.getenv("NPC_B", if (is.finite(B_reg)) as.character(B_reg) else "199")))
-  if (is.na(B_n) || B_n < 0) B_n <- 199L
+  B_n <- suppressWarnings(as.integer(Sys.getenv("NPC_B", "1999")))
+  if (is.na(B_n) || B_n < 0) B_n <- 1999L
   flat <- function(p) {
     r <- list(unw = p$unw, dfl5 = p$dfl5, dif5 = p$dfl5 - p$unw)
     for (v in c("dfl5", "dfl11", "transport", "gest"))
@@ -436,22 +436,25 @@ local({
                     as.numeric(difftime(Sys.time(), t0, units = "mins"))))
     }
   }
-  bs <- function(name) {
-    v <- bt[, name]; v <- v[is.finite(v)]
-    if (B_n < 2L || length(v) < max(2L, floor(0.9 * B_n)))
+  bs <- function(name, B = B_n) {                    # the first B draws; by default all
+    v <- bt[seq_len(B), name]; v <- v[is.finite(v)]
+    if (B < 2L || length(v) < max(2L, floor(0.9 * B)))
       return(c(est = p0[[name]], se = NA_real_, lo = NA_real_, hi = NA_real_))
     c(est = p0[[name]], se = stats::sd(v), lo = unname(stats::quantile(v, 0.025)),
       hi = unname(stats::quantile(v, 0.975)))
   }
-  # Against 07: the same sample, the same weights and the same draws.
+  # Against 07: the same sample and the same weights, and for the intervals 07's draws.
   check("paid-time gap, hours observed (07 block Q)", pt$unw["paid", "k0"], pn_value("v7.hshare.unw.k0.est"), 1e-5)
   for (v in c("dfl5", "dfl11", "transport", "gest")) {
     s <- bs(paste0("share_", v, "|paid|k0"))
     check(paste0("reduction in the paid-time gap, ", v, ", percent"), 100 * s[["est"]],
           pn_value(paste0("v7.hshare.", v, ".k0.pct")), 0.01)
-    if (is.finite(B_reg) && B_n == B_reg) {
-      check(paste0("  its interval, lower end, ", v), 100 * s[["lo"]], pn_value(paste0("v7.hshare.", v, ".k0.lo.pct")), 0.01)
-      check(paste0("  its interval, upper end, ", v), 100 * s[["hi"]], pn_value(paste0("v7.hshare.", v, ".k0.hi.pct")), 0.01)
+    if (is.finite(B_reg) && B_reg > 1 && B_n >= B_reg) {
+      s <- bs(paste0("share_", v, "|paid|k0"), B_reg)
+      check(paste0("  its interval on 07's ", B_reg, " draws, lower end, ", v), 100 * s[["lo"]],
+            pn_value(paste0("v7.hshare.", v, ".k0.lo.pct")), 0.01)
+      check(paste0("  its interval on 07's ", B_reg, " draws, upper end, ", v), 100 * s[["hi"]],
+            pn_value(paste0("v7.hshare.", v, ".k0.hi.pct")), 0.01)
     }
   }
 

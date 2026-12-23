@@ -50,7 +50,7 @@ DIR_DIAG    <- file.path(PROJ_ROOT, "output", "diagnostics")
 
 # The LaTeX source of the paper, and the folders of tables and figures it reads.
 MANUSCRIPT   <- file.path(PROJ_ROOT, "els-cas-templates",
-                          "Motherhood_training_v10.24.tex")
+                          "Motherhood_training_v10.25.tex")
 PAPER_TABLES <- file.path(dirname(MANUSCRIPT), "tables")
 PAPER_FIGURES <- file.path(dirname(MANUSCRIPT), "figures")
 DIR_FIGURES   <- PAPER_FIGURES

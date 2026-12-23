@@ -109,7 +109,7 @@ STAGES <- list(
          "fixed cohorts"    = "same cohorts -11\\.30 \\(SE 2\\.08\\), births in Waves 13-21")),
   # Any workplace training, hours and the cost of training. This stage and the last
   # one read the two-date estimates, which the authors run by hand (README Section 6).
-  list(id = "net_participation", script = "net_participation_checks.R", mins = 13, slow = TRUE,
+  list(id = "net_participation", script = "net_participation_checks.R", mins = 115, slow = TRUE,
        log = "^net_participation_checks_",
        expect = list(
          "main estimate"    = "(?m)^  REPRODUCED: the main Sun-Abraham average",
