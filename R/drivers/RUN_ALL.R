@@ -109,7 +109,7 @@ STAGES <- list(
          "fixed cohorts"    = "same cohorts -11\\.30 \\(SE 2\\.08\\), births in Waves 13-21")),
   # Any workplace training, hours and the cost of training. This stage and the last
   # one read the two-date estimates, which the authors run by hand (README Section 6).
-  list(id = "net_participation", script = "net_participation_checks.R", mins = 115, slow = TRUE,
+  list(id = "net_participation", script = "net_participation_checks.R", mins = 120, slow = TRUE,
        log = "^net_participation_checks_",
        expect = list(
          "main estimate"    = "(?m)^  REPRODUCED: the main Sun-Abraham average",
@@ -124,6 +124,8 @@ STAGES <- list(
          "the paper"        = "(?m)^  ALL AGREE: every Wave 7 number in the paper")),
   list(id = "figures", script = "RUN_FIGURES_PAPER.R", mins = 1, log = "^RUN_FIGURES_PAPER_",
        expect = list(
+         "Figure 1(a)"      = "(?m)^  wrote [^\\n]*ch_training_path\\.pdf",
+         "Figure 1(b)"      = "(?m)^  wrote [^\\n]*selection_paths\\.pdf",
          "wage sample"      = "(?m)^  wrote [^\\n]*P4_wage_sample_selection\\.pdf",
          "paid less own"    = "(?m)^  wrote [^\\n]*SA_paid_own_contrast\\.pdf")),
   list(id = "tables", script = "paper_tables.R", mins = 1, log = "^paper_tables_",

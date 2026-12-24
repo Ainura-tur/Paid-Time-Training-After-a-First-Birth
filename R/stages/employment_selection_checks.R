@@ -42,7 +42,9 @@
 #     each replicate. The same replicates give the Sun-Abraham proportional
 #     contrast together with both pre-birth rates.
 #  5. The full-roster outcome: employed and reporting paid-time training.
-#  6. Writes CSVs, a table fragment and a figure, and registers paper numbers.
+#  6. Writes CSVs and a table fragment, and registers paper numbers.
+#     RUN_FIGURES_PAPER.R draws panel (b) of Figure 1 from paths.csv and
+#     paired_counts_by_horizon.csv.
 #
 # The work runs inside local(), so the script adds nothing to the global
 # environment and cannot shadow a helper that 00_contract.R seals.
@@ -460,7 +462,7 @@ local({
     fathers = sapply(K, function(kk) sum(sup$nP_m[sup$k == kk])),
     cohorts = sapply(K, function(kk) sum(sup$k == kk)))
 
-  # ------------------------------------------ 6. files: CSVs, table fragment, figure
+  # ------------------------------------------ 6. files: CSVs and a table fragment
   wcsv <- function(x, name) utils::write.csv(data.frame(mode = mode, x), file.path(out, name), row.names = FALSE)
   wcsv(sa_tab, "event_studies.csv")
   wcsv(data.frame(outcome = "po_less_both", t(static_plb)), "static_paid_only_less_both.csv")
@@ -497,66 +499,6 @@ local({
     "\\bottomrule", "\\end{tabular*}")
   writeLines(frag, file.path(out, "PH_selection_counts.tex"))
 
-  plot_paths <- function(file) {
-    ink <- "#333333"; ink2 <- "#666666"; rule <- "#E6E6E6"
-    cols <- c(headline = "#257de0", reaggregated = "#f47230", paired = "#00b894")
-    pchs <- c(headline = 16, reaggregated = 17, paired = 15)
-    ltys <- c(headline = 1, reaggregated = 2, paired = 3)
-    offs <- c(headline = -0.22, reaggregated = 0, paired = 0.22)
-    z <- path_tab[path_tab$k %in% -8:8, ]
-    minus <- function(x) gsub("-", "\u2212", format(x, trim = TRUE), fixed = TRUE)
-    # Drawn at the size it prints: half the text width and the height of panel (a)
-    # (ch_training_path.pdf, 3.1 by 4.5 inches), with labels at 9 points and tick
-    # labels and legends at 7.2, as in panel (a). cairo_pdf() embeds the fonts.
-    grDevices::cairo_pdf(file, width = 3.1, height = 4.5, pointsize = 9)
-    on.exit(grDevices::dev.off(), add = TRUE)
-    graphics::layout(matrix(1:3), heights = c(0.5, 2.55, 1.45))
-    graphics::par(cex = 1, mar = c(0, 3.9, 0.2, 0.3))        # layout() shrinks text in three rows
-    graphics::plot.new()
-    graphics::legend("left", bty = "n", cex = 0.8, text.col = ink, inset = 0,
-      legend = c("Main Sun-Abraham path",
-                 "Main path on the two-date cells and weights",
-                 "Two dates: parents employed at k = \u22121 and at k"),
-      col = cols, lty = ltys, pch = pchs, lwd = 1.2, pt.cex = 0.7, seg.len = 2.4)
-    graphics::par(mar = c(0.6, 3.9, 0.5, 0.3), mgp = c(2.1, 0.45, 0), las = 1, col.axis = ink2,
-                  col.lab = ink, tcl = -0.2, cex.axis = 0.8)
-    yl <- range(100 * c(0, z$point, z$lo, z$hi), finite = TRUE)
-    yl <- yl + c(-1, 1) * 0.06 * diff(yl)
-    graphics::plot(NA, xlim = c(-8.6, 8.6), ylim = yl, xaxt = "n", yaxt = "n", bty = "n", xlab = "",
-                   ylab = "Mothers minus fathers\n(percentage points)")
-    graphics::axis(2, at = graphics::axTicks(2), labels = minus(graphics::axTicks(2)))
-    graphics::abline(h = pretty(yl), col = rule, lwd = 0.8)
-    graphics::abline(h = 0, col = "#9A9A9A", lwd = 1)
-    graphics::abline(v = -0.5, lty = 3, col = "#9A9A9A")
-    graphics::axis(1, at = seq(-8, 8, 2), labels = FALSE)
-    for (sr in names(cols)) {
-      q <- z[z$series == sr, ]
-      q <- rbind(q, data.frame(series = sr, k = -1, point = 0, boot_se = NA, lo = NA, hi = NA, n_ok = NA))
-      q <- q[order(q$k), ]
-      x <- q$k + offs[[sr]]
-      graphics::segments(x, 100 * q$lo, x, 100 * q$hi, col = cols[[sr]], lwd = 1)
-      graphics::lines(x[is.finite(q$point)], 100 * q$point[is.finite(q$point)], col = cols[[sr]],
-                      lty = ltys[[sr]], lwd = 1.2)
-      w <- q$k != -1 & is.finite(q$point)
-      graphics::points(x[w], 100 * q$point[w], col = cols[[sr]], pch = pchs[[sr]], cex = 0.6)
-    }
-    graphics::points(-1, 0, pch = 21, bg = "white", col = ink, cex = 0.7)
-    graphics::par(mar = c(3, 3.9, 0.3, 0.3))
-    ck <- counts_k[counts_k$k %in% -8:8, ]
-    ymax <- max(c(ck$mothers, ck$fathers, 1))
-    yt <- pretty(c(0, ymax), n = 3)
-    graphics::plot(NA, xlim = c(-8.6, 8.6), ylim = c(0, max(yt, ymax * 1.08)), bty = "n", xaxt = "n",
-                   yaxt = "n", xlab = "", ylab = "Parents employed\nat both dates")
-    graphics::axis(2, at = yt)
-    graphics::title(xlab = "Years from first birth", line = 1.7, col.lab = ink)
-    graphics::abline(h = yt, col = rule, lwd = 0.8)
-    graphics::rect(ck$k - 0.36, 0, ck$k - 0.02, ck$mothers, col = "#4D4D4D", border = NA)
-    graphics::rect(ck$k + 0.02, 0, ck$k + 0.36, ck$fathers, col = "#ADADAD", border = NA)
-    graphics::axis(1, at = seq(-8, 8, 2), labels = minus(seq(-8, 8, 2)))
-    graphics::legend("topright", inset = c(0.01, 0), bty = "n", cex = 0.8, text.col = ink,
-                     legend = c("Mothers", "Fathers"), fill = c("#4D4D4D", "#ADADAD"), border = NA)
-  }
-  plot_paths(file.path(out, "selection_paths.pdf"))
   writeLines(c(paste("Mode:", mode), paste("Bootstrap replicates:", B, "| seed:", seed),
                paste("Completed replicates:", sum(stats::complete.cases(R[, "head_post", drop = FALSE]))),
                paste("fixest", utils::packageVersion("fixest")), R.version.string,
@@ -570,11 +512,6 @@ local({
   frag_to <- td_out("tables", "PH_selection_counts.tex")
   dir.create(dirname(frag_to), showWarnings = FALSE, recursive = TRUE)
   file.copy(file.path(out, "PH_selection_counts.tex"), frag_to, overwrite = TRUE)
-  for (fig in unique(c(td_out("figures", "selection_paths.pdf"),
-                       file.path(PAPER_FIGURES, "selection_paths.pdf")))) {
-    dir.create(dirname(fig), showWarnings = FALSE, recursive = TRUE)
-    file.copy(file.path(out, "selection_paths.pdf"), fig, overwrite = TRUE)
-  }
 
   pn_begin("employment_selection_checks.R", build_tag = if (is.null(tag)) NA_character_ else as.character(tag))
   reg <- function(key, v, digits, scale = 1, sign = FALSE, note = "")

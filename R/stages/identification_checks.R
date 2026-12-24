@@ -1,6 +1,6 @@
 # =============================================================================
 # identification_checks.R registers the numbers behind the checks on the
-# event-study design, as idn.* keys, and draws three event-study figures:
+# event-study design, as idn.* keys, and draws two event-study figures:
 #   T  trends: the joint test of the leads, the linear differential trend that
 #      the test detects with 80 percent power, what a trend of that size does
 #      to the post-birth average, and the average net of a line fitted through
@@ -10,8 +10,9 @@
 #      average for all cohorts over the same years (Table 3 and Online
 #      Appendix Table 12);
 #   F  the event-study coefficients (Online Appendix Table 11), and the
-#      figures: the main paths (Figure 1, panel a), the paid-time path by
-#      treatment of later births (Figure 3) and the wage path (Figure 7).
+#      figures: the paid-time path by treatment of later births (Figure 3) and
+#      the wage path (Figure 7). RUN_FIGURES_PAPER.R draws the main paths
+#      (Figure 1, panel a) from this stage's F_paths.csv.
 # Each part covers paid-time training and any workplace training, in paid or
 # own time. Everything here is post hoc. The frame, the Sun-Abraham estimator
 # and the dating of second births are copied from 07_channels.R, so that this
@@ -20,8 +21,8 @@
 # Inputs: handoff/ev.rds (required); the other inputs are optional.
 # Outputs: output/numbers/identification_checks.csv (the idn.* keys);
 # output/tables/ch_event_study.tex, which paper_tables.R copies to the paper;
-# ch_training_path.pdf, ch_training_later_births.pdf and ch_wage_path.pdf in
-# the paper's figures folder; and csvs in output/diagnostics/identification/.
+# ch_training_later_births.pdf and ch_wage_path.pdf in the paper's figures
+# folder; and csvs in output/diagnostics/identification/.
 # No microdata are written. The work runs inside local(), so the script adds
 # nothing to the global environment and cannot shadow a helper that
 # 00_contract.R seals.
@@ -395,8 +396,6 @@ local({
     gsub("-", "\u2212", out, fixed = TRUE)
   }
   xs <- function(lim = c(-8.5, 9.5)) scale_x_continuous(breaks = seq(-8, 8, 2), labels = minus, limits = lim)
-  band <- function(d) geom_ribbon(data = d, aes(ymin = 100 * (gap - 1.96 * se), ymax = 100 * (gap + 1.96 * se)),
-                                  fill = "grey85", colour = NA, alpha = 0.8, show.legend = FALSE)
   save_fig <- function(p, f, w, h) {
     o <- td_out("figures", f)
     dir.create(dirname(o), showWarnings = FALSE, recursive = TRUE)
@@ -413,28 +412,6 @@ local({
                data.frame(event_time = -1, gap = 0, se = 0))
     data.frame(d[order(d$event_time), ], series = lab)
   }
-  # Figure 1, panel (a): paid-time and any workplace training over own time
-  # only, the difference between them. Drawn at the width and height of panel
-  # (b), selection_paths.pdf.
-  labs2 <- c("Paid-time training", "Any workplace training")
-  up <- rbind(ref(fits$paid$g$path, labs2[1]), ref(fits$any$g$path, labs2[2]))
-  up$series <- factor(up$series, levels = labs2)
-  p1 <- base(ggplot(up, aes(event_time, 100 * gap, linetype = series, colour = series, shape = series))) +
-    band(up[up$series == labs2[1], ]) + geom_line(linewidth = 0.6) + geom_point(size = 1.3) +
-    scale_linetype_manual(values = stats::setNames(c("solid", "dashed"), labs2)) +
-    scale_colour_manual(values = stats::setNames(c("black", "#257de0"), labs2)) +
-    scale_shape_manual(values = stats::setNames(c(16, 1), labs2)) +
-    xs() + scale_y_continuous(breaks = seq(-20, 20, 10), labels = minus) + coord_cartesian(ylim = c(-20, 20)) +
-    labs(x = NULL, y = "Mothers minus fathers\n(percentage points)") + th +
-    theme(legend.position = "top", legend.direction = "vertical", legend.justification = "left")
-  lo <- ref(fits$own_only$g$path, "Own time only")
-  p2 <- base(ggplot(lo, aes(event_time, 100 * gap))) + band(lo) +
-    geom_line(linewidth = 0.6) + geom_point(size = 1.3) +
-    xs() + scale_y_continuous(breaks = seq(-10, 10, 5), labels = minus) + expand_limits(y = c(-5, 5)) +
-    labs(x = "Years from first birth", y = "Own time\nonly") + th
-  if (!requireNamespace("patchwork", quietly = TRUE)) stop("patchwork is not installed")
-  save_fig(patchwork::wrap_plots(p1, p2, ncol = 1, heights = c(2.6, 1.1)), "ch_training_path.pdf", 3.1, 4.5)
-
   # The three versions of the paid-time path over the share with a second
   # child, and the three versions of the wage path.
   lt <- c("All person-waves" = "solid", "Censored at a second birth" = "dashed",
@@ -457,6 +434,7 @@ local({
   v2 <- ggplot(had2, aes(k, 100 * share)) + geom_col(fill = "grey70", width = 0.7) + xs() +
     scale_y_continuous(limits = c(0, 100), breaks = c(0, 50, 100)) +
     labs(x = "Years from first birth", y = "Second\nchild (%)") + th
+  if (!requireNamespace("patchwork", quietly = TRUE)) stop("patchwork is not installed")
   save_fig(patchwork::wrap_plots(v1, v2, ncol = 1, heights = c(3, 1)), "ch_training_later_births.pdf", 7, 4.5)
   save_fig(versions(wg3, 1, "Mothers minus fathers, log hourly wage"), "ch_wage_path.pdf", 7, 3.8)
 

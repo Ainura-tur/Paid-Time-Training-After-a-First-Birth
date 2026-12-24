@@ -157,7 +157,7 @@ SYN_STAGES <- list(
   list(id = "four_states", script = "four_states.R"),
   list(id = "selection", script = "employment_selection_checks.R",
        pre = if (SYNTH_FULL) "" else 'Sys.setenv(SEL_B = "49"); '),
-  # identification: trends, cohorts and Figures 1(a), 3 and 7. net_participation:
+  # identification: trends, cohorts and Figures 3 and 7. net_participation:
   # any workplace training, hours and the cost of training. The two-date package
   # cannot run on synthetic data, so the two numbers that this stage reads from it
   # stay blank.
