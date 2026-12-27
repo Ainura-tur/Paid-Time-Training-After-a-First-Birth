@@ -21,18 +21,12 @@ Rscript run_all.R                      # synthetic mode, the default
 DATA_MODE=real Rscript run_all.R       # real mode, restricted data
 ```
 
-**Synthetic mode** writes a synthetic panel with the schema of the real one
-(`R/data/00b_make_synthetic_hilda.R`), checks it
-(`tests/00c_check_synthetic_panel.R`) and runs the analysis stages on it. It
-needs no access to HILDA. **Its results are illustrative and do not reproduce
-the paper's estimates.** Its output says so: every figure prints "Synthetic data:
-not a result", every table file that `run_all.R` leaves carries the same words in
-a comment, and a draft compiled with those files prints a notice under its title.
-**Real mode** builds the panel from the restricted release
-(`R/data/01_build_panel.R`), runs the same stages on it and compares each stage's
-log with the authors' verified run (`R/drivers/RUN_ALL.R`). Only approved HILDA
-users can run it (Section 2). It stops if `run/` holds the output of a synthetic
-run.
+- **Synthetic mode** runs the analysis stages on a synthetic panel and needs no access to
+  HILDA. **Its results are illustrative and do not reproduce the paper's estimates.**
+- **Real mode** builds the panel from the restricted release and runs the same stages on
+  it. Only approved HILDA users can run it (Section 2).
+
+Section 6 gives the steps for each mode and the settings.
 
 ### 1a. How a run works
 
@@ -42,34 +36,6 @@ and every stage runs there. Everything a run writes stays in `run/`, which git
 ignores. Edit scripts in `R/`, not in `run/`: each run copies `R/` over `run/`,
 and it stops rather than overwrite a copy in `run/` that was edited after its
 source.
-
-In synthetic mode, `run_all.R` installs the packages (`PACKAGES.R`), reads the
-settings (`config.R`), builds and checks the synthetic panel, and runs the
-analysis stages in order, each in its own R process: `03a -> 03b -> master ->
-employer_checks -> 05 -> robust -> 06 -> 07 -> sensitivity -> four_states ->
-selection -> identification -> net_participation -> figures -> tables`. It skips
-the steps that need the raw release or the real data: the loader, the Wave 24
-calendar check, the panel from Wave 7 and the check of the numbers typed in the
-text. Every bootstrap uses 49 replicates; `SYNTH_FULL=1` draws as many as the
-published run did.
-
-Many scripts compare their results with the published values and warn when the
-two differ. On synthetic data these comparisons fail by design and do not stop
-the run. Other checks compare one stage with another stage of the same run, so
-they still apply: `robust_30_49.R` and the selection stage, for example, stop if
-they cannot reproduce this run's own estimates.
-
-| Variable | Default | Effect |
-| --- | --- | --- |
-| `DATA_MODE` | `synthetic` | `real` uses the restricted release |
-| `N_PERSONS` | `6000` | persons drawn for the synthetic panel |
-| `SYNTH_SEED` | `20261021` | seed of the synthetic panel |
-| `SYNTH_REBUILD` | unset | `1` rebuilds the synthetic panel and removes the previous synthetic run's outputs |
-| `SYNTH_FULL` | unset | `1` runs every bootstrap at its published size |
-| `SYNTH_KEEP_GOING` | unset | `1` runs every stage after one fails |
-| `HILDA_ROOT` | `run/` | the folder in which every stage reads and writes; if set, it must name `run/`, or `config.R` stops |
-| `HILDA_DATA_DIR` | `data/raw` | the raw release (real mode) |
-| `N_THREADS` | up to 4 | threads for fixest in the main script |
 
 ### 1b. The synthetic panel
 
@@ -82,9 +48,8 @@ Its numbers change with the seed and the panel size, and must not be reported
 or cited. Every result in the manuscript comes from real mode on HILDA General
 Release 24.
 
-The panel has 414 columns, and the paper uses about ninety of them. The loader was
-written for a wider set of questions about work and family, and its other columns
-take no part in any estimate.
+The paper uses about ninety of the 414 columns. The loader was written for a wider set of
+questions about work and family, and its other columns take no part in any estimate.
 
 ---
 
@@ -167,30 +132,28 @@ prints a red rule where each of those numbers belongs.
 
 ### 4.2 Controlled randomness
 
-The synthetic panel uses its own seed (`SYNTH_SEED`), so a given seed and panel
-size always give the same panel. Each bootstrap sets its seed where it runs. The
-selection stage's bootstrap uses `SEL_SEED`, default 20261215, and the two-date
-package uses 20261218. The net_participation stage uses the seed of 07's block Q, so
-its first 199 samples of people are block Q's. It checks that the intervals on those
-samples agree.
+The synthetic panel has its own seed, so a given seed and panel size always give the same
+panel. Each bootstrap sets its seed where it runs: 20261215 in the selection stage, for
+example, and 20261218 in the two-date package. The net_participation stage uses the seed
+of 07's block Q, so its first 199 samples of people are block Q's. It checks that the
+intervals on those samples agree.
 
 ### 4.3 Memory and runtime
 
-| Run | Machine | Time |
+| Run | Stage | Time |
 | --- | --- | --- |
-| Real mode, all stages | reference machine (Section 4.1) | about 3 hours and 20 minutes |
-| Synthetic mode, default | Linux, 2 cores, 7 GB RAM | about 17 minutes |
+| Real mode | all stages | about 3 hours and 20 minutes |
+| | net_participation, with 1,999 bootstrap samples | 2 hours |
+| | 07 | 24 minutes |
+| | 05 | 23 minutes |
+| | 06 and the master | 9 minutes each |
+| | selection, with 499 bootstrap samples | 7 minutes |
+| | each of the others | 2 minutes or less |
+| Synthetic mode | all stages, default settings | about 17 minutes |
 
-Most of the time goes into the person bootstraps. The net_participation stage draws
-1,999 replicates (`NPC_B`), which took two hours on 24 December 2026. In a run on 23
-December 2026, stage 07 took 24 minutes, 05 took 23, 06 and the master 9 each, and the
-selection stage, with 499 replicates (`SEL_B`), 7. Every other stage took two minutes or
-less. That includes the loader, which reads the raw release, and wave7, which builds a
-second panel from eighteen waves of it; later runs of wave7 use that panel again and
-take 15 seconds. Times vary: an earlier run on the same machine took 111 minutes for 07
-and 51 for 05.
-`NPC_B=0` skips the bootstrap of net_participation and `V7_Q_BOOT_B=0` the one in block
-Q of 07; the numbers that rest on them are then missing. The multiple-testing step and
+Most of the time goes into the person bootstraps. The real-mode times come from the
+reference machine (Section 4.1) on 23 and 24 December 2026, and they vary from run to run.
+The synthetic run used Linux with 2 cores and 7 GB of RAM. The multiple-testing step and
 the two-date package have not been timed.
 
 Peak memory on the real data was not recorded. The real panel has about three times
@@ -252,8 +215,8 @@ The scripts are in `R/stages/`, except the last one.
 - In real mode, net_participation runs after the two-date package (Section 6).
 - wave7 runs in real mode only. It builds its own panel from the raw release with a
   changed copy of the loader.
-- 07 runs in blocks, listed at the top of the script. `V7_BLOCKS` picks some of them,
-  for example `V7_BLOCKS=S,C,Q`; the others keep the numbers of their last run.
+- 07 runs in blocks, listed at the top of the script. `V7_BLOCKS` picks some of them (see
+  the settings in Section 6).
 
 ### Supporting scripts
 
@@ -334,33 +297,41 @@ and in lines for synthetic data, and none of these changes an estimate.
 
 ### Synthetic mode (no restricted data)
 
-Run `Rscript run_all.R`. Figures go to `run/els-cas-templates/figures/`, the
-folder the manuscript reads; table fragments go to `run/output/tables/`, and
-`paper_tables.R` copies each finished one to `run/els-cas-templates/tables/`.
-The summary at the end lists each stage as ok, ERROR or absent, and
-`run/run_logs/` holds each stage's log. `run/SYNTHETIC_DATA.txt` says that
-nothing in the folder is a result. Table 15 needs one more step, step 3 of
-real mode below; `B = 49` is enough on synthetic data, and the file it writes
-carries no mark. Tables 16 and 19 cannot be built on synthetic data, because
-the two-date package accepts only the full Release 24 roster. The two numbers
-that net_participation takes from the package are then missing too. The
-package has its own test on an invented panel: run
-`Rscript --vanilla test_synthetic.R` inside `HILDA_paired_v10_14/`. It takes
-under a minute and ends with PASS.
+Run `Rscript run_all.R`. It installs the packages, builds and checks the synthetic panel,
+and runs the stages in the order of Section 5, then the figures and the tables. It skips
+the steps that need the raw release or the real data: the loader, the Wave 24 calendar
+check, the panel from Wave 7 and the check of the numbers typed in the text. Every
+bootstrap draws 49 samples.
+
+- Figures go to `run/els-cas-templates/figures/` and finished table files to
+  `run/els-cas-templates/tables/`, the folders that the manuscript reads.
+- The summary at the end lists each stage as ok, ERROR or absent. `run/run_logs/` holds
+  each stage's log.
+- Every figure prints "Synthetic data: not a result". The table files say so in a comment,
+  `run/SYNTHETIC_DATA.txt` says so for the whole folder, and a draft compiled with these
+  files prints a notice under its title.
+- Many scripts warn when a result differs from the published value. On synthetic data that
+  is expected and does not stop the run. A stage still stops if it cannot reproduce
+  another stage's estimates from the same run.
+- Table 15 needs one more step, step 3 of real mode below. `B = 49` is enough here, and the
+  file it writes carries no mark.
+- Tables 16 and 19 cannot be built, because the two-date package accepts only the full
+  Release 24 roster. The two numbers that net_participation takes from the package are
+  then missing too. The package has its own test on an invented panel: run
+  `Rscript --vanilla test_synthetic.R` inside `HILDA_paired_v10_14/`. It takes under a
+  minute and ends with PASS.
 
 ### Real mode (reproduces the published results)
 
 1. Obtain HILDA General Release 24 from the Australian Data Archive (Section 2).
    Put the Stata files in `data/raw/`, or set `HILDA_DATA_DIR` to their folder.
-2. Run `DATA_MODE=real Rscript run_all.R`. It builds the panel with the loader
-   if it is not on disk and then runs every stage up to the tables through
-   `RUN_ALL.R`, which compares each stage's log with the values from the verified
-   run. It stops if a stage fails, or if the panel or the event-study sample is not
-   the paper's, and it lists every other difference at the end. The Wave 24 calendar
-   check reads the raw Wave 24 file from `HILDA_W24_FILE`, by default
-   `Combined_x240c.dta` in the data folder.
-3. Run the multiple-testing step, which writes Table 15 and which no driver
-   runs. In R, from the repository root:
+2. Run `DATA_MODE=real Rscript run_all.R`. It builds the panel if the panel is not on disk
+   and then runs every stage except net_participation and the check of the typed numbers,
+   which wait for step 5. It compares each stage's log with the values from the verified
+   run. It stops if `run/` holds the output of a synthetic run, if a stage fails, or if the
+   panel or the event-study sample is not the paper's, and it lists every other difference
+   at the end.
+3. Run the multiple-testing step, which writes Table 15. In R, from the repository root:
 
    ```r
    source("config.R"); setwd(PIPELINE_DIR)
@@ -373,9 +344,8 @@ under a minute and ends with PASS.
    The output folder must not exist yet. The bootstrap has its own seed
    (20261216) and refits the six outcomes for women and for men in each of
    its 499 samples, so the step is slow; a smaller `B` gives a quick trial.
-4. Run the two-date package, which writes Tables 16 and 19 and the two-date
-   sentences, and which no driver runs. In a new R session, from the repository
-   root:
+4. Run the two-date package, which writes Tables 16 and 19 and the two-date sentences. In
+   a new R session, from the repository root:
 
    ```r
    source("HILDA_paired_v10_14/generate_tables.R")
@@ -405,8 +375,7 @@ under a minute and ends with PASS.
    RUN_STAGES <- c("net_participation", "tables", "text_numbers"); source("RUN_ALL.R")
    ```
 
-   The bootstrap takes almost two hours; `NPC_B=0` skips it in the run of step 2,
-   whose intervals this step replaces. Afterwards every table fragment,
+   The bootstrap takes almost two hours. Afterwards every table fragment,
    figure and number that the paper reads is in `run/els-cas-templates/`. The last
    stage, `check_text_numbers.R`, covers the numbers that the paper does not read
    from a file because the authors typed them. It recomputes each one from this
@@ -428,6 +397,32 @@ source("config.R")      # copies R/ into run/ and points the contract there
 setwd(PIPELINE_DIR)     # run/, where every stage runs
 RUN_STAGES <- c("four_states", "selection"); source("RUN_ALL.R")
 ```
+
+### Settings
+
+These are environment variables. Set them in a shell, as in
+`SYNTH_FULL=1 Rscript run_all.R`, or in R with `Sys.setenv()` before
+`source("run_all.R")`.
+
+| Setting | Mode | Default | Effect |
+| --- | --- | --- | --- |
+| `DATA_MODE` | both | `synthetic` | `real` uses the restricted release |
+| `HILDA_ROOT` | both | `run/` | the folder in which every stage reads and writes; if set, it must name `run/` |
+| `N_THREADS` | both | up to 4 | threads for fixest in the main script |
+| `V7_BLOCKS` | both | `all` | the blocks of 07 to run, for example `S,C,Q`; the others keep the numbers of their last run |
+| `SEL_SEED` | both | `20261215` | seed of the selection stage's bootstrap |
+| `SEL_B` | real | `499` | bootstrap samples in the selection stage |
+| `V7_Q_BOOT_B` | both | `199`; `49` in synthetic mode | bootstrap samples in block Q of 07; `0` skips them |
+| `NPC_B` | both | `1999`; `49` in synthetic mode | bootstrap samples in net_participation; `0` skips them |
+| `HILDA_DATA_DIR` | real | `data/raw` | the folder that holds the raw release |
+| `HILDA_W24_FILE` | real | `Combined_x240c.dta` in that folder | the raw Wave 24 file, which the Wave 24 calendar check reads |
+| `N_PERSONS` | synthetic | `6000` | persons drawn for the synthetic panel |
+| `SYNTH_SEED` | synthetic | `20261021` | seed of the synthetic panel |
+| `SYNTH_REBUILD` | synthetic | unset | `1` rebuilds the synthetic panel and removes the previous synthetic run's outputs |
+| `SYNTH_FULL` | synthetic | unset | `1` runs every bootstrap at its published size |
+| `SYNTH_KEEP_GOING` | synthetic | unset | `1` runs every stage after one fails |
+
+If you skip a bootstrap, the numbers that rest on it are missing.
 
 ---
 
