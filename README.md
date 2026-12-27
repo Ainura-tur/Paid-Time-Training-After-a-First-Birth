@@ -433,12 +433,12 @@ RUN_STAGES <- c("four_states", "selection"); source("RUN_ALL.R")
 
 ## 7. Exhibits and the code that produces them
 
-This map follows the current draft, `Motherhood_training_v10.26.tex`. Table 6 is
-in Appendix A. Tables 7 to 35 and Figures 2 to 8 are in the online appendix. The
-file column names a table fragment in `run/els-cas-templates/tables/` or a figure
-in `run/els-cas-templates/figures/`. "Typed" means that the draft builds the table
-from registered numbers, which `paper_tables.R` writes to `paper_numbers.tex`
-with every other number the text quotes.
+This map follows the draft `Motherhood_training_v10.26.tex`. The files are in
+`run/els-cas-templates/`, under `tables/` or `figures/`. A "typed" table has no file of its
+own: the draft builds it from the registered numbers in `paper_numbers.tex`, which
+`paper_tables.R` writes.
+
+### Main text
 
 | Exhibit | File | Source |
 | --- | --- | --- |
@@ -447,6 +447,18 @@ with every other number the text quotes.
 | Table 3, paid-time and own-time training after the birth | typed | master, 06, sensitivity (the birth wave left out), identification (years 0 to 3), selection (counts) |
 | Table 4, what each estimate measures | typed | master, four_states, selection, net_participation (any workplace training) |
 | Table 5, workplace training at pre-birth hours | typed | net_participation, part H |
+| Figure 1(a), training around the birth | `ch_training_path` | `RUN_FIGURES_PAPER.R`, from identification |
+| Figure 1(b), parents employed at both dates | `selection_paths` | `RUN_FIGURES_PAPER.R`, from selection |
+
+### Appendices
+
+Table 6 is in Appendix A. The other exhibits are in the online appendix.
+
+<details>
+<summary>Show Tables 6 to 35 and Figures 2 to 8</summary>
+
+| Exhibit | File | Source |
+| --- | --- | --- |
 | Table 6, the model's predictions and the comparisons | typed | 07, block Q |
 | Table 7, parents with a second child | `ch_second_births` | 07 |
 | Table 8, training with and without a contribution to its cost | typed | net_participation, part C |
@@ -471,8 +483,6 @@ with every other number the text quotes.
 | Table 27, the wage gap around the birth | `wagepath_table` | `paper_tables.R`, from the master |
 | Table 28, the wage calculation under other returns and depreciation | typed | sensitivity, part W; 07, block W (the return) |
 | Tables 29 to 35, further analyses of hours, leave and attachment | `PH_appendix_section` and its `PH_` tables | 05, block R16 |
-| Figure 1(a), training around the birth | `ch_training_path` | `RUN_FIGURES_PAPER.R`, from identification |
-| Figure 1(b), parents employed at both dates | `selection_paths` | `RUN_FIGURES_PAPER.R`, from selection |
 | Figure 2, wage-sample coverage | `P4_wage_sample_selection` | `RUN_FIGURES_PAPER.R` |
 | Figure 3, paid-time training, later births and age | `ch_training_later_births` | identification |
 | Figure 4, paid-time less own-time training | `SA_paid_own_contrast` | `RUN_FIGURES_PAPER.R`, from 06 |
@@ -480,6 +490,8 @@ with every other number the text quotes.
 | Figure 6, which side moves | `ch_which_side` | 07 |
 | Figure 7, log hourly wages around the birth | `ch_wage_path` | identification |
 | Figure 8, wage differences and the illustration | `ch_wage_bound` | 07 |
+
+</details>
 
 ---
 
