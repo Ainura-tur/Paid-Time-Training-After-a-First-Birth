@@ -113,7 +113,7 @@ panel to `run/`. The stages then write derived files under `run/output/`,
 | `run/output/diagnostics/` | 05, robust, 06, 07, sensitivity, four_states, selection, identification, net_participation, wave7 | the appendix tables, the figures and the check of the typed numbers |
 | `run/output/numbers/*.csv` | the master, 05, 07, sensitivity, four_states, selection, identification, net_participation and other stages | `paper_numbers.tex`, the numbers the text quotes |
 | `run/output/multiple_testing/` | `multiple_testing_v10.R`, run by hand (Section 6) | Table 15 |
-| `run/output/two_dates/` | `HILDA_paired_v10_14/`, run by hand (Section 6) | Tables 16 and 19, the two-date sentences in Online Appendix E.8 and E.9, and net_participation, which takes one estimate from it |
+| `run/output/two_dates/` | `HILDA_paired_v10_14/`, run by hand (Section 6) | Tables 16 and 19, the two-date sentences in Online Appendix E.8 and E.9, one interval in Section 5.3, and net_participation, which takes one estimate from it |
 
 ---
 
@@ -285,8 +285,8 @@ and in lines for synthetic data, and none of these changes an estimate.
   them. The authors' copy of the stage ran on the real data with 1,999 samples on 24
   December 2026, and no other number changed.
 - Figure 1: `RUN_FIGURES_PAPER.R` now draws both panels, from the series that the
-  identification and selection stages save. The panels share one layout, and their values
-  are the same as before.
+  identification and selection stages save. The panels share one layout, and panel (a) also
+  shows the intervals for any workplace training. The values are the same as before.
 - Synthetic mode only: `CS_event_study.R` accepts the synthetic panel, which is smaller
   than its floor of 15,000 persons, and `paper_numbers.R` warns instead of stopping when a
   phrase such as "about a third" does not fit its number.
@@ -384,7 +384,7 @@ bootstrap draws 49 samples.
 6. Three steps look at the LaTeX source, which this repository does not hold.
    07 checks the `v7.*` keys that each `Motherhood_training*.tex` beside the
    tables folder uses, `paper_tables.R` reports the macros that the draft named by
-   `MANUSCRIPT` in `00_contract.R` (`Motherhood_training_v10.26.tex`) uses but no
+   `MANUSCRIPT` in `00_contract.R` (`Motherhood_training_v10.27.tex`) uses but no
    stage wrote, and `check_text_numbers.R` looks for each sentence that it checks.
    Without the source they say so and go on. None of these steps produces an
    exhibit.
@@ -428,7 +428,7 @@ If you skip a bootstrap, the numbers that rest on it are missing.
 
 ## 7. Exhibits and the code that produces them
 
-This map follows the draft `Motherhood_training_v10.26.tex`. The files are in
+This map follows the draft `Motherhood_training_v10.27.tex`. The files are in
 `run/els-cas-templates/`, under `tables/` or `figures/`. A "typed" table has no file of its
 own: the draft builds it from the registered numbers in `paper_numbers.tex`, which
 `paper_tables.R` writes.

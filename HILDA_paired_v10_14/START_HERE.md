@@ -53,7 +53,7 @@ for (d in c("run/output/tables", "run/els-cas-templates/tables"))
 - `paired_four.tex` holds the joint outcome for workplace training in paid or own time in Online Appendix E.8, and the joint tests, Table 19 and the two-date paragraph in E.9. It also defines a sentence for the Conclusion, which the paper does not use.
 - `paired_multiplicity.tex` holds Table 16 and its paragraph in Online Appendix E.7. The net_participation stage takes the two-date estimate for any workplace training from its Panel B, so run that stage next (step 5 of Section 6 in the main README). The text and Table 4 quote that estimate.
 
-Online Appendix E.9 also has one typed sentence, on all own-time training, with numbers from Table 19. If the run is ever redone, update them there.
+The paper also types numbers from Table 19: the interval for the paid-time difference in Section 5.3 and Online Appendix E.9, the change in own time only in Section 5.3, and a sentence on all own-time training in E.9. If the run is ever redone, `R/checks/check_text_numbers.R` compares them with the new values.
 
 Compile the paper until the cross-references settle, and confirm that Table 19 matches the review printout. Keep the roster, CSV files, checkpoints and logs inside the authorised environment. The paper compiles without either file, using its existing results and scope statements.
 

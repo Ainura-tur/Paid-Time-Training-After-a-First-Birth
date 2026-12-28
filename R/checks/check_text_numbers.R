@@ -95,7 +95,8 @@ local({
     f <- newest(file.path(c(td_out("tables"), get0("PAPER_TABLES", ifnotfound = td_out("tables"))), "paired_four.tex"))
     if (!length(f)) stop("neither comparison_pp.csv nor paired_four.tex from the two-date package", call. = FALSE)
     x <- readLines(f, warn = FALSE)
-    x <- x[startsWith(x, c(own_only = "Own time only &", own = "Own-time training &")[[y]])]
+    x <- x[startsWith(x, c(own_only = "Own time only &", own = "Own-time training &",
+                           paid = "Paid-time training &")[[y]])]
     v <- num(unlist(regmatches(x, gregexpr("[-+]?[0-9]+[.][0-9]+", x))))
     if (length(v) != 8L) stop("paired_four.tex holds no such row", call. = FALSE)
     used <<- union(used, f)
@@ -273,6 +274,10 @@ local({
 
   check("5.3", "two dates, own time only (points)", "own time only changes by $+0.1$ points", 0.1,
         two_dates("own_only", "paired_estimate"), 1)
+  # Sections 5.3 and E.9 both type this interval, from the paid-time row of Table 19.
+  s <- "$-0.70$ to $+1.45$"
+  check("5.3", "reweighted less two dates, paid time, lower end", s, -0.70, two_dates("paid", "aligned_minus_paired_lo"), 2)
+  check("5.3", "  upper end of the interval", s, 1.45, two_dates("paid", "aligned_minus_paired_hi"), 2)
   s <- "is $-1.09$ points among workers employed at both dates (95 percent bootstrap interval $-3.35$ to $+1.10$)"
   check("E.9", "two dates, all own time (points)", s, -1.09, two_dates("own", "paired_estimate"), 2)
   check("E.9", "  lower end of its interval", s, -3.35, two_dates("own", "paired_lo"), 2)

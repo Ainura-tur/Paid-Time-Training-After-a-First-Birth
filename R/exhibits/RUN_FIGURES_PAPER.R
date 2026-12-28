@@ -41,11 +41,12 @@ local({
   signed <- function(k) if (k == 0) "0" else sprintf("%+d", k)
 
   # ---- Figure 1 ------------------------------------------------------------------
-  # Panel (a) draws paid-time and any workplace training over own time only, from the
-  # identification stage. Panel (b) draws the main paid-time path beside the two-date
-  # comparison, over the number of parents employed at both dates, from the last run of
-  # the selection stage. The paper prints the two files side by side, so they share one
-  # plot size, one scale and one layout, and every axis stands at the same level.
+  # Panel (a) draws paid-time training (with a band) and any workplace training (with
+  # bars) over own time only, from the identification stage. Panel (b) draws the main
+  # paid-time path beside the two-date comparison, over the number of parents employed
+  # at both dates, from the last run of the selection stage. The paper prints the two
+  # files side by side, so they share one plot size, one scale and one layout, and every
+  # axis stands at the same level.
   cat("\n--- ch_training_path and selection_paths: Figure 1 ---\n")
   figure_1 <- function() {
     mode <- if (identical(tolower(Sys.getenv("DATA_MODE")), "synthetic")) "synthetic" else "real"
@@ -107,12 +108,15 @@ local({
                     lo = 100 * (a$gap - 1.96 * a$se), hi = 100 * (a$gap + 1.96 * a$se))
     paid <- with_ref(a, "paid-time training")
     own  <- with_ref(a, "own time only")
+    # Any workplace training stands beside the paid-time line, so that its intervals show.
+    whole <- transform(with_ref(a, "any workplace training"), k = k + 0.24)
     panel(
       key(c("Paid-time training", "Any workplace training"), c("black", "#257de0"), c("solid", "dashed"),
           c(16, 1)),
       ggplot(paid, aes(k, y)) + zero + band(paid) +
-        path(with_ref(a, "any workplace training"), "#257de0", "dashed", 1) + path(paid, "black", "solid", 16) +
-        change,
+        geom_linerange(data = whole, aes(ymin = lo, ymax = hi), colour = "#257de0", linewidth = 0.3,
+                       alpha = 0.7) +
+        path(whole, "#257de0", "dashed", 1) + path(paid, "black", "solid", 16) + change,
       ggplot(own, aes(k, y)) + zero + band(own) + path(own, "black", "solid", 16) + years +
         scale_y_continuous(breaks = seq(-10, 10, 5), labels = minus) + expand_limits(y = c(-5, 5)) +
         labs(x = "Years from first birth", y = "Own time\nonly") + th,
