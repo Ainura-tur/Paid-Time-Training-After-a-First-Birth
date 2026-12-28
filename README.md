@@ -40,7 +40,7 @@ source.
 ### 1b. The synthetic panel
 
 The synthetic panel is random data with the schema of the analysis panel that
-`01_build_panel.R` (build v21.49) writes: the same 414 columns, types, factor
+`01_build_panel.R` (build v21.51) writes: the same 415 columns, types, factor
 levels and panel attributes, plus `attr(, "synthetic") = TRUE`. It builds in
 the structure the designs depend on and plants effects of the kind the paper
 studies, so the estimates carry sensible signs; the generator documents both.
@@ -48,7 +48,7 @@ Its numbers change with the seed and the panel size, and must not be reported
 or cited. Every result in the manuscript comes from real mode on HILDA General
 Release 24.
 
-The paper uses about ninety of the 414 columns. The loader was written for a wider set of
+The paper uses about ninety of the 415 columns. The loader was written for a wider set of
 questions about work and family, and its other columns take no part in any estimate.
 
 ---
@@ -142,7 +142,8 @@ intervals on those samples agree.
 
 | Run | Stage | Time |
 | --- | --- | --- |
-| Real mode | all stages | about 3 hours and 20 minutes |
+| Real mode | everything, with the steps run by hand (Section 6) | about 7 hours and 30 minutes |
+| | all stages | about 3 hours and 20 minutes |
 | | net_participation, with 1,999 bootstrap samples | 2 hours |
 | | 07 | 24 minutes |
 | | 05 | 23 minutes |
@@ -152,9 +153,9 @@ intervals on those samples agree.
 | Synthetic mode | all stages, default settings | about 17 minutes |
 
 Most of the time goes into the person bootstraps. The real-mode times come from the
-reference machine (Section 4.1) on 23 and 24 December 2026, and they vary from run to run.
-The synthetic run used Linux with 2 cores and 7 GB of RAM. The multiple-testing step and
-the two-date package have not been timed.
+reference machine (Section 4.1) between 23 and 29 December 2026, and they vary from run to
+run. The synthetic run used Linux with 2 cores and 7 GB of RAM. The multiple-testing step
+and the two-date package were not timed on their own.
 
 Peak memory on the real data was not recorded. The real panel has about three times
 as many person-waves as the synthetic one (134,131 against 43,153), so a workstation
@@ -259,6 +260,9 @@ estimates afterwards and prints them.
 - Also came later: the two-date estimates for the four groups (Tables 16 and 19), the
   choice of the six comparisons that Table 15 adjusts for multiple testing (Online
   Appendix E.7), and the panel from Wave 7 (Table 14 and Online Appendix C.5).
+- Also came later: two corrections to the panel, on 28 December 2026. Employed people
+  whose usual hours are unknown now count as employed, and a degree sets a minimum for the
+  years of education. The main estimate was -9.76 percentage points before and is -9.72 now.
 - Code written after that point: stages 05, 07, four_states and selection,
   `multiple_testing_v10.R`, the two-date package, and three stages of December 2026:
   sensitivity, identification and net_participation.
@@ -266,30 +270,24 @@ estimates afterwards and prints them.
   the audit, and some variants of the other designs. They stay so that readers can see
   what was run.
 
-### 5.2 Changes since the published run
+### 5.2 The run behind the paper
 
-The numbers in the paper come from the authors' own copy of the code at commit `0e1126b`.
-The two copies differ only in folder names, in the drawing of figures, in checks on a run
-and in lines for synthetic data, and none of these changes an estimate.
+One run of this code on the real data, on 28 and 29 December 2026, produced every number
+and table in the paper and the series behind every figure. It includes Tables 15, 16 and
+19, which need the steps run by hand (Section 6). The run used commit `e8013a5` with the
+loader in this version (build v21.51).
 
-- Clean-up: the code at that commit also held analyses from earlier drafts, and later
-  commits remove them; Section 5.1 names the unreported analyses that stay. On the
-  synthetic panel, the code before and after the clean-up gives the same estimates in
-  every figure.
-- Check on the real data, 23 December 2026: the code at commit `5eadcf5` reproduced the
-  authors' panel, all 10,581 numbers that the code writes for the paper, and every table
-  that the run built. It did not build Tables 15, 16 and 19, which need the steps run by
-  hand (Section 6).
-- More bootstrap samples: net_participation now draws 1,999, not 199. This changes only
-  the intervals of the hours adjustments, in Tables 5 and 25 and in the text that cites
-  them. The authors' copy of the stage ran on the real data with 1,999 samples on 24
-  December 2026, and no other number changed.
-- Figure 1: `RUN_FIGURES_PAPER.R` now draws both panels, from the series that the
-  identification and selection stages save. The panels share one layout, and panel (a) also
-  shows the intervals for any workplace training. The values are the same as before.
-- Synthetic mode only: `CS_event_study.R` accepts the synthetic panel, which is smaller
-  than its floor of 15,000 persons, and `paper_numbers.R` warns instead of stopping when a
-  phrase such as "about a third" does not fit its number.
+Three things changed in the code after that run, and none of them changes an estimate:
+
+- the values that the checks expect, which now come from that run. They are in
+  `RUN_ALL.R`, four stages, `check_text_numbers.R` and the two-date package;
+- `RUN_FIGURES_PAPER.R`, which also draws the intervals for any workplace training in
+  panel (a) of Figure 1;
+- the synthetic panel, which follows build v21.51.
+
+Two lines apply in synthetic mode only. `CS_event_study.R` accepts the synthetic panel,
+which is smaller than its floor of 15,000 persons, and `paper_numbers.R` warns instead of
+stopping when a phrase such as "about a third" does not fit its number.
 
 ---
 

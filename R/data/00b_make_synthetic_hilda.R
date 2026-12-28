@@ -2,12 +2,12 @@
 # 00b_make_synthetic_hilda.R
 #
 # Writes a SYNTHETIC stand-in for the analysis panel that 01_build_panel.R
-# (build v21.49) writes from the restricted HILDA release, under the same name,
+# (build v21.51) writes from the restricted HILDA release, under the same name,
 # hilda_panel_data_W12_W24_slim.rds.
 #
 # Purpose: let a Data Editor, a referee, or anyone without HILDA access run
 # the code from start to end and confirm that it works. The data are random.
-# They carry the same 414 columns as the v21.49 panel, in the same order, with
+# They carry the same 415 columns as the v21.51 panel, in the same order, with
 # the same types, factor levels and panel attributes, and they build in the
 # structure the designs depend on:
 #   - an unbalanced panel with late entry, attrition and a wave-24 refresher;
@@ -79,7 +79,7 @@ cat(sprintf("  %s persons, waves 12-24, seed %d\n",
 cat(strrep("=", 72), "\n", sep = "")
 
 # ── 0. CONSTANTS (the loader's values) ───────────────────────────────────────
-BUILD_TAG <- "v21.49"
+BUILD_TAG <- "v21.51"
 WAVES <- 12:24
 NW    <- length(WAVES)
 FIRM_SIZE_BREAK_WAVE              <- 22L
@@ -325,14 +325,19 @@ unemp <- !emp & stats::runif(nrow(G)) < p_unemp
 G$esdtl_raw <- ifelse(emp & ft_lat > 0, 1, ifelse(emp, 2,
                       ifelse(unemp, pick(nrow(G), c(3, 4), c(.6, .4)),
                              pick(nrow(G), c(5, 6), c(.3, .7)))))
-G$fulltime <- ifelse(G$esdtl_raw == 1, 1, 0)
-G$parttime <- ifelse(G$esdtl_raw == 2, 1, 0)
+# About one in 300 employed person-waves has code 7: the usual hours are unknown, so
+# hours, full-time and part-time are missing. The rule draws no random numbers.
+no_hours <- emp & (31 * G$i + 17 * G$wave) %% 331 == 0
+G$esdtl_raw[no_hours] <- 7
+G$fulltime <- ifelse(no_hours, NA_real_, ifelse(G$esdtl_raw == 1, 1, 0))
+G$parttime <- ifelse(no_hours, NA_real_, ifelse(G$esdtl_raw == 2, 1, 0))
 nilf <- G$esdtl_raw %in% c(5, 6); unem <- G$esdtl_raw %in% c(3, 4)
 
 hrs_ft <- clamp(round(38 + abs(rnorm(nrow(G), 0, 6)) + 3 * (!fem)), 35, 75)
 hrs_pt <- clamp(round(rnorm(nrow(G), ifelse(mum_young, 18, 21), 7)), 1, 34)
-G$hours_worked_clean <- ifelse(G$esdtl_raw == 1, hrs_ft,
-                               ifelse(G$esdtl_raw == 2, hrs_pt, NA_real_))
+hrs <- ifelse(emp, ifelse(ft_lat > 0, hrs_ft, hrs_pt), NA_real_)
+G$hours_worked <- ifelse(no_hours, NA_real_, hrs)
+G$hours_worked_clean <- G$hours_worked
 sec <- emp & stats::runif(nrow(G)) < 0.06
 sec_h <- ifelse(sec, pmin(G$hours_worked_clean - 1, round(stats::runif(nrow(G), 3, 15))), 0)
 G$hours_worked_main_job <- ifelse(emp, G$hours_worked_clean - pmax(0, sec_h), NA_real_)
@@ -492,8 +497,7 @@ lnw <- 2.50 + 0.065 * educ_ref + 0.034 * ex - 0.0006 * ex^2 +
 defl <- DEFLATOR[G$wave - 11L]
 wage_seen <- emp & (!selfe | stats::runif(nG) < 0.5)
 hw_nom <- ifelse(wage_seen, exp(lnw) / defl, NA_real_)
-G$weekly_earnings <- ifelse(wage_seen & !is.na(G$hours_worked_clean),
-                            round(hw_nom * G$hours_worked_clean, 2), 0)
+G$weekly_earnings <- ifelse(wage_seen, round(hw_nom * hrs, 2), 0)
 hourly <- ifelse(G$weekly_earnings > 0 & !is.na(G$hours_worked_clean),
                  G$weekly_earnings / G$hours_worked_clean, NA_real_)
 G$hourly_wage_clean <- ifelse(is.na(hourly) | hourly < 10 | hourly > 500, NA_real_, hourly)
@@ -605,7 +609,7 @@ D$married_num <- as.numeric(D$married)
 D$fulltime_num <- as.numeric(D$fulltime)
 D$employed <- as.numeric(D$employed)
 D$fulltime_emp <- ifelse(is.na(D$employed) | D$employed != 1, NA_real_,
-                         as.numeric(D$esdtl_raw == 1))
+                         as.numeric(D$fulltime))
 
 # Education: educ_years is the running maximum of the per-wave report.
 D$educ_years_ref <- ifelse(!is.na(P$educ_up_wave[pi_]) & D$wave > P$educ_up_wave[pi_] &
@@ -1046,12 +1050,13 @@ D$period <- dplyr::case_when(D$year %in% 2015:2019 ~ "Pre_COVID",
 D$female <- as.numeric(D$female)
 
 # ── 19. FINAL SELECT, IN THE LOADER'S ORDER ──────────────────────────────────
-# The 414 columns of 01_build_panel.R v21.49, in the order of its final
+# The 415 columns of 01_build_panel.R v21.51, in the order of its final
 # select(). The generator stops if any of them is missing.
 col_order <- c(
   "person_id", "xwaveid", "wave", "year", "age", "age_sq", "female",
   "married", "ln_hourly_wage", "ln_hourly_wage_real", "hourly_wage_clean",
-  "real_hourly_wage", "deflator", "weekly_earnings", "hours_worked_clean",
+  "real_hourly_wage", "deflator", "weekly_earnings", "hours_worked",
+  "hours_worked_clean",
   "annual_income", "childcare_cost", "real_weekly_earnings",
   "real_annual_income", "ihs_weekly_earnings", "ihs_annual_income",
   "earnings_is_zero", "annual_income_is_zero", "earnings_source_flag",
@@ -1295,7 +1300,7 @@ attr(analysis_sample, "compensation_cols") <- list(
   base_note = paste("weekly_earnings and weekly_earnings_inc_ss are ALL JOBS;",
                     "noncash_benefits_weekly is the MAIN JOB; business income",
                     "is ANNUAL and is not in weekly_compensation."),
-  note = "Synthetic panel: same structure as the v21.49 attribute.")
+  note = "Synthetic panel: same structure as the v21.51 attribute.")
 attr(analysis_sample, "build_tag")    <- BUILD_TAG
 attr(analysis_sample, "restrictions") <- RESTRICTIONS
 attr(analysis_sample, "entrant_only_cols") <- c(

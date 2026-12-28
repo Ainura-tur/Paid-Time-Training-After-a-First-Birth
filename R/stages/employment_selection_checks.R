@@ -165,9 +165,9 @@ local({
   sa_tab <- do.call(rbind, lapply(names(fits), function(y) data.frame(outcome = y, t(post_of(y)))))
   if (mode == "real") {
     got <- c(fits$paid$g$post[["est"]], fits$contrast$g$post[["est"]], fits$own$g$post[["est"]])
-    if (any(abs(got - c(-0.0976, -0.0931, -0.00447)) > c(5.1e-5, 5.1e-5, 5.1e-6)) || fits$paid$n != 55121)
-      warning("The refitted event studies differ from the paper's (paid -0.0976, paid less own -0.0931, ",
-              "own -0.00447, n 55,121).", call. = FALSE)
+    if (any(abs(got - c(-0.0972, -0.0932, -0.0040)) > 5.1e-5) || fits$paid$n != 55204)
+      warning("The refitted event studies differ from the paper's (paid -0.0972, paid less own -0.0932, ",
+              "own -0.0040, n 55,204).", call. = FALSE)
   }
 
   # ------------------------------------------ person-by-wave matrices for the paired check

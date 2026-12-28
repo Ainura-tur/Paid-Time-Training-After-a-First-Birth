@@ -241,8 +241,8 @@ pf_benchmarks <- function(d,base) {
   effects <- c(p[pf_states,"main"],paid=p["paid","main"],own=p["own","main"],
     contrast=p["paid_own","main"],paired_paid=p["paid","paired"],
     aligned_paid=p["paid","aligned"],asked_paid=p["paid","asked_both"])
-  target <- c(68361,10902,2708,57271,8,55121,78,12,1,
-              -.0902,.0030,-.0074,.0946,-.0976,-.004,-.0931,-.1012,-.0974,-.1010)
+  target <- c(68361,10902,2708,57355,9,55204,78,12,1,
+              -.0900,.0032,-.0072,.0940,-.0972,-.004,-.0932,-.1005,-.0970,-.1003)
   values <- c(roster,effects)
   tol <- rep(0.000051,length(values)); tol[seq_along(roster)] <- 1e-9
   tol[names(values)=="own"] <- .00051
@@ -325,8 +325,8 @@ pf_infer <- function(base,sims) {
 
 # Diagnostic from the printed numbers, independent of the microdata bootstrap.
 pf_displayed_holm <- function() {
-  b <- c(-9.02,.30,-.74,9.46,-9.76,-.4,-9.31)
-  s <- c(2.12,.65,.94,2.21,2.19,1.1,2.27)
+  b <- c(-9.00,.32,-.72,9.40,-9.72,-.4,-9.32)
+  s <- c(2.11,.65,.94,2.20,2.18,1.1,2.26)
   p <- 2*stats::pnorm(-abs(b/s))
   data.frame(outcome=pf_family,pp=b,se_pp=s,p_approx=p,holm_approx=stats::p.adjust(p,"holm"))
 }
@@ -389,7 +389,7 @@ pf_extra_checks <- function(base,joint) {
     working_paid=j$estimate[j$outcome=="working_paid"],
     main_paid_only_se=base$se[["paid_only"]],main_own_only_se=base$se[["own_only"]],
     main_both_se=base$se[["both"]],main_neither_se=base$se[["neither"]])
-  target <- c(5345,6376,66089,-.1455,-.1055,.0212,.0065,.0094,.0221)
+  target <- c(5367,6407,66089,-.1450,-.1056,.0211,.0065,.0094,.0220)
   tol <- c(rep(0,3),rep(.000051,6))
   data.frame(metric=names(x),observed=unname(x),target=target,
              tolerance=tol,pass=is.finite(x)&abs(x-target)<=tol,row.names=NULL)

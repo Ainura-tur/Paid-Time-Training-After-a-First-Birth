@@ -43,7 +43,7 @@ STAGES <- list(
          "women's groups"   = "moved out: 6,136 person-waves across 1,398 women",
          "firm size"        = "firm_size_post22 non-missing: 23,844",
          "own-child rule"   = "only sign of a child on 759 person-waves",
-         "education rules"  = "copied rules reproduce the wave mutate on all 124,132",
+         "education rules"  = "copied rules reproduce the wave mutate on all 125,090",
          "the sample"       = "2,708 treated \\+ 8,194 never-treated = 10,902"),
        halt_on = c("row count", "parents carried", "women's groups", "firm size", "own-child rule",
                    "education rules", "the sample")),
@@ -54,19 +54,19 @@ STAGES <- list(
        pre = 'source("00_contract.R"); td_forget(); ',
        expect = list(
          "event sample"     = "68,361 person-waves, 10,902 persons",
-         "rate before"      = "(?m)^ +1 +3080 +0\\.2977 +0\\.0718",
+         "rate before"      = "(?m)^ +1 +3085 +0\\.2972 +0\\.0716",
          "missingness"      = "T0b_missingness_by_group\\.csv",
          "ledger rows"      = "contributes 33 ledger rows"),
        halt_on = "event sample"),
   list(id = "03b", script = "03b_fee_descriptives.R", mins = 1, log = "^03b_fee_descriptives_",
        expect = list(
-         "stacked sample"   = "114,542 person-wave-sources, 9,948 persons",
+         "stacked sample"   = "114,710 person-wave-sources, 9,953 persons",
          "ledger rows"      = "contributes 15 ledger rows")),
 
   # The main estimates, and the checks on them.
   list(id = "master", script = "MASTER_training_y.R", mins = 9, log = "^MASTER_training_",
        expect = list(
-         "main estimate"    = "(?m)^  paid-time training, employed, mothers less fathers: -0\\.0976 \\(SE 0\\.0219\\)",
+         "main estimate"    = "(?m)^  paid-time training, employed, mothers less fathers: -0\\.0972 \\(SE 0\\.0218\\)",
          "run complete"     = "Run complete")),
   list(id = "employer_checks", script = "employer_profile_checks.R", mins = 1, log = "^employer_profile_checks_",
        expect = list(
@@ -94,28 +94,28 @@ STAGES <- list(
        expect = list("main estimate" = "(?m)^  REPRODUCED: the main Sun-Abraham average")),
   list(id = "four_states", script = "four_states.R", mins = 2, log = "^four_states_",
        expect = list(
-         "proportional"     = "(?m)^  proportional contrast, Sun-Abraham: -0\\.265 \\(SE 0\\.158")),
+         "proportional"     = "(?m)^  proportional contrast, Sun-Abraham: -0\\.272 \\(SE 0\\.158")),
   list(id = "selection", script = "employment_selection_checks.R", mins = 7, slow = TRUE,
        log = "^employment_selection_checks_",
        expect = list(
-         "Table 2 counts"   = "(?m)^Table 2 counts: own-time fits 55,121, paid-less-own fits 55,121",
-         "Table 3 contrast" = "(?m)^Table 3: paid time only less both, Sun-Abraham -8\\.27 \\(SE 2\\.45\\)",
-         "main estimate"    = "(?m)^Post-birth average, headline:\\s+-9\\.76 ",
-         "two dates"        = "(?m)^Post-birth average, paired:\\s+-10\\.12 ")),
+         "Table 2 counts"   = "(?m)^Table 2 counts: own-time fits 55,204, paid-less-own fits 55,204",
+         "Table 3 contrast" = "(?m)^Table 3: paid time only less both, Sun-Abraham -8\\.29 \\(SE 2\\.43\\)",
+         "main estimate"    = "(?m)^Post-birth average, headline:\\s+-9\\.72 ",
+         "two dates"        = "(?m)^Post-birth average, paired:\\s+-10\\.05 ")),
   list(id = "identification", script = "identification_checks.R", mins = 1, log = "^identification_checks_",
        expect = list(
          "main estimate"    = "(?m)^  REPRODUCED: the main Sun-Abraham average",
-         "net of a trend"   = "(?m)^    average -9\\.76 \\(SE 2\\.19\\); net of the line -7\\.74 \\(SE 3\\.29\\)",
-         "fixed cohorts"    = "same cohorts -11\\.30 \\(SE 2\\.08\\), births in Waves 13-21")),
+         "net of a trend"   = "(?m)^    average -9\\.72 \\(SE 2\\.18\\); net of the line -7\\.72 \\(SE 3\\.28\\)",
+         "fixed cohorts"    = "same cohorts -11\\.31 \\(SE 2\\.07\\), births in Waves 13-21")),
   # Any workplace training, hours and the cost of training. This stage and the last
   # one read the two-date estimates, which the authors run by hand (README Section 6).
   list(id = "net_participation", script = "net_participation_checks.R", mins = 120, slow = TRUE,
        log = "^net_participation_checks_",
        expect = list(
          "main estimate"    = "(?m)^  REPRODUCED: the main Sun-Abraham average",
-         "own time offsets" = "own time only offsets 3\\.0 percent of the paid-time fall \\(95 percent interval -11\\.5 to 17\\.4\\)",
+         "own time offsets" = "own time only offsets 3\\.3 percent of the paid-time fall \\(95 percent interval -11\\.2 to 17\\.8\\)",
          "hours"            = "(?m)^  REPRODUCED reduction in the paid-time gap, dfl5, percent: \\+12\\.1218 here",
-         "two dates"        = "employed at both dates, any workplace training \\(two-date bundle\\): -10\\.00 \\(SE 2\\.26\\)")),
+         "two dates"        = "employed at both dates, any workplace training \\(two-date bundle\\): -9\\.91 \\(SE 2\\.26\\)")),
   # The panel from Wave 7. The first run builds a second panel from the raw release;
   # later runs read that file and take 15 seconds.
   list(id = "wave7", script = "wave7_panel.R", mins = 2, slow = TRUE, log = "^wave7_panel_",

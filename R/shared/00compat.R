@@ -21,9 +21,9 @@ suppressPackageStartupMessages(library(dplyr))
 
 # ---- constants ------------------------------------------------------------------
 # The panel carries the loader's own values, and compat_panel_check() compares the
-# two. The paper uses build v21.49; an earlier build lacks columns that the stages
-# read.
-COMPAT_MIN_PANEL_TAG              <- "v21.49"
+# two. The paper uses build v21.51; earlier builds count employed people whose usual
+# hours are unknown as out of work.
+COMPAT_MIN_PANEL_TAG              <- "v21.51"
 TRAINING_GATE_POSITION_BREAK_WAVE <- 20L   # the training questions change position
 STUDY_ITEM_BREAK_WAVE             <- 24L   # the sample refresher
 

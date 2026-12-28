@@ -4,7 +4,7 @@
 # Checks the synthetic panel that 00b_make_synthetic_hilda.R writes. It tests
 # the GENERATOR, not the paper. Three parts:
 #
-#   A. Schema. The 414 columns of the v21.49 panel, in the loader's order,
+#   A. Schema. The 415 columns of the v21.51 panel, in the loader's order,
 #      the factor levels, and the panel attributes the compat guards read.
 #   B. Invariants the stages rely on: absorbing parenthood, the roster,
 #      reciprocal couple links, the training gate, module and entrant-only
@@ -118,6 +118,11 @@ check("training is reported only where the module was asked",
       all(panel$any_training[!asked] == 0))
 check("almost every employed person-wave is asked (routing through employment)",
       mean(asked[panel$employed == 1]) > 0.999)
+no_hours <- panel$esdtl_raw %in% 7
+check("code 7 counts as employed, with hours, full-time and part-time missing",
+      any(no_hours) && identical(panel$employed == 1, panel$esdtl_raw %in% c(1, 2, 7)) &&
+        all(is.na(panel[no_hours, c("hours_worked", "hours_worked_clean", "fulltime",
+                                    "parttime", "fulltime_emp")])))
 fert <- c("currently_pregnant", "partner_pregnant", "self_or_partner_pregnant",
           "expected_birth_month", "expected_birth_year")
 check("fertility-module items only at waves 15, 19, 23",

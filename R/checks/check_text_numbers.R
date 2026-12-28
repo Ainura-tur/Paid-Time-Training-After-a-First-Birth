@@ -197,45 +197,50 @@ local({
       note = note, text = text, stringsAsFactors = FALSE)
   }
 
-  s <- "between 0.206 and 0.239"
-  check("2.1", "paid-time incidence, lowest wave", s, 0.206, min(coverage()$rate_pewt), 3)
-  check("2.1", "paid-time incidence, highest wave", s, 0.239, max(coverage()$rate_pewt), 3)
+  s <- "between 20.6 and 23.8 percent"
+  check("2.2", "paid-time incidence, lowest wave (%)", s, 20.6, 100 * min(coverage()$rate_pewt), 1)
+  check("2.2", "paid-time incidence, highest wave (%)", s, 23.8, 100 * max(coverage()$rate_pewt), 1)
+  s <- "between 0.206 and 0.238"
+  check("C.4", "paid-time incidence, lowest wave", s, 0.206, min(coverage()$rate_pewt), 3)
+  check("C.4", "paid-time incidence, highest wave", s, 0.238, max(coverage()$rate_pewt), 3)
   s <- "Own-time incidence lies between 0.048 and 0.057 up to Wave~19. It falls to 0.036 at Wave~22 and partly recovers to 0.046 at Wave~24."
   own <- function(w) { x <- coverage(); x$rate_peot[x$wave %in% w] }
   check("C.4", "own-time incidence to Wave 19, lowest", s, 0.048, min(own(12:19)), 3)
   check("C.4", "own-time incidence to Wave 19, highest", s, 0.057, max(own(12:19)), 3)
   check("C.4", "own-time incidence, Wave 22", s, 0.036, own(22), 3)
   check("C.4", "own-time incidence, Wave 24", s, 0.046, own(24), 3)
-  check("C.4", "employed person-waves not asked", "All but eight employed person-waves were asked.", 8,
+  check("C.4", "employed person-waves not asked", "All but nine employed person-waves were asked.", 9,
         sum(coverage()$gap_emp), n = TRUE)
-  s <- "Of the mothers out of work at the birth wave, 70.9 percent were asked, against 32.5 percent of all person-waves out of work."
-  check("C.3", "mothers out of work at the birth wave, asked (%)", s, 70.9,
+  check("C.3", "employed person-waves not asked", "and to nine employed person-waves in the event-study sample", 9,
+        sum(coverage()$gap_emp), n = TRUE)
+  s <- "Of the mothers out of work at the birth wave, 70.8 percent were asked, against 32.0 percent of all person-waves out of work."
+  check("C.3", "mothers out of work at the birth wave, asked (%)", s, 70.8,
         100 * mean(ev$training_module_asked[out_of_work] %in% 1), 1)
-  check("C.3", "all person-waves out of work, asked (%)", s, 32.5,
+  check("C.3", "all person-waves out of work, asked (%)", s, 32.0,
         100 * mean(fr$asked[fr$employed %in% 0] %in% 1), 1)
 
   s <- "falls from 9.3 percentage points in the wave before birth to 0.4 points in the birth wave"
   gap <- function(k) { p <- profile(); p <- p[p$k == k, ]; p$rate_1 - p$rate_0 }
   check("5.2", "raw gap, wave before birth (points)", s, 9.3, 100 * gap(-1), 1)
   check("5.2", "raw gap, birth wave (points)", s, 0.4, 100 * gap(0), 1)
-  s <- "At the five leads with more than five hundred person-waves per sex, the women-minus-men gap lies between 0.085 and 0.101."
+  s <- "At the five leads with more than five hundred person-waves per sex, the women-minus-men gap lies between 0.084 and 0.100."
   check("D", "leads with more than 500 per sex", s, 5, nrow(leads_500()))
-  check("D", "raw gap at those leads, lowest", s, 0.085, with(leads_500(), min(rate_1 - rate_0)), 3)
-  check("D", "raw gap at those leads, highest", s, 0.101, with(leads_500(), max(rate_1 - rate_0)), 3)
-  s <- "It falls by 0.089 (SE 0.025) at the birth wave, the only change between adjacent horizons that is distinguishable from zero, and it recovers to about 0.06 by six years after the birth."
-  check("D", "change in the raw gap, birth wave", s, 0.089, -raw_step(0)[["change"]], 3)
+  check("D", "raw gap at those leads, lowest", s, 0.084, with(leads_500(), min(rate_1 - rate_0)), 3)
+  check("D", "raw gap at those leads, highest", s, 0.100, with(leads_500(), max(rate_1 - rate_0)), 3)
+  s <- "It falls by 0.090 (SE 0.025) at the birth wave, the only change between adjacent horizons that is distinguishable from zero, and it recovers to about 0.06 by six years after the birth."
+  check("D", "change in the raw gap, birth wave", s, 0.090, -raw_step(0)[["change"]], 3)
   check("D", "  its standard error", s, 0.025, raw_step(0)[["se"]], 3)
   check("D", "changes distinguishable from zero", s, 1,
         sum(vapply(-7:8, function(k) { x <- raw_step(k); abs(x[["change"]]) > 1.96 * x[["se"]] }, NA)))
   check("D", "raw gap six years after the birth", s, 0.06, gap(6), 2)
 
-  s <- "The rate is 37.7 percent of employed person-waves in the public sector against 18.7 outside it, and 36.7 under union coverage against 19.4 without, on 56,639 person-waves."
-  check("A.1", "paid-time training, public sector (%)", s, 37.7, union_public("pub_pre")$rate_yes_pct, 1)
+  s <- "The rate is 37.6 percent of employed person-waves in the public sector against 18.7 outside it, and 36.7 under union coverage against 19.4 without, on 56,751 person-waves."
+  check("A.1", "paid-time training, public sector (%)", s, 37.6, union_public("pub_pre")$rate_yes_pct, 1)
   check("A.1", "paid-time training, elsewhere (%)", s, 18.7, union_public("pub_pre")$rate_no_pct, 1)
   check("A.1", "paid-time training, union (%)", s, 36.7, union_public("uni_pre")$rate_yes_pct, 1)
   check("A.1", "paid-time training, no union (%)", s, 19.4, union_public("uni_pre")$rate_no_pct, 1)
-  check("A.1", "person-waves, public sector rows", s, 56639, union_public("pub_pre")$n_total, n = TRUE)
-  check("A.1", "person-waves, union rows", s, 56639, union_public("uni_pre")$n_total, n = TRUE)
+  check("A.1", "person-waves, public sector rows", s, 56751, union_public("pub_pre")$n_total, n = TRUE)
+  check("A.1", "person-waves, union rows", s, 56751, union_public("uni_pre")$n_total, n = TRUE)
 
   s <- "The wage sample loses 33.4 percent of mothers' person-waves, against 20.6 percent of never-mothers'."
   check("B.3", "wage missing, mothers (%)", s, 33.4, wage_loss("mothers"), 1)
@@ -249,43 +254,46 @@ local({
   s <- "6,762 couples and 39,150 couple-waves"
   check("B.7", "couples", s, 6762, n_distinct(cw$couple), n = TRUE)
   check("B.7", "couple-waves", s, 39150, n_distinct(paste(cw$couple, cw$wave)), n = TRUE)
-  s <- "The 10,162 person-waves in Table~\\ref{tab:training_main} represent 5,081 matched couple-waves."
-  check("B.7", "person-waves, within-couple row", s, 10162, couples_n(), n = TRUE)
-  check("B.7", "couple-waves, within-couple row", s, 5081, couples_n() / 2, n = TRUE)
-  s <- "Of the 18,694 employed person-waves with training, fewer than five have no answer"
-  check("C.2", "employed person-waves with training", s, 18694, sum(trainee), n = TRUE)
+  s <- "The 10,190 person-waves in Table~\\ref{tab:training_main} represent 5,095 matched couple-waves."
+  check("B.7", "person-waves, within-couple row", s, 10190, couples_n(), n = TRUE)
+  check("B.7", "couple-waves, within-couple row", s, 5095, couples_n() / 2, n = TRUE)
+  s <- "Of the 18,711 employed person-waves with training, fewer than five have no answer"
+  check("C.2", "employed person-waves with training", s, 18711, sum(trainee), n = TRUE)
   check("C.2", "  with no answer on costs", s, NA, sum(trainee & is.na(ev$training_self_funded_z)), few = TRUE)
 
   s <- "In Wave~24, the only wave with a separate parental leave module \\citep{HILDAManual24}, the 16 respondents who took more than 180 days of leave in the previous twelve months still report 96.5 percent"
   check("6.2", "respondents with over 180 days of leave", s, 16, leave24()$persons, n = TRUE)
   check("6.2", "  their share of the year in a job (%)", s, 96.5, leave24()$mean_capj, 1)
 
-  s <- "60 mothers and 40 fathers have no employed pre-birth observation"
-  check("E.8", "mothers employed only from the birth on", s, 60, only_after(1), n = TRUE)
-  check("E.8", "fathers employed only from the birth on", s, 40, only_after(0), n = TRUE)
-  s <- "the two-date comparison includes 723 of the 791 mothers and 1,094 of the 1,204 fathers in the employed regression"
-  check("E.9", "mothers at the birth wave, two dates", s, 723, birth_wave(1)$paired, n = TRUE)
-  check("E.9", "mothers at the birth wave, employed fit", s, 791, birth_wave(1)$fitted, n = TRUE)
-  check("E.9", "fathers at the birth wave, two dates", s, 1094, birth_wave(0)$paired, n = TRUE)
-  check("E.9", "fathers at the birth wave, employed fit", s, 1204, birth_wave(0)$fitted, n = TRUE)
-  s <- "percent of all 1,398 mothers and \\pnfp{100*1094/1310} percent of all 1,310 fathers observed at that wave"
+  s <- "58 mothers and 38 fathers have no employed pre-birth observation"
+  check("E.8", "mothers employed only from the birth on", s, 58, only_after(1), n = TRUE)
+  check("E.8", "fathers employed only from the birth on", s, 38, only_after(0), n = TRUE)
+  s <- "Employed only in the birth wave or later & 58 & 38"
+  check("E.8", "mothers employed only from the birth on, Table 17", s, 58, only_after(1), n = TRUE)
+  check("E.8", "fathers employed only from the birth on, Table 17", s, 38, only_after(0), n = TRUE)
+  s <- "the two-date comparison includes 727 of the 794 mothers and 1,099 of the 1,206 fathers in the employed regression"
+  check("E.9", "mothers at the birth wave, two dates", s, 727, birth_wave(1)$paired, n = TRUE)
+  check("E.9", "mothers at the birth wave, employed fit", s, 794, birth_wave(1)$fitted, n = TRUE)
+  check("E.9", "fathers at the birth wave, two dates", s, 1099, birth_wave(0)$paired, n = TRUE)
+  check("E.9", "fathers at the birth wave, employed fit", s, 1206, birth_wave(0)$fitted, n = TRUE)
+  s <- "percent of all 1,398 mothers and \\pnfp{100*1099/1310} percent of all 1,310 fathers observed at that wave"
   check("E.9", "mothers observed at the birth wave", s, 1398, birth_wave(1)$roster, n = TRUE)
   check("E.9", "fathers observed at the birth wave", s, 1310, birth_wave(0)$roster, n = TRUE)
 
   check("5.3", "two dates, own time only (points)", "own time only changes by $+0.1$ points", 0.1,
         two_dates("own_only", "paired_estimate"), 1)
   # Sections 5.3 and E.9 both type this interval, from the paid-time row of Table 19.
-  s <- "$-0.70$ to $+1.45$"
-  check("5.3", "reweighted less two dates, paid time, lower end", s, -0.70, two_dates("paid", "aligned_minus_paired_lo"), 2)
-  check("5.3", "  upper end of the interval", s, 1.45, two_dates("paid", "aligned_minus_paired_hi"), 2)
-  s <- "is $-1.09$ points among workers employed at both dates (95 percent bootstrap interval $-3.35$ to $+1.10$)"
-  check("E.9", "two dates, all own time (points)", s, -1.09, two_dates("own", "paired_estimate"), 2)
-  check("E.9", "  lower end of its interval", s, -3.35, two_dates("own", "paired_lo"), 2)
-  check("E.9", "  upper end of its interval", s, 1.10, two_dates("own", "paired_hi"), 2)
-  s <- "exceeds the two-date estimate by 0.67 points ($+0.02$ to $+1.32$)"
+  s <- "$-0.72$ to $+1.42$"
+  check("5.3", "reweighted less two dates, paid time, lower end", s, -0.72, two_dates("paid", "aligned_minus_paired_lo"), 2)
+  check("5.3", "  upper end of the interval", s, 1.42, two_dates("paid", "aligned_minus_paired_hi"), 2)
+  s <- "is $-1.03$ points among workers employed at both dates (95 percent bootstrap interval $-3.25$ to $+1.15$)"
+  check("E.9", "two dates, all own time (points)", s, -1.03, two_dates("own", "paired_estimate"), 2)
+  check("E.9", "  lower end of its interval", s, -3.25, two_dates("own", "paired_lo"), 2)
+  check("E.9", "  upper end of its interval", s, 1.15, two_dates("own", "paired_hi"), 2)
+  s <- "exceeds the two-date estimate by 0.67 points ($+0.02$ to $+1.31$)"
   check("E.9", "reweighted less two dates, all own time", s, 0.67, two_dates("own", "aligned_minus_paired_estimate"), 2)
   check("E.9", "  lower end of its interval", s, 0.02, two_dates("own", "aligned_minus_paired_lo"), 2)
-  check("E.9", "  upper end of its interval", s, 1.32, two_dates("own", "aligned_minus_paired_hi"), 2)
+  check("E.9", "  upper end of its interval", s, 1.31, two_dates("own", "aligned_minus_paired_hi"), 2)
 
   s <- "gives $-0.105$ (SE $0.019$), and dropping them from the first reported change of employer gives $-0.109$ (SE $0.017$)."
   check("F.1", "same employer, tenure never resets", s, -0.105, employer("employer tenure never resets")$est, 3)
@@ -314,28 +322,44 @@ local({
 
   # The panel from Wave 7. wave7_panel.R writes this run's values.
   w7 <- "wave7: "
-  s <- "the static estimate is $-0.107$ (SE 0.013) and the Sun--Abraham average $-0.075$ (SE 0.020)"
+  s <- "the static estimate is $-0.106$ (SE 0.013) and the Sun--Abraham average $-0.073$ (SE 0.020)"
   q <- "static estimate, employed"
-  check("C.5", paste0(w7, q), s, -0.107, wave7(q), 3)
+  check("C.5", paste0(w7, q), s, -0.106, wave7(q), 3)
   check("C.5", "  its standard error", s, 0.013, wave7(c(q, 1)), 3)
   q <- "Sun-Abraham average"
-  check("C.5", paste0(w7, q), s, -0.075, wave7(q), 3)
+  check("C.5", paste0(w7, q), s, -0.073, wave7(q), 3)
   check("C.5", "  its standard error", s, 0.020, wave7(c(q, 1)), 3)
-  check("C.5", "  joint test of the leads, p", "The joint test of the leads gives $p = 0.23$ on the longer panel", 0.23,
+  check("C.5", "  joint test of the leads, p", "The joint test of the leads gives $p = 0.22$ on the longer panel", 0.22,
         wave7(c(q, 2)), 2)
-  s <- "The main panel's cohorts give $-0.095$ on the longer panel, while births in Waves 8--12, which carry 41 percent of the post-birth weight, give $-0.046$ (SE 0.035); the difference between the two, 0.050 (SE 0.040), is not significant."
-  check("C.5", paste0(w7, "the main panel's cohorts"), s, -0.095, wave7("Sun-Abraham average, the main panel's cohorts"), 3)
+  s <- "The main panel's cohorts give $-0.094$ on the longer panel, while births in Waves 8--12, which carry 41 percent of the post-birth weight, give $-0.043$ (SE 0.035); the difference between the two, 0.051 (SE 0.040), is not significant."
+  check("C.5", paste0(w7, "the main panel's cohorts"), s, -0.094, wave7("Sun-Abraham average, the main panel's cohorts"), 3)
   q <- "Sun-Abraham average, births in Waves 8 to 12"
-  check("C.5", paste0(w7, "births in Waves 8 to 12"), s, -0.046, wave7(q), 3)
+  check("C.5", paste0(w7, "births in Waves 8 to 12"), s, -0.043, wave7(q), 3)
   check("C.5", "  its standard error", s, 0.035, wave7(c(q, 1)), 3)
   check("C.5", "  their share of the weight (%)", s, 41, wave7(c(q, 2)))
-  check("C.5", paste0(w7, "new less old cohorts"), s, 0.050, wave7("new less old cohorts"), 3)
+  check("C.5", paste0(w7, "new less old cohorts"), s, 0.051, wave7("new less old cohorts"), 3)
   check("C.5", "  its standard error", s, 0.040, wave7(c("new less old cohorts", 1)), 3)
-  s <- "Without Wave~11 it gives $p = 0.83$, and the average is $-0.077$ (SE 0.021)."
+  s <- "Without Wave~11 it gives $p = 0.84$, and the average is $-0.075$ (SE 0.021)."
   q <- "average without Wave 11 and without births in Wave 12"
-  check("C.5", paste0(w7, "without Wave 11"), s, -0.077, wave7(q), 3)
+  check("C.5", paste0(w7, "without Wave 11"), s, -0.075, wave7(q), 3)
   check("C.5", "  its standard error", s, 0.021, wave7(c(q, 1)), 3)
-  check("C.5", "  joint test of the leads, p", s, 0.83, wave7(c(q, 2)), 2)
+  check("C.5", "  joint test of the leads, p", s, 0.84, wave7(c(q, 2)), 2)
+  # The same estimates in the main text, in E.6 and in Table 14.
+  births <- "Sun-Abraham average, births in Waves 8 to 12"
+  later  <- "Sun-Abraham average, the main panel's cohorts"
+  s <- "4.3 points (SE 3.5) against about 9.4 for the later births"
+  check("5.2", paste0(w7, "births in Waves 8 to 12 (points)"), s, 4.3, -100 * wave7(births), 1)
+  check("5.2", "  its standard error", s, 3.5, 100 * wave7(c(births, 1)), 1)
+  check("5.2", paste0(w7, "later births (points)"), s, 9.4, -100 * wave7(later), 1)
+  s <- "$-0.043$ (SE 0.035) against $-0.094$ for the later cohorts"
+  check("E.6", paste0(w7, "births in Waves 8 to 12"), s, -0.043, wave7(births), 3)
+  check("E.6", "  its standard error", s, 0.035, wave7(c(births, 1)), 3)
+  check("E.6", paste0(w7, "later cohorts"), s, -0.094, wave7(later), 3)
+  s <- "Panel from Wave~7 & $-0.073$ (0.020) & $-0.106$ (0.013)"
+  check("E.6", paste0(w7, "Sun-Abraham average, Table 14"), s, -0.073, wave7("Sun-Abraham average"), 3)
+  check("E.6", "  its standard error", s, 0.020, wave7(c("Sun-Abraham average", 1)), 3)
+  check("E.6", paste0(w7, "static estimate, Table 14"), s, -0.106, wave7("static estimate, employed"), 3)
+  check("E.6", "  its standard error", s, 0.013, wave7(c("static estimate, employed", 1)), 3)
   check("C.5", paste0(w7, "top-up sample never asked (%)"),
         "Sixty-three percent of the employed respondents first interviewed in that wave were never asked the module", 63,
         wave7("employed and first seen in Wave 11, never asked the module (%)"))

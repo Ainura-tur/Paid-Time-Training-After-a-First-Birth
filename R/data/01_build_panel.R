@@ -1,6 +1,6 @@
 # =====================================================================
 # 01_build_panel.R builds the analysis panel from HILDA General Release 24, Waves 12
-# to 24: one row per person and wave, ages 20 to 55, 414 columns. The paper uses
+# to 24: one row per person and wave, ages 20 to 55, 415 columns. The paper uses
 # about ninety of them, mostly on training, work and births. The loader was written
 # for a wider set of questions, and its other columns do no harm.
 #
@@ -60,7 +60,7 @@ assign(".LD_RUNNING", TRUE, envir = globalenv())
 
 # ---- build tag ----
 # Read by every warning and stop in this file.
-BUILD_TAG <- "v21.49"
+BUILD_TAG <- "v21.51"
 
 # DROP THE WAVE-PREFIXED SOURCE COLUMNS AT THE END OF EACH WAVE.
 DROP_WAVE_PREFIXED_RAWS <- TRUE
@@ -1218,18 +1218,21 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       # Employment
       esdtl_raw = safe_numeric(., v$esdtl),
       # NA-propagating: a missing esdtl must NOT be coded as non-employed
-      # (%in% alone would map NA to 0).
+      # (%in% alone would map NA to 0). Code 7 is employed with usual hours
+      # unknown (esbrd is 1), so full-time and part-time stay missing for it.
       employed = ifelse(is.na(esdtl_raw), NA_real_,
-                        as.numeric(esdtl_raw %in% c(1, 2))),
-      fulltime = ifelse(esdtl_raw == 1, 1, 0),
+                        as.numeric(esdtl_raw %in% c(1, 2, 7))),
+      fulltime = ifelse(esdtl_raw %in% 7, NA_real_,
+                        ifelse(esdtl_raw == 1, 1, 0)),
       # numeric copies, for use in formulas
       married_num  = as.numeric(married),
       fulltime_num = as.numeric(fulltime),
-      parttime = ifelse(esdtl_raw == 2, 1, 0),
+      parttime = ifelse(esdtl_raw %in% 7, NA_real_,
+                        ifelse(esdtl_raw == 2, 1, 0)),
       # fulltime is esdtl_raw == 1, so it is 0 for the unemployed and for those
       # out of the labour force as well as for part-time workers.
       fulltime_emp = ifelse(is.na(employed) | employed != 1, NA_real_,
-                            as.numeric(esdtl_raw == 1)),
+                            fulltime),
       
       fy_share_employed = safe_numeric(., v$capj) / 100,
       fy_share_employed = ifelse(fy_share_employed > 1, NA_real_, fy_share_employed),
@@ -1745,6 +1748,14 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
         # === DEFAULT ===
         TRUE ~ NA_real_
       ),
+      # A degree that HILDA records in edhigh1 counts even when the person has
+      # finished a lower qualification since the last interview.
+      educ_years = pmax(educ_years,
+                        case_when(edhigh1_raw == 1 ~ 18,
+                                  edhigh1_raw == 2 ~ 17,
+                                  edhigh1_raw == 3 ~ 16,
+                                  TRUE ~ NA_real_),
+                        na.rm = TRUE),
       
       # Create field indicators for enriched pathways. flag_any_set() returns NA where
       # no component is observed.
@@ -3086,7 +3097,7 @@ process_all_waves <- function(data_dir, wpi_data) {
   # ------------------------------------------------------------------
   # CHECKPOINT VERSION: bump this string whenever the wave processing logic
   # changes (variable construction, recoding, new variables).
-  CHECKPOINT_TAG <- "v21_50"
+  CHECKPOINT_TAG <- "v21_51"
   # Content-determining inputs. get_wave_vars() is called for a fixed
   # wave letter purely to enumerate the map deterministically; the
   # NAMES and the mnemonic SUFFIXES are what matter, not the letter.
@@ -5592,7 +5603,9 @@ analysis_sample <- panel_full %>%
     # === Wages (outcome) ===
     ln_hourly_wage, ln_hourly_wage_real,
     hourly_wage_clean, real_hourly_wage, deflator,
-    weekly_earnings, hours_worked_clean,
+    # hours_worked is HILDA's answer. hours_worked_clean drops 0 and values
+    # above 100.
+    weekly_earnings, hours_worked, hours_worked_clean,
     annual_income, childcare_cost,
     
     # === Earnings ===

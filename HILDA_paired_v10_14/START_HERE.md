@@ -37,7 +37,7 @@ review_paired_results(folder)
 
 This reads the saved CSV files only. It prints, in percentage points, the main, reweighted and two-date estimates for the four groups, overall participation and the two totals, with the two-date intervals and both differences (common weights, and main minus two dates). It then prints the two joint tests, an identity check (the difference for overall participation equals the paid-time difference plus the own-time-only difference), four prompts and the paid-time row against the printed values.
 
-Each prompt names the places in the paper that rest on the main estimates. `OK` means the prompt did not fire. `REVIEW` means that those places should be reread against the new numbers. The prompts use the yardstick of Section 5.2, a move of about a fifth. A small difference or a large p-value cannot establish equality or rule out selection at the later date.
+Each prompt names the places in the paper that rest on the main estimates. `OK` means the prompt did not fire. `REVIEW` means that those places should be reread against the new numbers. The prompts use the yardstick of Section 5.2, a move of about a sixth. A small difference or a large p-value cannot establish equality or rule out selection at the later date.
 
 The CSV files remain the full record. `comparison_pp.csv` uses percentage points. `joint_outcomes.csv`, `paths.csv` and `pooled.csv` use probabilities.
 
