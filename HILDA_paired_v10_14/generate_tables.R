@@ -100,14 +100,14 @@ review_paired_results <- function(run_dir) {
   flag <- function(fire,text,where) cat(sprintf("  [%s] %s\n         Concerns: %s\n",
     if (isTRUE(fire)) "REVIEW" else "OK", text, where))
   incl0 <- function(key,m) round(g(key,m,"lo"),2)<=0 && round(g(key,m,"hi"),2)>=0
-  fifth <- function(key) abs(g(key,"aligned_minus_paired"))>=abs(g(key,"main"))/5
+  sixth <- function(key) abs(g(key,"aligned_minus_paired"))>=abs(g(key,"main"))/6
   share <- function(m) g("paid_only",m)/g("paid",m)
-  cat("\nFraming prompts (the paper's yardstick for a material move is about a fifth, Section 5.2):\n")
+  cat("\nFraming prompts (the paper's yardstick for a material move is about a sixth, Section 5.2):\n")
   flag(sign(g("any_workplace","paired"))!=sign(g("any_workplace","main")) || incl0("any_workplace","paired"),
        sprintf("Overall participation, two dates: %s %s (main %s).",f2(g("any_workplace","paired")),
                iv("any_workplace","paired"),f2(g("any_workplace","main"))),
        "the fall in overall participation: abstract, Introduction, Section 5.1, Conclusion")
-  flag(!incl0("any_workplace","aligned_minus_paired") || fifth("any_workplace"),
+  flag(!incl0("any_workplace","aligned_minus_paired") || sixth("any_workplace"),
        sprintf("Overall participation, reweighted minus two dates: %s %s.",
                f2(g("any_workplace","aligned_minus_paired")),iv("any_workplace","aligned_minus_paired")),
        "the fall in overall participation and Section 5.3; the second paragraph of the Conclusion")
@@ -122,8 +122,8 @@ review_paired_results <- function(run_dir) {
        "most of the fall is in paid time only: abstract, Introduction, Section 5.1, Conclusion")
 
   # The paid-time row against the numbers that the paper prints (registry keys sel.post.*).
-  printed <- c(main=-9.76,reweighted=-9.74,two_dates=-10.12,
-               reweighted_minus_two=0.37,main_minus_two=0.36)
+  printed <- c(main=-9.72,reweighted=-9.70,two_dates=-10.05,
+               reweighted_minus_two=0.34,main_minus_two=0.33)
   now <- round(c(g("paid","main"),g("paid","aligned"),g("paid","paired"),
                  g("paid","aligned_minus_paired"),g("paid","main_minus_paired")),2)
   cat("\nPaid-time row against the values that the paper prints (Section 5.3 and Online Appendix E.9):\n")

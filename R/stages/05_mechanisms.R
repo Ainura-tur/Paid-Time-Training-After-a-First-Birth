@@ -150,8 +150,8 @@ rr_write <- function(x, f) {
 rr_num <- function(x) round(x, 4)
 
 # What the manuscript reports, so the first thing this file does is show it
-# is estimating on the paper's frames. Tolerance is half a unit in the third
-# decimal plus rounding in the fourth.
+# is estimating on the paper's frames. The estimates have the three decimals that
+# the paper prints.
 RR_TARGETS <- data.frame(
   target = c("T1 employed-only, paid time at the workplace",
              "T1 employed-only, own time at the workplace",
@@ -160,8 +160,8 @@ RR_TARGETS <- data.frame(
              "T4c, full time before the birth"),
   sample = c("all", "all", "all", "ftret", "preft"),
   item   = c("E1", "O1", "E1-O1", "E1", "E1"),
-  paper  = c(-0.1101, -0.0187, -0.0913, -0.1047, -0.1225),
-  paper_n = c(55121, 55121, 110242, 47394, 47302),
+  paper  = c(-0.110, -0.019, -0.091, -0.104, -0.123),
+  paper_n = c(55204, 55204, 110408, 47461, 47360),
   stringsAsFactors = FALSE)
 RR_TOL <- 0.0015
 

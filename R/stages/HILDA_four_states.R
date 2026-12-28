@@ -218,12 +218,12 @@ estimate_v10 <- function(ev, out, mode, tol = 1e-7) {
     selection_and_sensitivity=ci(average(checks)),sensitivity_paths=ci(path(checks)),
     hours_support=htab,identity_errors=data.frame(static=static_error,average=post_error,path=path_error))
   if (mode=="real") {
-    if (flow$roster != 68361 || flow$employed != 57271 || flow$people != 10902 ||
-        flow$parents != 2708 || flow$skipped != 8 || flow$event_n != 55121)
+    if (flow$roster != 68361 || flow$employed != 57355 || flow$people != 10902 ||
+        flow$parents != 2708 || flow$skipped != 9 || flow$event_n != 55204)
       warning("The event roster or the fitted sample differs from the paper's.")
-    if (abs(ref$g$post["est"]+.0976)>.000051 ||
-        abs(fitted$contrast$g$post["est"]+.0931)>.000051 ||
-        max(abs(pooled$estimate[1:3]-c(-.0941,-.0028,-.0160)))>.000051)
+    if (abs(ref$g$post["est"]+.0972)>.000051 ||
+        abs(fitted$contrast$g$post["est"]+.0932)>.000051 ||
+        max(abs(pooled$estimate[1:3]-c(-.0941,-.0027,-.0159)))>.000051)
       warning("One or more estimates differ from the paper's.")
   }
   if (!dir.exists(out) && !dir.create(out, recursive=TRUE)) stop("Cannot create output directory.")

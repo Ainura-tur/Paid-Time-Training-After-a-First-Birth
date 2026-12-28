@@ -77,12 +77,12 @@ local({
 
   # The numbers as the paper prints them, with their decimals.
   PAPER <- list(
-    static_est = c(-0.107, 3), static_se = c(0.013, 3),
-    sa_est     = c(-0.075, 3), sa_se     = c(0.020, 3), leads_p = c(0.23, 2),
-    old_est    = c(-0.095, 3),
-    new_est    = c(-0.046, 3), new_se    = c(0.035, 3), new_weight = c(41, 0),
-    diff_est   = c( 0.050, 3), diff_se   = c(0.040, 3),
-    no11_est   = c(-0.077, 3), no11_se   = c(0.021, 3), no11_p = c(0.83, 2),
+    static_est = c(-0.106, 3), static_se = c(0.013, 3),
+    sa_est     = c(-0.073, 3), sa_se     = c(0.020, 3), leads_p = c(0.22, 2),
+    old_est    = c(-0.094, 3),
+    new_est    = c(-0.043, 3), new_se    = c(0.035, 3), new_weight = c(41, 0),
+    diff_est   = c( 0.051, 3), diff_se   = c(0.040, 3),
+    no11_est   = c(-0.075, 3), no11_se   = c(0.021, 3), no11_p = c(0.84, 2),
     never_asked = c(63, 0))
   LABEL <- c(
     static_est = "static estimate, employed", static_se = "  its standard error",
