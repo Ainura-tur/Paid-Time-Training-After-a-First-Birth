@@ -40,7 +40,7 @@ source.
 ### 1b. The synthetic panel
 
 The synthetic panel is random data with the schema of the analysis panel that
-`01_build_panel.R` (build v21.51) writes: the same 415 columns, types, factor
+`01_build_panel.R` (build v21.53) writes: the same 415 columns, types, factor
 levels and panel attributes, plus `attr(, "synthetic") = TRUE`. It builds in
 the structure the designs depend on and plants effects of the kind the paper
 studies, so the estimates carry sensible signs; the generator documents both.
@@ -275,15 +275,22 @@ estimates afterwards and prints them.
 One run of this code on the real data, on 28 and 29 December 2026, produced every number
 and table in the paper and the series behind every figure. It includes Tables 15, 16 and
 19, which need the steps run by hand (Section 6). The run used commit `e8013a5` with the
-loader in this version (build v21.51).
+loader of commit `5f7eb83` (build v21.51).
 
-Three things changed in the code after that run, and none of them changes an estimate:
+Five things changed in the code after that run, and none of them changes an estimate:
 
+- the loader, now build v21.53. Seven corrections change 11 of the 415 columns: firm size,
+  housework and unpaid hours, the flexibility indicator, the life event "fired or made
+  redundant", and the number of step, foster and grandchildren. No stage reads any of
+  these columns. On 29 December 2026 the new loader built both panels again, for Waves 12
+  to 24 and for Waves 7 to 24, and the other 404 columns were the same. `RUN_ALL.R`
+  expects the count for firm size from that build;
 - the values that the checks expect, which now come from that run. They are in
   `RUN_ALL.R`, four stages, `check_text_numbers.R` and the two-date package;
+- one word in the note to Table 33, which `05_mechanisms.R` writes;
 - `RUN_FIGURES_PAPER.R`, which also draws the intervals for any workplace training in
   panel (a) of Figure 1;
-- the synthetic panel, which follows build v21.51.
+- the synthetic panel, which follows build v21.53.
 
 Two lines apply in synthetic mode only. `CS_event_study.R` accepts the synthetic panel,
 which is smaller than its floor of 15,000 persons, and `paper_numbers.R` warns instead of

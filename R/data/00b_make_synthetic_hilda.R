@@ -2,12 +2,12 @@
 # 00b_make_synthetic_hilda.R
 #
 # Writes a SYNTHETIC stand-in for the analysis panel that 01_build_panel.R
-# (build v21.51) writes from the restricted HILDA release, under the same name,
+# (build v21.53) writes from the restricted HILDA release, under the same name,
 # hilda_panel_data_W12_W24_slim.rds.
 #
 # Purpose: let a Data Editor, a referee, or anyone without HILDA access run
 # the code from start to end and confirm that it works. The data are random.
-# They carry the same 415 columns as the v21.51 panel, in the same order, with
+# They carry the same 415 columns as the v21.53 panel, in the same order, with
 # the same types, factor levels and panel attributes, and they build in the
 # structure the designs depend on:
 #   - an unbalanced panel with late entry, attrition and a wave-24 refresher;
@@ -79,7 +79,7 @@ cat(sprintf("  %s persons, waves 12-24, seed %d\n",
 cat(strrep("=", 72), "\n", sep = "")
 
 # ── 0. CONSTANTS (the loader's values) ───────────────────────────────────────
-BUILD_TAG <- "v21.51"
+BUILD_TAG <- "v21.53"
 WAVES <- 12:24
 NW    <- length(WAVES)
 FIRM_SIZE_BREAK_WAVE              <- 22L
@@ -829,9 +829,10 @@ D$union_member <- ifelse(emp, as.numeric(P$union[pi_] == 1L), NA_real_)
 pre22 <- D$wave < FIRM_SIZE_BREAK_WAVE
 fs_seen <- emp & stats::runif(n) < ifelse(pre22, 0.60, 0.99)
 D$firm_size_raw <- ifelse(fs_seen, ifelse(pre22, pick(n, 1:9), pick(n, 1:8)), NA_real_)
+# Codes 8 and 9 are "don't know" answers that fit no category, as in the loader.
 D$firm_size <- dplyr::case_when(
   pre22 & D$firm_size_raw == 1 ~ "Small", pre22 & D$firm_size_raw %in% 2:3 ~ "Medium",
-  pre22 & D$firm_size_raw %in% 4:9 ~ "Large",
+  pre22 & D$firm_size_raw %in% 4:7 ~ "Large",
   !pre22 & D$firm_size_raw %in% 1:4 ~ "Small", !pre22 & D$firm_size_raw %in% 5:6 ~ "Medium",
   !pre22 & D$firm_size_raw %in% 7:8 ~ "Large", TRUE ~ NA_character_)
 D$firm_size_instrument <- ifelse(pre22, "jbmemsz", "jbmems2")
@@ -960,9 +961,10 @@ D$care_own_children_hours <- D$hours_lshrchd
 D$care_other_hours <- D$hours_lshrcar
 D$commute_hours <- as.numeric(ifelse(emp, pmax(0, round(rnorm(n, 4, 2), 1)), 0))
 D$volunteer_hours <- as.numeric(ifelse(stats::runif(n) < 0.15, round(stats::runif(n, 1, 10)), 0))
-D$total_unpaid_hours_raw <- D$housework_hours + D$hours_lshrchd + D$hours_lshrcar + D$volunteer_hours
+D$total_unpaid_hours_raw <- D$housework_hours + D$care_own_children_hours + D$care_other_hours
 D$total_unpaid_hours <- clamp(D$total_unpaid_hours_raw, 0, 168)
-D$total_unpaid_hours_capped <- pmin(D$total_unpaid_hours_raw, 112)
+D$total_unpaid_hours_capped <- as.integer(!is.na(D$total_unpaid_hours_raw) &
+                                            D$total_unpaid_hours_raw > 168)
 wm <- D$wave %in% WEALTH_MODULE_WAVES
 D$hh_super_balance <- ifelse(wm, round(stats::rlnorm(n, log(120000), 1)), NA_real_)
 D$hh_net_worth_pos <- ifelse(wm, round(stats::rlnorm(n, log(450000), 1)), NA_real_)
@@ -1050,7 +1052,7 @@ D$period <- dplyr::case_when(D$year %in% 2015:2019 ~ "Pre_COVID",
 D$female <- as.numeric(D$female)
 
 # ── 19. FINAL SELECT, IN THE LOADER'S ORDER ──────────────────────────────────
-# The 415 columns of 01_build_panel.R v21.51, in the order of its final
+# The 415 columns of 01_build_panel.R v21.53, in the order of its final
 # select(). The generator stops if any of them is missing.
 col_order <- c(
   "person_id", "xwaveid", "wave", "year", "age", "age_sq", "female",
@@ -1300,7 +1302,7 @@ attr(analysis_sample, "compensation_cols") <- list(
   base_note = paste("weekly_earnings and weekly_earnings_inc_ss are ALL JOBS;",
                     "noncash_benefits_weekly is the MAIN JOB; business income",
                     "is ANNUAL and is not in weekly_compensation."),
-  note = "Synthetic panel: same structure as the v21.51 attribute.")
+  note = "Synthetic panel: same structure as the v21.53 attribute.")
 attr(analysis_sample, "build_tag")    <- BUILD_TAG
 attr(analysis_sample, "restrictions") <- RESTRICTIONS
 attr(analysis_sample, "entrant_only_cols") <- c(
