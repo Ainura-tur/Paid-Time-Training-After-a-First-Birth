@@ -60,7 +60,7 @@ assign(".LD_RUNNING", TRUE, envir = globalenv())
 
 # ---- build tag ----
 # Read by every warning and stop in this file.
-BUILD_TAG <- "v21.51"
+BUILD_TAG <- "v21.53"
 
 # DROP THE WAVE-PREFIXED SOURCE COLUMNS AT THE END OF EACH WAVE.
 DROP_WAVE_PREFIXED_RAWS <- TRUE
@@ -335,7 +335,7 @@ FIRM_SIZE_BREAK_WAVE <- 22L
 # Two separate questions. The two code frames agree, but the coverage of the item
 # breaks at the wave, and no recode can repair that.
 FIRM_SIZE_FRAMES_VERIFIED     <- TRUE    # from the value labels
-FIRM_SIZE_COVERAGE_COMPARABLE <- FALSE   # ~60% classified before, ~99% after
+FIRM_SIZE_COVERAGE_COMPARABLE <- FALSE   # ~60% classified before, ~96% after
 FIRM_SIZE_VERIFIED <- FIRM_SIZE_FRAMES_VERIFIED && FIRM_SIZE_COVERAGE_COMPARABLE
 # Warn if the small-firm share moves by more than this across the break.
 FIRM_SIZE_SHARE_TOL  <- 0.05
@@ -845,7 +845,7 @@ get_wave_vars <- function(wave_letter) {
     lemar   = paste0(wave_letter, "lemar"),      # Life event: got married
     lesep   = paste0(wave_letter, "lesep"),      # Life event: separated from spouse
     lejob   = paste0(wave_letter, "lejob"),      # Life event: changed jobs
-    lejlf   = paste0(wave_letter, "lejlf"),      # Life event: fired/made redundant
+    lefrd   = paste0(wave_letter, "lefrd"),      # Life event: fired/made redundant
     lemvd   = paste0(wave_letter, "lemvd"),      # Life event: moved residence
     
     # ---- the birth event, its quarter flags, and leave ----
@@ -1209,7 +1209,10 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       # Demographics
       age = safe_numeric(., v$hgage),
       age_sq = age^2,
-      female = ifelse(safe_numeric(., v$hgsex) == 2, 1, 0),
+      # Release 24 has two codes, 1 for male and 2 for female. Wave 25 adds code 3,
+      # "Another term", which must not count as male.
+      female = case_when(safe_numeric(., v$hgsex) == 2 ~ 1,
+                         safe_numeric(., v$hgsex) == 1 ~ 0),
       # NA-propagating: missing mrcurr must not be coded as unmarried.
       mrcurr_raw = safe_numeric(., v$mrcurr),
       married = ifelse(is.na(mrcurr_raw), NA_real_,
@@ -2173,19 +2176,21 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
         "jbmemsz" else "jbmems2"
     ) %>%
     mutate(
-      # Then map to categories
+      # Then map to categories: under 20, 20 to 499, and 500 or more people.
+      # Codes 8 and 9 of jbmemsz and codes 12 and 13 of jbmems2 are "don't know
+      # but fewer than 100" and "don't know but 100 or more". Neither fits one
+      # category, so both are missing here; firm_size_raw keeps them.
       firm_size = case_when(
         # Old waves <=21
         wave_num <= 21 & firm_size_raw == 1 ~ "Small",
         wave_num <= 21 & firm_size_raw %in% 2:3 ~ "Medium",
-        wave_num <= 21 & firm_size_raw %in% 4:9 ~ "Large",
+        wave_num <= 21 & firm_size_raw %in% 4:7 ~ "Large",
         
         # New waves >=22
         wave_num >= 22 & firm_size_raw %in% 1:4 ~ "Small",
         wave_num >= 22 & firm_size_raw %in% 5:6 ~ "Medium",
         wave_num >= 22 & firm_size_raw %in% 7:10 ~ "Large",
-        wave_num >= 22 & firm_size_raw == 11 ~ "Small",
-        wave_num >= 22 & firm_size_raw %in% 12:13 ~ "Large",
+        wave_num >= 22 & firm_size_raw == 11 ~ "Small",   # don't know but fewer than 20
         
         TRUE ~ NA_character_
       ),
@@ -2374,8 +2379,10 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       own_nonres_children_15to24 = safe_numeric_zero(., v$tcn1524),
       own_nonres_children_25plus = safe_numeric_zero(., v$tcn25),
       
-      # Step/foster/grandchildren with no parent in HH
-      num_step_foster_grand = safe_numeric_zero(., v$rcstepn),
+      # Step/foster/grandchildren with no parent in HH. Code 97 is "None".
+      num_step_foster_grand = case_when(
+        safe_numeric_zero(., v$rcstepn) == 97 ~ 0,
+        TRUE ~ safe_numeric_zero(., v$rcstepn)),
       
       # Child ages (for estimating age at first birth)
       age_resident_child_1    = safe_numeric(., v$rcage1),
@@ -2469,7 +2476,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       event_married   = safe_numeric(., v$lemar),   # Got married
       event_separated = safe_numeric(., v$lesep),   # Separated from spouse
       event_job_change= safe_numeric(., v$lejob),   # Changed jobs
-      event_fired     = safe_numeric(., v$lejlf),   # Fired/made redundant
+      event_fired     = safe_numeric(., v$lefrd),   # Fired/made redundant
       event_moved     = safe_numeric(., v$lemvd),   # Moved residence
       
       # Binary indicators for life events (HILDA coding: 1=No, 2=Yes)
@@ -2796,7 +2803,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       # Care intensity (housework hours)
       housework_hours = safe_numeric_zero(., v$lshrhw),
       care_intensity = case_when(
-        is.na(housework_hours) ~ 0,
+        is.na(housework_hours) ~ NA_real_,
         housework_hours < 0 ~ 0,
         housework_hours > 100 ~ 100,
         TRUE ~ housework_hours
@@ -2832,8 +2839,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       has_flex_perception = ifelse(jomflex_raw >= 5, 1, 0),
       has_flex_entitlement = ifelse(jowpfx_raw == 1, 1, 0),
       flexibility_any = ifelse(has_flex_perception == 1 | has_flex_entitlement == 1, 1, 0),
-      treatment = flexibility_any,
-      treatment = ifelse(is.na(treatment), 0, treatment)
+      treatment = flexibility_any
     )
   
   # Fertility diagnostics
@@ -3016,7 +3022,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
   cat("  Wage sample (Tier 2):", format(n_wage, big.mark = ","), "observations\n")
   cat("  Non-wage (available for selection):", format(n_nonwage, big.mark = ","), "observations\n")
   cat("  Employment rate in broad sample:", 
-      round(100 * mean(wave_broad$esdtl_raw %in% c(1,2), na.rm = TRUE), 1), "%\n")
+      round(100 * mean(wave_broad$esdtl_raw %in% c(1, 2, 7), na.rm = TRUE), 1), "%\n")
   cat("  Retention (wage/total):", round(100 * n_wage / nrow(wave_data), 1), "%\n")
   
   # Clean up
@@ -3097,7 +3103,7 @@ process_all_waves <- function(data_dir, wpi_data) {
   # ------------------------------------------------------------------
   # CHECKPOINT VERSION: bump this string whenever the wave processing logic
   # changes (variable construction, recoding, new variables).
-  CHECKPOINT_TAG <- "v21_51"
+  CHECKPOINT_TAG <- "v21_53"
   # Content-determining inputs. get_wave_vars() is called for a fixed
   # wave letter purely to enumerate the map deterministically; the
   # NAMES and the mnemonic SUFFIXES are what matter, not the letter.
@@ -4206,8 +4212,10 @@ process_all_waves <- function(data_dir, wpi_data) {
   .cmp <- cbind(.clamp(combined_data$housework_hours),
                 .clamp(combined_data$care_own_children_hours),
                 .clamp(combined_data$care_other_hours))
-  .anyc <- rowSums(!is.na(.cmp)) > 0
-  .raw_total <- ifelse(.anyc, rowSums(.cmp, na.rm = TRUE), NA_real_)
+  # The total needs all of its parts, so that a missing part does not count as zero.
+  .cmp  <- .cmp[, colSums(!is.na(.cmp)) > 0, drop = FALSE]
+  .allc <- ncol(.cmp) > 0 & rowSums(is.na(.cmp)) == 0
+  .raw_total <- ifelse(.allc, rowSums(.cmp), NA_real_)
   combined_data$total_unpaid_hours_raw    <- .raw_total
   combined_data$total_unpaid_hours_capped <-
     as.integer(!is.na(.raw_total) & .raw_total > 168)
@@ -4215,9 +4223,9 @@ process_all_waves <- function(data_dir, wpi_data) {
   cat(sprintf("  components: housework%s%s\n",
               if (!is.na(care_child_col)) ", own-child care" else "",
               if (length(.oth_col)) ", other care" else ""))
-  if (any(.anyc)) {
+  if (any(.allc)) {
     cat(sprintf("  observed %s person-waves, median %.1f, p99 %.1f\n",
-                format(sum(.anyc), big.mark = ","),
+                format(sum(.allc), big.mark = ","),
                 stats::median(combined_data$total_unpaid_hours, na.rm = TRUE),
                 stats::quantile(combined_data$total_unpaid_hours, 0.99,
                                 na.rm = TRUE)))
@@ -4228,7 +4236,7 @@ process_all_waves <- function(data_dir, wpi_data) {
     cat("  pre-cap value is kept in total_unpaid_hours_raw. Drop them or\n")
     cat("  inspect them; do not read a capped 168 as a measurement.\n")
     if (sum(combined_data$total_unpaid_hours_capped == 1, na.rm = TRUE) >
-        0.001 * sum(.anyc))
+        0.001 * sum(.allc))
       warning(BUILD_TAG, ": more than 0.1% of unpaid-hours totals exceed a week ",
               "before capping; check the component units.", call. = FALSE)
   } else {

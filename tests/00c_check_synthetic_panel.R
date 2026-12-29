@@ -4,7 +4,7 @@
 # Checks the synthetic panel that 00b_make_synthetic_hilda.R writes. It tests
 # the GENERATOR, not the paper. Three parts:
 #
-#   A. Schema. The 415 columns of the v21.51 panel, in the loader's order,
+#   A. Schema. The 415 columns of the v21.53 panel, in the loader's order,
 #      the factor levels, and the panel attributes the compat guards read.
 #   B. Invariants the stages rely on: absorbing parenthood, the roster,
 #      reciprocal couple links, the training gate, module and entrant-only

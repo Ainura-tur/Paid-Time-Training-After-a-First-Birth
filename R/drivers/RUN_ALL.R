@@ -41,7 +41,7 @@ STAGES <- list(
          "row count"        = "134,131",
          "parents carried"  = "81,275 -> 81,404 \\(gained 129",
          "women's groups"   = "moved out: 6,136 person-waves across 1,398 women",
-         "firm size"        = "firm_size_post22 non-missing: 23,844",
+         "firm size"        = "firm_size_post22 non-missing: 23,237",
          "own-child rule"   = "only sign of a child on 759 person-waves",
          "education rules"  = "copied rules reproduce the wave mutate on all 125,090",
          "the sample"       = "2,708 treated \\+ 8,194 never-treated = 10,902"),

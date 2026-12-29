@@ -21,8 +21,8 @@ suppressPackageStartupMessages(library(dplyr))
 
 # ---- constants ------------------------------------------------------------------
 # The panel carries the loader's own values, and compat_panel_check() compares the
-# two. The paper uses build v21.51; earlier builds count employed people whose usual
-# hours are unknown as out of work.
+# two. The paper's numbers come from build v21.51, and build v21.53 gives the same ones.
+# Earlier builds count employed people whose usual hours are unknown as out of work.
 COMPAT_MIN_PANEL_TAG              <- "v21.51"
 TRAINING_GATE_POSITION_BREAK_WAVE <- 20L   # the training questions change position
 STUDY_ITEM_BREAK_WAVE             <- 24L   # the sample refresher
