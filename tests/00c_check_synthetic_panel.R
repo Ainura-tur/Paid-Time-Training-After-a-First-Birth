@@ -4,7 +4,7 @@
 # Checks the synthetic panel that 00b_make_synthetic_hilda.R writes. It tests
 # the GENERATOR, not the paper. Three parts:
 #
-#   A. Schema. The 415 columns of the v21.53 panel, in the loader's order,
+#   A. Schema. The 412 columns of the v21.56 panel, in the loader's order,
 #      the factor levels, and the panel attributes the compat guards read.
 #   B. Invariants the stages rely on: absorbing parenthood, the roster,
 #      reciprocal couple links, the training gate, module and entrant-only
@@ -72,7 +72,7 @@ check(sprintf("%d columns, in the loader's order", length(col_order)),
 check("education_level is the loader's ordered factor",
       is.ordered(panel$education_level) && nlevels(panel$education_level) == 21L)
 check("education_pathway is the loader's ordered factor",
-      is.ordered(panel$education_pathway) && nlevels(panel$education_pathway) == 35L)
+      is.ordered(panel$education_pathway) && nlevels(panel$education_pathway) == 53L)
 check("identifiers are character (person_id, xwaveid, partner_id, household_id)",
       all(vapply(panel[c("person_id", "xwaveid", "partner_id", "household_id")],
                  is.character, logical(1))))
@@ -138,13 +138,16 @@ check("entrant-only items observed only at a new entrant's first wave",
       all(vapply(attr(panel, "entrant_only_cols"), function(v)
         all(is.na(ent[[v]][!(ent$.first & ent$.late)])), logical(1))))
 check("empty-by-design columns are all NA",
-      all(is.na(panel$firm_size_comparable)) && all(is.na(panel$enrolled_in_course_comparable)) &&
-        all(is.na(panel$has_business_any)))
+      all(is.na(panel$enrolled_in_course_comparable)) && all(is.na(panel$has_business_any)))
 check("no column the loader removed (event_birth, super_balance, ...)",
       !any(c("event_birth", "had_birth_this_wave", "super_balance",
              "years_unemp_since_school", "earnings_total_has_business") %in% names(panel)))
 check("firm size is classified on both sides of wave 22, as on the real panel",
       any(!is.na(panel$firm_size[panel$wave < 22])) && any(!is.na(panel$firm_size[panel$wave >= 22])))
+check("firm_size_comparable is firm_size with pre_ or post_ in front, by wave 22",
+      identical(panel$firm_size_comparable,
+                ifelse(is.na(panel$firm_size), NA_character_,
+                       paste0(ifelse(panel$wave < 22, "pre_", "post_"), panel$firm_size))))
 
 # Roster, exactly as 03_common.R builds it.
 coh <- panel %>% filter(!is.na(ever_parent)) %>% arrange(person_id, wave) %>%
