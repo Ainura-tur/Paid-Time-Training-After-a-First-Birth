@@ -58,10 +58,10 @@ questions about work and family, and its other columns take no part in any estim
 ### 2.1 Rights and license
 
 The authors have legitimate access to, and permission to use, the data in this
-manuscript, under a confidentiality deed with the Australian Data Archive. The
-HILDA Survey data are governed by that deed and the conditions of the
-Department of Social Services. They cannot be redistributed, so they are not
-included in this package.
+manuscript, under a confidentiality deed with the Department of Social Services
+that they signed through the Australian Data Archive. The HILDA Survey data are
+governed by that deed and the department's conditions. They cannot be
+redistributed, so they are not included in this package.
 
 ### 2.2 Data availability statement
 
@@ -124,11 +124,13 @@ panel to `run/`. The stages then write derived files under `run/output/`,
 The reference results were produced with R 4.5.2 on Windows 11 x64 (build
 26100), with fixest 0.14.2. `PACKAGES.R` installs and version-checks the CRAN
 packages: tidyverse, fixest, patchwork, HonestDiD, haven and digest. Synthetic
-mode also ran on Linux with R 4.3.3 and fixest 0.14.2.
+mode also ran on Linux, with R 4.3.3 and with R 4.5.3, both with fixest 0.14.2.
 
-HonestDiD supplies the Rambachan-Roth intervals for the wage path in Online
-Appendix G. Without it the master skips them and prints a note, and the paper
-prints a red rule where each of those numbers belongs.
+HonestDiD supplies the Rambachan-Roth intervals for the main results (Table 12,
+Panel C, from the identification stage) and for the wage path in Online Appendix G
+(from the master). Without it both stages skip them and print a note, and the paper
+prints a red rule where each of those numbers belongs. HonestDiD installs and uses
+CVXR; the intervals in Table 12 come from HonestDiD 0.2.8 with CVXR 1.9.2.
 
 ### 4.2 Controlled randomness
 
@@ -142,19 +144,20 @@ intervals on those samples agree.
 
 | Run | Stage | Time |
 | --- | --- | --- |
-| Real mode | everything, with the steps run by hand (Section 6) | about 7 hours and 30 minutes |
-| | all stages | about 3 hours and 20 minutes |
+| Real mode | everything, with the steps run by hand (Section 6) | about 7 hours and 40 minutes |
+| | all stages | about 3 hours and 30 minutes |
 | | net_participation, with 1,999 bootstrap samples | 2 hours |
 | | 07 | 24 minutes |
 | | 05 | 23 minutes |
+| | identification, with the bounds on trends | 13 minutes |
 | | 06 and the master | 9 minutes each |
 | | selection, with 499 bootstrap samples | 7 minutes |
 | | each of the others | 2 minutes or less |
-| Synthetic mode | all stages, default settings | about 17 minutes |
+| Synthetic mode | all stages, default settings | about 45 minutes, or 17 without HonestDiD |
 
-Most of the time goes into the person bootstraps. The real-mode times come from the
+In real mode, most of the time goes into the person bootstraps. These times come from the
 reference machine (Section 4.1) between 23 and 29 December 2026, and they vary from run to
-run. The synthetic run used Linux with 2 cores and 7 GB of RAM. The multiple-testing step
+run. The synthetic runs used Linux with 2 cores and 7 GB of RAM. The multiple-testing step
 and the two-date package were not timed on their own.
 
 Peak memory on the real data was not recorded. The real panel has about three times
@@ -203,7 +206,7 @@ The scripts are in `R/stages/`, except the last one.
 | sensitivity | `sensitivity_checks.R` | birth wave left out, overlap of the hours weights, other returns and depreciation |
 | four_states | `four_states.R` | the four training groups and the proportional contrast |
 | selection | `employment_selection_checks.R` | who enters the employed-only fit, the two-date check, the full-roster outcome |
-| identification | `identification_checks.R` | what the test of the leads can detect, linear trends, fixed birth cohorts, event-study coefficients |
+| identification | `identification_checks.R` | what the test of the leads can detect, linear trends, bounds on other departures from parallel trends, fixed birth cohorts, event-study coefficients |
 | net_participation | `net_participation_checks.R` | any workplace training: own-time offset, first two years, everyone interviewed, hours adjustments, training costs |
 | wave7 | `wave7_panel.R` | main estimates on a panel that starts in Wave 7 |
 | by hand | `multiple_testing_v10.R` | Holm and Romano-Wolf adjusted p-values for six training outcomes |
@@ -263,6 +266,10 @@ estimates afterwards and prints them.
 - Also came later: two corrections to the panel, on 28 December 2026. Employed people
   whose usual hours are unknown now count as employed, and a degree sets a minimum for the
   years of education. The main estimate was -9.76 percentage points before and is -9.72 now.
+- Also came later: the bounds on trends (Table 12, Panel C, and Online Appendix E.4), on
+  29 December 2026. The outcomes, horizons, leads and the wording for each possible result
+  were written down before the run on HILDA, but after a trial that combined the published
+  estimates with correlations from the synthetic panel.
 - Code written after that point: stages 05, 07, four_states and selection,
   `multiple_testing_v10.R`, the two-date package, and three stages of December 2026:
   sensitivity, identification and net_participation.
@@ -273,19 +280,24 @@ estimates afterwards and prints them.
 ### 5.2 The run behind the paper
 
 One run of this code on the real data, on 28 and 29 December 2026, produced every number
-and table in the paper and the series behind every figure. It includes Tables 15, 16 and
-19, which need the steps run by hand (Section 6). The run used commit `e8013a5` with the
-loader of commit `5f7eb83` (build v21.51).
+and table in the paper and the series behind every figure, except the bounds on trends
+(Table 12, Panel C). It includes Tables 15, 16 and 19, which need the steps run by hand
+(Section 6). The run used commit `e8013a5` with the loader of commit `5f7eb83` (build
+v21.51). The bounds come from a second run of the identification stage alone, on the same
+panel, on 29 December 2026.
 
-Five things changed in the code after that run, and none of them changes an estimate:
+Six things changed in the code after the first run, and none of them changes an estimate
+from it:
 
+- `identification_checks.R`, whose part H computes the bounds on trends. The second run
+  repeated the stage's 34 earlier numbers exactly;
 - the loader, now build v21.53. Seven corrections change 11 of the 415 columns: firm size,
   housework and unpaid hours, the flexibility indicator, the life event "fired or made
   redundant", and the number of step, foster and grandchildren. No stage reads any of
   these columns. On 29 December 2026 the new loader built both panels again, for Waves 12
   to 24 and for Waves 7 to 24, and the other 404 columns were the same. `RUN_ALL.R`
   expects the count for firm size from that build;
-- the values that the checks expect, which now come from that run. They are in
+- the values that the checks expect, which now come from these two runs. They are in
   `RUN_ALL.R`, four stages, `check_text_numbers.R` and the two-date package;
 - one word in the note to Table 33, which `05_mechanisms.R` writes;
 - `RUN_FIGURES_PAPER.R`, which also draws the intervals for any workplace training in
@@ -389,7 +401,7 @@ bootstrap draws 49 samples.
 6. Three steps look at the LaTeX source, which this repository does not hold.
    07 checks the `v7.*` keys that each `Motherhood_training*.tex` beside the
    tables folder uses, `paper_tables.R` reports the macros that the draft named by
-   `MANUSCRIPT` in `00_contract.R` (`Motherhood_training_v10.27.tex`) uses but no
+   `MANUSCRIPT` in `00_contract.R` (`Motherhood_training_v10.28.tex`) uses but no
    stage wrote, and `check_text_numbers.R` looks for each sentence that it checks.
    Without the source they say so and go on. None of these steps produces an
    exhibit.
@@ -433,7 +445,7 @@ If you skip a bootstrap, the numbers that rest on it are missing.
 
 ## 7. Exhibits and the code that produces them
 
-This map follows the draft `Motherhood_training_v10.27.tex`. The files are in
+This map follows the draft `Motherhood_training_v10.28.tex`. The files are in
 `run/els-cas-templates/`, under `tables/` or `figures/`. A "typed" table has no file of its
 own: the draft builds it from the registered numbers in `paper_numbers.tex`, which
 `paper_tables.R` writes.
@@ -465,7 +477,7 @@ Table 6 is in Appendix A. The other exhibits are in the online appendix.
 | Table 9, module coverage by wave | `tab_training_coverage` | `paper_tables.R`, from 03a |
 | Table 10, raw training rate by event time | `tab_t2_profile` | `paper_tables.R`, from 03a |
 | Table 11, event-study coefficients | `ch_event_study` | identification, part F |
-| Table 12, checks on timing, cohorts and trends | typed | identification, parts T and C; master, 07, sensitivity, four_states |
+| Table 12, checks on timing, cohorts and trends | typed | identification, parts T, C and H; master, 07, sensitivity, four_states |
 | Table 13, estimates censored at a second birth | `ch_censored` | 07 |
 | Table 14, robustness | typed | master, 05, robust, 06, 07, sensitivity (the birth wave left out), wave7 (the panel from Wave 7) |
 | Table 15, adjusted p-values for the training outcomes | `multiple_testing_table` | `multiple_testing_v10.R`, run by hand (Section 6) |
@@ -499,14 +511,14 @@ Table 6 is in Appendix A. The other exhibits are in the online appendix.
 
 The code is released under the BSD-3-Clause license; see `LICENSE`. The license
 covers this repository only. It does not extend to the HILDA data, which remain
-subject to the ADA confidentiality deed.
+subject to the confidentiality deed (Section 2.1).
 
 ---
 
 ## 9. References
 
 Department of Social Services; Melbourne Institute of Applied Economic and Social
-Research. 2024. *The Household, Income and Labour Dynamics in Australia (HILDA)
+Research. 2025. *The Household, Income and Labour Dynamics in Australia (HILDA)
 Survey, General Release 24.* ADA Dataverse. https://doi.org/10.26193/6M1BMR.
 
 Rambachan, Ashesh, and Jonathan Roth. 2023. "A More Credible Approach to

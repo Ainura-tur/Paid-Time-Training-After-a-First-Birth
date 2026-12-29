@@ -102,11 +102,14 @@ STAGES <- list(
          "Table 3 contrast" = "(?m)^Table 3: paid time only less both, Sun-Abraham -8\\.29 \\(SE 2\\.43\\)",
          "main estimate"    = "(?m)^Post-birth average, headline:\\s+-9\\.72 ",
          "two dates"        = "(?m)^Post-birth average, paired:\\s+-10\\.05 ")),
-  list(id = "identification", script = "identification_checks.R", mins = 1, log = "^identification_checks_",
+  # HonestDiD computes the bounds on trends, which take most of this stage's time.
+  list(id = "identification", script = "identification_checks.R", mins = 13, slow = TRUE,
+       log = "^identification_checks_",
        expect = list(
          "main estimate"    = "(?m)^  REPRODUCED: the main Sun-Abraham average",
          "net of a trend"   = "(?m)^    average -9\\.72 \\(SE 2\\.18\\); net of the line -7\\.72 \\(SE 3\\.28\\)",
-         "fixed cohorts"    = "same cohorts -11\\.31 \\(SE 2\\.07\\), births in Waves 13-21")),
+         "fixed cohorts"    = "same cohorts -11\\.31 \\(SE 2\\.07\\), births in Waves 13-21",
+         "bounds on trends" = "(?m)^  paid birth seven leads: -11\\.03 \\(SE 2\\.20\\) .* breakdown 0\\.6[0-9]$")),
   # Any workplace training, hours and the cost of training. This stage and the last
   # one read the two-date estimates, which the authors run by hand (README Section 6).
   list(id = "net_participation", script = "net_participation_checks.R", mins = 120, slow = TRUE,

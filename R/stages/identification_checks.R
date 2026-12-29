@@ -9,6 +9,9 @@
 #      every one of those years, with the cohort weights held fixed, beside the
 #      average for all cohorts over the same years (Table 3 and Online
 #      Appendix Table 12);
+#   H  other departures from parallel trends: the intervals and breakdown points
+#      of Rambachan and Roth (2023), from the HonestDiD package (Section 5.2
+#      and Online Appendix E.4). Without the package this part is skipped;
 #   F  the event-study coefficients (Online Appendix Table 11), and the
 #      figures: the paid-time path by treatment of later births (Figure 3) and
 #      the wage path (Figure 7). RUN_FIGURES_PAPER.R draws the main paths
@@ -16,8 +19,9 @@
 # Each part covers paid-time training and any workplace training, in paid or
 # own time. Everything here is post hoc. The frame, the Sun-Abraham estimator
 # and the dating of second births are copied from 07_channels.R, so that this
-# stage runs on its own in a minute or two. It checks itself against
-# cs_post_period_att.csv and against what 07 and four_states wrote.
+# stage runs on its own. Part H takes ten to twenty minutes and the rest one or
+# two. The stage checks itself against cs_post_period_att.csv and against what
+# 07 and four_states wrote.
 # Inputs: handoff/ev.rds (required); the other inputs are optional.
 # Outputs: output/numbers/identification_checks.csv (the idn.* keys);
 # output/tables/ch_event_study.tex, which paper_tables.R copies to the paper;
@@ -301,6 +305,136 @@ local({
     }
   }
   csv(rows, "C_fixed_cohorts.csv")
+
+  # ======================================================== H. OTHER DEPARTURES
+  rule("H: bounds on other departures from parallel trends (Rambachan and Roth 2023)")
+  # d(k) is the part of the path at year k that would have arisen without the birth.
+  # Parallel trends set it to zero, and part T makes it a straight line. Two
+  # restrictions allow more. HonestDiD gives a 95 percent interval under each, with
+  # the method that it uses by default:
+  #   smoothness: the slope of d changes by at most M points from one year to the
+  #     next, so M = 0 is a straight line (fixed-length interval);
+  #   relative magnitudes: the yearly change of d after the birth is at most Mbar
+  #     times the largest one before it (conditional least-favourable hybrid).
+  # A breakdown point is the largest M or Mbar at which the interval leaves out zero.
+  # The targets, the leads and the values below were fixed before the run on HILDA.
+  rr_leads   <- list(seven = leads, four = -5:-2)       # seven is the main set
+  rr_targets <- c("birth", "early", "avg")              # k = 0; 0 to 3; all years
+  rr_M       <- 0
+  rr_Mbar    <- 0.5
+  rr_cap     <- c(M = 20, Mbar = 5)                     # the search stops here
+
+  # The path in points, its covariance, and the weights that the average uses.
+  rr_input <- function(g, lead_set, target) {
+    top <- switch(target, birth = 0, early = max(win), avg = max(g$k))
+    i   <- which(g$k %in% c(lead_set, 0:top))
+    if (!isTRUE(all.equal(as.numeric(g$k[i]), as.numeric(c(lead_set, 0:top)))))
+      stop("the path lacks a year that the bounds need", call. = FALSE)
+    pre  <- g$k[i] < 0
+    mass <- tapply(g$weights$n_w + g$weights$n_m, g$weights$k, sum)
+    l <- as.numeric(mass[as.character(0:top)]); l <- l / sum(l)
+    b <- 100 * g$g[i]; S <- 1e4 * g$V[i, i]; S <- (S + t(S)) / 2
+    list(args = list(betahat = b, sigma = S, l_vec = matrix(l, ncol = 1),
+                     numPrePeriods = sum(pre), numPostPeriods = sum(!pre)),
+         est = sum(l * b[!pre]), se = sqrt(drop(t(l) %*% S[!pre, !pre] %*% l)),
+         step = max(abs(diff(c(b[pre], 0)))))      # the largest yearly change before k = -1
+  }
+  # Three warnings are expected: the solver's note on accuracy, which is counted;
+  # HonestDiD's note that a grid ends inside the interval, which rr_relative() handles;
+  # and R's note on an old way of writing arithmetic inside HonestDiD.
+  rr_notes <- 0L
+  quiet <- function(e) withCallingHandlers(e, warning = function(w) {
+    m <- conditionMessage(w)
+    if (grepl("inaccurate", m)) rr_notes <<- rr_notes + 1L
+    if (grepl("inaccurate|open at one of the endpoints|Recycling array of length 1", m))
+      invokeRestart("muffleWarning")
+  })
+  rr_smooth <- function(x, M) {
+    r <- quiet(do.call(HonestDiD::createSensitivityResults,
+                       c(x$args, list(Mvec = M, method = "FLCI"))))
+    c(r$lb, r$ub)
+  }
+  # TRUE for each value of the evenly spaced grid `at` that the interval holds.
+  rr_holds <- function(x, Mbar, at) quiet(do.call(HonestDiD::computeConditionalCS_DeltaRM,
+    c(x$args, list(Mbar = Mbar, hybrid_flag = "LF", grid.lb = min(at), grid.ub = max(at),
+                   gridPoints = length(at)))))$accept == 1
+  # A grid of one point finds the interval, and a grid of 0.05 points finds its ends.
+  rr_relative <- function(x, Mbar) {
+    reach <- 40
+    repeat {
+      at <- x$est + seq(-reach, reach, by = 1); ok <- rr_holds(x, Mbar, at)
+      if (!any(ok)) return(c(NA_real_, NA_real_))
+      if (!ok[1] && !ok[length(ok)]) break
+      reach <- 2 * reach
+      if (reach > 640) return(c(-Inf, Inf))
+    }
+    lo <- min(at[ok]) + seq(-1, 0, by = 0.05); hi <- max(at[ok]) + seq(0, 1, by = 0.05)
+    c(min(lo[rr_holds(x, Mbar, lo)]), max(hi[rr_holds(x, Mbar, hi)]))
+  }
+  # The largest value up to which zero is outside, to 0.005. outside(m) tests one value.
+  # HonestDiD searches numerically for the shortest interval, and intervals of nearly the
+  # same length can lie a few tenths of a point apart. Zero can therefore enter, leave and
+  # enter again, so the search looks below its result too and keeps the first entry. The
+  # breakdown points are good to about two significant digits.
+  rr_break <- function(outside, cap, look = c(0.8, 0.85, 0.9, 0.94, 0.97)) {
+    if (!outside(0)) return(0)
+    lo <- 0; hi <- 0.25
+    while (hi < cap && outside(hi)) { lo <- hi; hi <- min(cap, 2 * hi) }
+    if (hi >= cap && outside(cap)) return(Inf)
+    while (hi - lo > 0.005) { m <- (lo + hi) / 2; if (outside(m)) lo <- m else hi <- m }
+    below <- lo * look
+    early <- !vapply(below, outside, NA)
+    if (any(early)) {
+      if (below[early][1] < 0.93 * lo)
+        cat("  zero enters first at ", round(below[early][1], 3), " and for good at ",
+            round(lo, 3), "\n", sep = "")
+      lo <- below[early][1]
+    }
+    lo
+  }
+
+  if (!requireNamespace("HonestDiD", quietly = TRUE)) {
+    cat("  HonestDiD is not installed, so the bounds are skipped, and the paper prints them\n",
+        "  as missing.\n", sep = "")
+  } else {
+    t0 <- Sys.time(); rr <- NULL
+    ends <- function(r) sprintf("[%.1f, %.1f]", r[1], r[2])
+    for (y in names(tr)) for (tg in rr_targets) for (ld in names(rr_leads)) {
+      x  <- rr_input(fits[[y]]$g, rr_leads[[ld]], tg)
+      zero_out <- function(r) r[1] > 0 || r[2] < 0
+      s0 <- rr_smooth(x, rr_M); r5 <- rr_relative(x, rr_Mbar)
+      mb <- rr_break(function(m) zero_out(rr_smooth(x, m)), rr_cap[["M"]])
+      rb <- rr_break(function(m) !rr_holds(x, m, 0), rr_cap[["Mbar"]], look = c(0.85, 0.95))
+      cat(sprintf(paste("  %-4s %-5s %-5s leads: %+.2f (SE %.2f) | M = 0 %s, breakdown %.2f |",
+                        "Mbar = %.1f %s, breakdown %.2f\n"), y, tg, ld, x$est, x$se,
+                  ends(s0), mb, rr_Mbar, ends(r5), rb))
+      p <- paste0("idn.rr.", y, ".", tg, ".", ld, ".")
+      end <- function(key, value, what) reg(paste0(p, key), value, 1, sign = TRUE, note = what)
+      end("sd0.lo.pp", s0[1], "smoothness, M = 0: lower end, points")
+      end("sd0.hi.pp", s0[2], "smoothness, M = 0: upper end, points")
+      end("rm5.lo.pp", r5[1], "relative magnitudes, Mbar = 0.5: lower end, points")
+      end("rm5.hi.pp", r5[2], "relative magnitudes, Mbar = 0.5: upper end, points")
+      two <- function(v) if (is.finite(v) && v >= 1) 1L else 2L       # two significant digits
+      reg(paste0(p, "sd.break"), mb, two(mb), note = "largest M that leaves out zero, points")
+      reg(paste0(p, "rm.break"), rb, two(rb), note = "largest Mbar that leaves out zero")
+      if (tg == "avg") reg(paste0("idn.rr.", y, ".", ld, ".step.pp"), x$step, 1,
+                           note = "largest yearly change among the leads, points")
+      rr <- rbind(rr, data.frame(outcome = y, target = tg, leads = ld, est = x$est, se = x$se,
+        sd0_lb = s0[1], sd0_ub = s0[2], M_break = mb, rm5_lb = r5[1], rm5_ub = r5[2],
+        Mbar_break = rb, largest_step = x$step))
+    }
+    rownames(rr) <- NULL
+    csv(rr, "H_rambachan_roth.csv")
+    for (y in names(tr)) {
+      at <- function(tg) rr$est[rr$outcome == y & rr$target == tg & rr$leads == "seven"]
+      check(paste0("target of the bounds, ", outcomes[[y]], ", all years"), at("avg"),
+            100 * fits[[y]]$g$post[["est"]], tol = 1e-6)
+      check(paste0("target of the bounds, ", outcomes[[y]], ", years 0 to 3"), at("early"),
+            100 * rows$est[rows$outcome == outcomes[[y]] & rows$cohorts == "all"], tol = 1e-6)
+    }
+    cat(sprintf("  the bounds took %.0f minutes; the solver noted reduced accuracy %d times\n",
+                as.numeric(difftime(Sys.time(), t0, units = "mins")), rr_notes))
+  }
 
   # ======================================================== F. TABLE AND FIGURES
   rule("F: the coefficient table and the figures")

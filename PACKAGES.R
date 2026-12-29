@@ -18,7 +18,7 @@ cran_pkgs <- c(
   tidyverse    = "2.0.0",   # dplyr, tidyr and ggplot2 in the stages; more in the loader
   fixest       = "0.14.2",  # fixed effects, sunab() event studies
   patchwork    = "1.3.2",   # figure composition
-  HonestDiD    = "0.2.8",   # Rambachan-Roth bounds on the wage path
+  HonestDiD    = "0.2.8",   # Rambachan-Roth bounds on training and wages
   haven        = "2.5.5",   # read_dta() for the raw release (loader, Wave 24 check)
   digest       = "0.6.37"   # fingerprints of the panel (loader) and of the two-date checkpoints
 )

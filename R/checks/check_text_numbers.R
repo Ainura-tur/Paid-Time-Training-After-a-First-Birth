@@ -317,6 +317,27 @@ local({
   check("E.1", "last year with a standard error under three times year 0",
         "On the training series, this holds through $k=+9$", 9, {
           r <- vapply(0:10, se_ratio, 0); max(which(cumprod(r < 3) == 1)) - 1 })
+  # Online Appendix E.4 names the lead with the largest yearly change, says how precise
+  # that lead is, and gives in words the one breakdown point that is zero.
+  lead_path <- function(o) {
+    p <- tab(td_out("diagnostics", "identification", "F_paths.csv")); p <- p[p$outcome == o, ]
+    p[match(-8:-2, p$event_time), ]
+  }
+  largest_from <- function(o) (-8:-2)[which.max(abs(diff(c(lead_path(o)$gap, 0))))]
+  s <- "The largest yearly change before the birth is the one from $k=-8$ to $k=-7$"
+  check("E.4", "largest yearly change before the birth, from k =", s, -8, largest_from("paid-time training"))
+  check("E.4", "  the same for any workplace training", s, -8, largest_from("any workplace training"))
+  s <- paste("Only parents with a first birth in Wave~20 or later are observed at $k=-8$,",
+             "and the standard errors there exceed four points.")
+  check("E.4", "earliest first birth with a person-wave at k = -8", s, 20,
+        8 + min(num(ev$wave)[ev$treated %in% 1 & ev$k %in% -8]))
+  check("E.4", "both standard errors there above four points (1 = yes)", s, 1,
+        as.numeric(100 * min(lead_path("paid-time training")$se[1],
+                             lead_path("any workplace training")$se[1]) > 4))
+  s <- paste("the interval for any workplace training over all post-birth years",
+             "includes zero even for a straight line")
+  check("E.4", "breakdown point of M for it, leads from k = -5", s, 0,
+        key("idn.rr.any.avg.four.sd.break"), 2)
   check("F.11", "mothers' person-waves at the cap, eleven bands", "which binds for fewer than five of mothers'", NA,
         key("npc.cap.b11.mo.n"), few = TRUE)
 
