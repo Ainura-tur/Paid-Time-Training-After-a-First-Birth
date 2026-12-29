@@ -58,10 +58,10 @@ questions about work and family, and its other columns take no part in any estim
 ### 2.1 Rights and license
 
 The authors have legitimate access to, and permission to use, the data in this
-manuscript, under a confidentiality deed with the Australian Data Archive. The
-HILDA Survey data are governed by that deed and the conditions of the
-Department of Social Services. They cannot be redistributed, so they are not
-included in this package.
+manuscript, under a confidentiality deed with the Department of Social Services
+that they signed through the Australian Data Archive. The HILDA Survey data are
+governed by that deed and the department's conditions. They cannot be
+redistributed, so they are not included in this package.
 
 ### 2.2 Data availability statement
 
@@ -511,14 +511,14 @@ Table 6 is in Appendix A. The other exhibits are in the online appendix.
 
 The code is released under the BSD-3-Clause license; see `LICENSE`. The license
 covers this repository only. It does not extend to the HILDA data, which remain
-subject to the ADA confidentiality deed.
+subject to the confidentiality deed (Section 2.1).
 
 ---
 
 ## 9. References
 
 Department of Social Services; Melbourne Institute of Applied Economic and Social
-Research. 2024. *The Household, Income and Labour Dynamics in Australia (HILDA)
+Research. 2025. *The Household, Income and Labour Dynamics in Australia (HILDA)
 Survey, General Release 24.* ADA Dataverse. https://doi.org/10.26193/6M1BMR.
 
 Rambachan, Ashesh, and Jonathan Roth. 2023. "A More Credible Approach to
