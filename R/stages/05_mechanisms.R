@@ -2325,7 +2325,7 @@ rr_block("R16: appendix tables for the post-hoc analyses", local({
              "The share is the part of the birth wave's twelve-month reference period that followed ",
              "the birth, from the birth quarter. Time away predicts a birth-wave fall that grows with ",
              "the share and a next-wave fall that shrinks with it. The slope row comes from a model ",
-             "linear in the share, centered at 0.5. The slopes are contrasts among mothers, so a ",
+             "linear in the share, centred at 0.5. The slopes are contrasts among mothers, so a ",
              "pre-birth trend common to all mothers in the comparison with never-mothers leaves ",
              "them unchanged; the levels carry it. Standard errors clustered by person. Post hoc."),
       "lcccc")
