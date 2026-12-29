@@ -2,12 +2,12 @@
 # 00b_make_synthetic_hilda.R
 #
 # Writes a SYNTHETIC stand-in for the analysis panel that 01_build_panel.R
-# (build v21.53) writes from the restricted HILDA release, under the same name,
+# (build v21.56) writes from the restricted HILDA release, under the same name,
 # hilda_panel_data_W12_W24_slim.rds.
 #
 # Purpose: let a Data Editor, a referee, or anyone without HILDA access run
 # the code from start to end and confirm that it works. The data are random.
-# They carry the same 415 columns as the v21.53 panel, in the same order, with
+# They carry the same 412 columns as the v21.56 panel, in the same order, with
 # the same types, factor levels and panel attributes, and they build in the
 # structure the designs depend on:
 #   - an unbalanced panel with late entry, attrition and a wave-24 refresher;
@@ -79,7 +79,7 @@ cat(sprintf("  %s persons, waves 12-24, seed %d\n",
 cat(strrep("=", 72), "\n", sep = "")
 
 # ── 0. CONSTANTS (the loader's values) ───────────────────────────────────────
-BUILD_TAG <- "v21.53"
+BUILD_TAG <- "v21.56"
 WAVES <- 12:24
 NW    <- length(WAVES)
 FIRM_SIZE_BREAK_WAVE              <- 22L
@@ -829,14 +829,20 @@ D$union_member <- ifelse(emp, as.numeric(P$union[pi_] == 1L), NA_real_)
 pre22 <- D$wave < FIRM_SIZE_BREAK_WAVE
 fs_seen <- emp & stats::runif(n) < ifelse(pre22, 0.60, 0.99)
 D$firm_size_raw <- ifelse(fs_seen, ifelse(pre22, pick(n, 1:9), pick(n, 1:8)), NA_real_)
-# Codes 8 and 9 are "don't know" answers that fit no category, as in the loader.
+# Codes 8 and 9 are "don't know" answers that fit no category, as in the loader. Up to
+# wave 21, a firm with one workplace has the size of the workplace.
+one_site <- pre22 & emp & !fs_seen
+site <- pick(n, 1:11, c(.22, .14, .12, .10, .10, .08, .08, .06, .05, .03, .02))
 D$firm_size <- dplyr::case_when(
   pre22 & D$firm_size_raw == 1 ~ "Small", pre22 & D$firm_size_raw %in% 2:3 ~ "Medium",
   pre22 & D$firm_size_raw %in% 4:7 ~ "Large",
+  one_site & site %in% c(1:4, 10) ~ "Small", one_site & site %in% 5:8 ~ "Medium",
+  one_site & site == 9 ~ "Large",
   !pre22 & D$firm_size_raw %in% 1:4 ~ "Small", !pre22 & D$firm_size_raw %in% 5:6 ~ "Medium",
   !pre22 & D$firm_size_raw %in% 7:8 ~ "Large", TRUE ~ NA_character_)
 D$firm_size_instrument <- ifelse(pre22, "jbmemsz", "jbmems2")
-D$firm_size_comparable <- NA_character_       # empty by design: coverage breaks at wave 22
+D$firm_size_comparable <- ifelse(is.na(D$firm_size), NA_character_,
+                                 paste0(ifelse(pre22, "pre_", "post_"), D$firm_size))
 D$firm_size_post22 <- ifelse(pre22, NA_character_, D$firm_size)
 D$firm_size_regime <- ifelse(pre22,
   sprintf("w%d_%d_jbmemsz", min(WAVES), FIRM_SIZE_BREAK_WAVE - 1L),
@@ -929,13 +935,8 @@ D$ppl_weeks_fy <- ifelse(D$ppl_received_fy %in% 1, round(stats::runif(n, 2, 18))
 D$ppl_amount_cur <- ifelse(D$ppl_received_cur %in% 1, round(stats::runif(n, 600, 900)), NA_real_)
 D$ppl_weeks_cur <- ifelse(D$ppl_received_cur %in% 1, round(stats::runif(n, 1, 18)), NA_real_)
 D$ppl_howanswered_fy <- ifelse(D$ppl_received_fy %in% 1, pick(n, c(1, 2)), NA_real_)
-D$ppl_howanswered_cur <- ifelse(D$ppl_received_cur %in% 1, pick(n, c(1, 2)), NA_real_)
 D$ppl_in_wages <- ifelse(D$ppl_received_cur %in% 1, as.numeric(stats::runif(n) < 0.3), NA_real_)
 D$ppl_in_fy_income <- ifelse(D$ppl_received_fy %in% 1, as.numeric(stats::runif(n) < 0.4), NA_real_)
-D$ppl_in_wages_imp <- ifelse(D$ppl_in_wages %in% 1, round(stats::runif(n, 500, 900)), NA_real_)
-D$ppl_in_wages_impflag <- ifelse(D$ppl_in_wages %in% 1, as.numeric(stats::runif(n) < 0.1), NA_real_)
-D$ppl_in_fy_imp <- ifelse(D$ppl_in_fy_income %in% 1, round(stats::runif(n, 3000, 18000)), NA_real_)
-D$ppl_in_fy_impflag <- ifelse(D$ppl_in_fy_income %in% 1, as.numeric(stats::runif(n) < 0.1), NA_real_)
 pct5 <- function(m) as.numeric(pmin(100, 5 * round(stats::rexp(n, 1 / m) / 5)))
 D$chance_leave_job <- ifelse(employee, pct5(18), NA_real_)
 D$chance_lose_job  <- ifelse(employee, pct5(9), NA_real_)
@@ -961,10 +962,12 @@ D$care_own_children_hours <- D$hours_lshrchd
 D$care_other_hours <- D$hours_lshrcar
 D$commute_hours <- as.numeric(ifelse(emp, pmax(0, round(rnorm(n, 4, 2), 1)), 0))
 D$volunteer_hours <- as.numeric(ifelse(stats::runif(n) < 0.15, round(stats::runif(n, 1, 10)), 0))
-D$total_unpaid_hours_raw <- D$housework_hours + D$care_own_children_hours + D$care_other_hours
+D$errands_hours <- as.numeric(pmax(0, round(rnorm(n, ifelse(fem, 5, 3), 2))))
+D$outdoor_tasks_hours <- as.numeric(pmax(0, round(rnorm(n, ifelse(fem, 2, 4), 2))))
+D$total_unpaid_hours_raw <- D$errands_hours + D$housework_hours + D$outdoor_tasks_hours +
+  D$care_own_children_hours + D$care_other_hours
 D$total_unpaid_hours <- clamp(D$total_unpaid_hours_raw, 0, 168)
-D$total_unpaid_hours_capped <- as.integer(!is.na(D$total_unpaid_hours_raw) &
-                                            D$total_unpaid_hours_raw > 168)
+D$total_unpaid_hours_capped <- as.integer(D$total_unpaid_hours_raw > 168)
 wm <- D$wave %in% WEALTH_MODULE_WAVES
 D$hh_super_balance <- ifelse(wm, round(stats::rlnorm(n, log(120000), 1)), NA_real_)
 D$hh_net_worth_pos <- ifelse(wm, round(stats::rlnorm(n, log(450000), 1)), NA_real_)
@@ -1044,15 +1047,15 @@ D$educ_female <- D$educ_years * D$female
 D$educ_mother <- D$educ_years * D$is_mother
 D$educ_treatment <- D$educ_years * D$treatment
 D$educ_precarious <- D$educ_years * (D$precarious_score >= 2)
-D$educ_ever_mother <- D$educ_years * dplyr::coalesce(D$ever_mother, 0L)
-D$educ_ever_father <- D$educ_years * dplyr::coalesce(D$ever_father, 0L)
-D$period <- dplyr::case_when(D$year %in% 2015:2019 ~ "Pre_COVID",
+D$educ_ever_mother <- D$educ_years * ifelse(fem, D$ever_mother, 0L)
+D$educ_ever_father <- D$educ_years * ifelse(fem, 0L, D$ever_father)
+D$period <- dplyr::case_when(D$year %in% 2012:2019 ~ "Pre_COVID",
                              D$year %in% 2020:2021 ~ "COVID",
                              D$year %in% 2022:2024 ~ "Post_COVID")
 D$female <- as.numeric(D$female)
 
 # ── 19. FINAL SELECT, IN THE LOADER'S ORDER ──────────────────────────────────
-# The 415 columns of 01_build_panel.R v21.53, in the order of its final
+# The 412 columns of 01_build_panel.R v21.56, in the order of its final
 # select(). The generator stops if any of them is missing.
 col_order <- c(
   "person_id", "xwaveid", "wave", "year", "age", "age_sq", "female",
@@ -1121,7 +1124,8 @@ col_order <- c(
   "care_intensity", "hours_lshrcar", "hours_lshrchd",
   "care_own_children_hours", "care_other_hours", "total_unpaid_hours",
   "total_unpaid_hours_raw", "total_unpaid_hours_capped", "commute_hours",
-  "volunteer_hours", "hh_super_balance", "hh_net_worth", "hh_net_worth_pos",
+  "volunteer_hours", "errands_hours", "outdoor_tasks_hours",
+  "hh_super_balance", "hh_net_worth", "hh_net_worth_pos",
   "hh_net_worth_neg", "in_wealth_module", "wealth_module_wave",
   "has_nonresident_children_under18", "has_any_nonresident_children",
   "total_children_ever_had", "num_own_resident_children",
@@ -1165,7 +1169,7 @@ col_order <- c(
   "occstat_origin_jobchange", "ppl_in_wages", "ppl_in_fy_income",
   "ppl_entitled_mat", "ppl_entitled_pat", "ppl_received_cur",
   "ppl_received_fy", "ppl_amount_cur", "ppl_weeks_cur", "ppl_amount_fy",
-  "ppl_weeks_fy", "ppl_howanswered_fy", "ppl_howanswered_cur",
+  "ppl_weeks_fy", "ppl_howanswered_fy",
   "weekly_earnings_inc_ss", "salary_sacrificed_weekly", "wage_imputed",
   "wage_ss_imputed", "fy_wage_imputed", "noncash_benefits_weekly",
   "noncash_benefits_weekly_preimp", "noncash_imputed",
@@ -1176,8 +1180,7 @@ col_order <- c(
   "noncash_any_value_z", "weekly_compensation", "real_weekly_compensation",
   "real_noncash_benefits_weekly", "hourly_compensation_clean",
   "real_hourly_compensation", "ln_hourly_compensation_real",
-  "employer_childcare_weekly", "employer_childcare", "ppl_in_wages_imp",
-  "ppl_in_wages_impflag", "ppl_in_fy_imp", "ppl_in_fy_impflag",
+  "employer_childcare_weekly", "employer_childcare",
   "interview_date", "interview_year", "interview_month", "interview_doy",
   "ref_window_start", "paid_nonannual_leave_days", "other_parent_employment",
   "living_with_partner_last", "household_id", "partner_id",
@@ -1204,14 +1207,21 @@ education_order <- c(
 education_pathway_order <- c(
   "Primary_Incomplete", "Primary_Complete", "Year_7", "Year_8", "Year_9",
   "Below_Year_10", "Year_10", "Year_11", "Year_12",
-  "Certificate_II", "Cert_III_Trade", "Cert_III_Technical", "Cert_III_Nursing",
-  "Certificate_III", "Cert_IV_Trade", "Cert_IV_Technical", "Certificate_IV",
-  "Diploma_Trade", "Diploma_Teaching", "Diploma_Nursing", "Diploma",
-  "Advanced_Diploma", "AdvDiploma_Trade",
-  "Bachelor_General", "Bachelor_Honours_General", "Bachelor_Nursing",
-  "Bachelor_Teaching", "GradDipCert_General", "GradDipCert_Nursing",
-  "GradDipCert_Teaching", "Masters_General", "Masters_Teaching",
-  "Doctorate_General", "Doctorate_Teaching", "Registered_Nurse")
+  "Certificate_I", "Certificate_II",
+  "Cert_III_Trade", "Cert_III_Technical", "Cert_III_Nursing", "Certificate_III",
+  "Cert_IV_Trade", "Cert_IV_Technical", "Cert_IV_Nursing", "Certificate_IV",
+  "Primary_Teaching_Cert", "Registered_Nurse",
+  "Diploma_Trade", "Diploma_Technical", "Diploma_Business",
+  "Diploma_Teaching", "Diploma_Nursing", "Diploma",
+  "Secondary_Teaching_Cert", "AdvDiploma_Trade", "AdvDiploma_Technical",
+  "AdvDiploma_Teaching", "AdvDiploma_Nursing", "Advanced_Diploma",
+  "Bachelor_General", "Bachelor_Business", "Bachelor_Nursing", "Bachelor_Teaching",
+  "Bachelor_Honours_General", "Bachelor_Honours_Business",
+  "Bachelor_Honours_Nursing", "Bachelor_Honours_Teaching",
+  "GradDipCert_General", "GradDipCert_Business",
+  "GradDipCert_Nursing", "GradDipCert_Teaching",
+  "Masters_General", "Masters_Business", "Masters_Nursing", "Masters_Teaching",
+  "Doctorate_General", "Doctorate_Business", "Doctorate_Nursing", "Doctorate_Teaching")
 stopifnot(all(unique(analysis_sample$education_level) %in% education_order),
           all(unique(analysis_sample$education_pathway) %in% education_pathway_order))
 analysis_sample$education_level <- factor(analysis_sample$education_level,
@@ -1302,7 +1312,7 @@ attr(analysis_sample, "compensation_cols") <- list(
   base_note = paste("weekly_earnings and weekly_earnings_inc_ss are ALL JOBS;",
                     "noncash_benefits_weekly is the MAIN JOB; business income",
                     "is ANNUAL and is not in weekly_compensation."),
-  note = "Synthetic panel: same structure as the v21.53 attribute.")
+  note = "Synthetic panel: same structure as the v21.56 attribute.")
 attr(analysis_sample, "build_tag")    <- BUILD_TAG
 attr(analysis_sample, "restrictions") <- RESTRICTIONS
 attr(analysis_sample, "entrant_only_cols") <- c(

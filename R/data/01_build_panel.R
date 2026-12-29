@@ -1,6 +1,6 @@
 # =====================================================================
 # 01_build_panel.R builds the analysis panel from HILDA General Release 24, Waves 12
-# to 24: one row per person and wave, ages 20 to 55, 415 columns. The paper uses
+# to 24: one row per person and wave, ages 20 to 55, 412 columns. The paper uses
 # about ninety of them, mostly on training, work and births. The loader was written
 # for a wider set of questions, and its other columns do no harm.
 #
@@ -60,7 +60,7 @@ assign(".LD_RUNNING", TRUE, envir = globalenv())
 
 # ---- build tag ----
 # Read by every warning and stop in this file.
-BUILD_TAG <- "v21.53"
+BUILD_TAG <- "v21.56"
 
 # DROP THE WAVE-PREFIXED SOURCE COLUMNS AT THE END OF EACH WAVE.
 DROP_WAVE_PREFIXED_RAWS <- TRUE
@@ -234,13 +234,13 @@ safe_date <- function(data, varname) {
   as.integer(format(d, fmt))
 }
 
-# One line that reports how hhhqivw is stored.
+# One line that reports how hhidate is stored.
 .report_date_type <- local({
   .done <- FALSE
   function(data, varname) {
     if (.done || is.null(varname) || !varname %in% names(data)) return(invisible())
     x <- data[[varname]]
-    cat(sprintf(paste("  hhhqivw storage: class=%s typeof=%s; first",
+    cat(sprintf(paste("  hhidate storage: class=%s typeof=%s; first",
                       "non-missing value: %s\n"),
                 paste(class(x), collapse = "/"), typeof(x),
                 { nn <- x[!is.na(x)]
@@ -290,7 +290,8 @@ V17_CONFIRMED_STEMS <- c(
   "jttrcst", "jttrdsg", "jttrisc", "jttrpfj",# training cost and aims
   "jttrdk", "jttrrf",                        # aims: don't know, refused
   "jttrwrk",                                 # E6, the gate of the module
-  "jbmo62", "jbmo6s"                         # 2-digit ANZSCO, AUSEI06 status
+  "jbmo62", "jbmo6s",                        # 2-digit ANZSCO, AUSEI06 status
+  "lshrerr", "lshrod", "rcstepg"             # errands, outdoor tasks, step children
 )
 
 # --- Candidate sets: mnemonic UNVERIFIED against this release --------
@@ -332,10 +333,11 @@ TRAINING_GATE_POSITION_BREAK_WAVE <- 20L
 OCC_ORIGIN_BREAK_WAVE <- 20L
 
 FIRM_SIZE_BREAK_WAVE <- 22L
-# Two separate questions. The two code frames agree, but the coverage of the item
-# breaks at the wave, and no recode can repair that.
+# Two separate questions. The two code frames agree. The coverage need not: up to
+# wave 21 HILDA asked jbmemsz only where the employer has several workplaces, and
+# the size of the other firms comes from the size of their one workplace.
 FIRM_SIZE_FRAMES_VERIFIED     <- TRUE    # from the value labels
-FIRM_SIZE_COVERAGE_COMPARABLE <- FALSE   # ~60% classified before, ~96% after
+FIRM_SIZE_COVERAGE_COMPARABLE <- FALSE   # TRUE only if the shares agree at waves 21 and 22
 FIRM_SIZE_VERIFIED <- FIRM_SIZE_FRAMES_VERIFIED && FIRM_SIZE_COVERAGE_COMPARABLE
 # Warn if the small-firm share moves by more than this across the break.
 FIRM_SIZE_SHARE_TOL  <- 0.05
@@ -422,19 +424,12 @@ KNOWN_WAVE_SHAPES <- list(
 WAVE_HOLE_PRINT_N <- 40L
 
 # --- Columns that are EMPTY BY CONSTRUCTION ------------------
-# An all-NA column is normally a missing variable. These are the exceptions:
-# firm_size_comparable is empty on purpose, because the wave-22 coverage break
-# cannot be recoded away, and counting it as a surprise in the degenerate
-# warning dilutes the ones that are. has_business_any is on the list because
-# ASCED has no business field in the edqo* battery, so the column is empty
-# because the CATEGORY does not exist, which is a different thing from a
-# mnemonic that failed to resolve and should not be reported as one.
-# firm_size_comparable is filled after this sweep runs.
-EXPECTED_EMPTY_COLS <- c(
-  # bncpplh is absent from this release, so its derived column
-  # cannot be anything but empty. Exempted so the sweep's warning counts
-  # only columns whose emptiness is a surprise.
-  "ppl_howanswered_cur", "firm_size_comparable", "has_business_any")
+# An all-NA column is normally a missing variable. Two columns are exceptions.
+# firm_size_comparable is filled after this sweep runs. has_business_any is
+# empty because ASCED has no business field in the edqo* battery: the CATEGORY
+# does not exist, which is a different thing from a mnemonic that failed to
+# resolve and should not be reported as one.
+EXPECTED_EMPTY_COLS <- c("firm_size_comparable", "has_business_any")
 # The non-cash items are not on the list, so the sweep reports one that is empty.
 
 # --- Degenerate-column audit -----------------------------------
@@ -609,7 +604,7 @@ get_wave_vars <- function(wave_letter) {
     ccactci = paste0(wave_letter, "ccactci"),   # annual childcare cost
     
     # ---- Broader income aggregates ----
-    bnfip   = paste0(wave_letter, "bnfip"),   # FY Australian public transfers
+    bnfapti = paste0(wave_letter, "bnfapti"), # FY Australian public transfers, imputed
     # THE p/n PAIR RULE: the positive and negative halves are read together, as
     # for business income.
     tifditn = paste0(wave_letter, "tifditn"),
@@ -741,6 +736,8 @@ get_wave_vars <- function(wave_letter) {
     jbmmply = paste0(wave_letter, "jbmmply"),
     jbmemsz = paste0(wave_letter, "jbmemsz"),
     jbmems2 = paste0(wave_letter, "jbmems2"),
+    jbmmwp  = paste0(wave_letter, "jbmmwp"),     # 2 = employer has one workplace (to wave 21)
+    jbmwps  = paste0(wave_letter, "jbmwps"),     # people at the workplace (waves 5 to 21)
     jbptrea = paste0(wave_letter, "jbptrea"),
     
     # Occupation and Industry
@@ -785,6 +782,7 @@ get_wave_vars <- function(wave_letter) {
     tcn25   = paste0(wave_letter, "tcn25"),      # Same, aged 25+
     
     # Step/foster/grandchildren
+    rcstepg = paste0(wave_letter, "rcstepg"),    # responsible for a resident step/foster/grandchild
     rcstepn = paste0(wave_letter, "rcstepn"),    # N resident step/foster/grandchildren, no parent in HH
     
     # Child ages (for computing age at first birth)
@@ -891,11 +889,7 @@ get_wave_vars <- function(wave_letter) {
     # ---- paid parental leave (PPL) inside the pay measures ----
     wscplre  = paste0(wave_letter, "wscplre"),   # F30d PPL inside current wages
     wsfplre  = paste0(wave_letter, "wsfplre"),   # F61e PPL inside FY income
-    # Post-imputed versions, per Table 4.24 of the Release 24 manual.
-    wscplrei = paste0(wave_letter, "wscplrei"),  # post-imputed
-    wscplref = paste0(wave_letter, "wscplref"),  # imputation flag
-    wsfplrei = paste0(wave_letter, "wsfplrei"),
-    wsfplref = paste0(wave_letter, "wsfplref"),
+    # The release has no imputed version of either item.
     # Entitlement to paid parental leave, and its receipt.
     jowppml  = paste0(wave_letter, "jowppml"),   # SCQ:D3a paid maternity entitlement
     jowpppl  = paste0(wave_letter, "jowpppl"),   # SCQ:D3b paid paternity entitlement
@@ -908,8 +902,8 @@ get_wave_vars <- function(wave_letter) {
     bnfpplh  = paste0(wave_letter, "bnfpplh"),   # F61cd how answered, FY
     # THE INTERVIEW DATE, and it does more than date a birth. Every
     # reference-period item in this panel is anchored on it.
-    hhhqivw  = paste0(wave_letter, "hhhqivw"),   # HQ date of interview
-    bncpplh  = paste0(wave_letter, "bncpplh"),   # how answered, current
+    hhidate  = paste0(wave_letter, "hhidate"),   # PQ date of interview, the person's own
+    hhhqivw  = paste0(wave_letter, "hhhqivw"),   # HQ date of interview, the household's
     bnfpplw  = paste0(wave_letter, "bnfpplw"),   # F61b weeks received
     # alop IS NOT PARENTAL LEAVE.
     alop     = paste0(wave_letter, "alop"),      # DV: days of ALL paid
@@ -921,34 +915,20 @@ get_wave_vars <- function(wave_letter) {
     pjoo62   = paste0(wave_letter, "pjoo62"),    # CPQ:C52 prev job if job changed
     pjoo6s   = paste0(wave_letter, "pjoo6s"),    # ... AUSEI06 status. Eight waves.
     
-    # ---- CANDIDATES: time use beyond housework, and wealth -------
-    # Mnemonics NOT verified against this release. Mapped so the
-    # presence report resolves them; derived columns take the first
-    # candidate that lands. Narrow these after reading the report.
-    lshrcod  = paste0(wave_letter, "lshrcod"),
-    lshrpc   = paste0(wave_letter, "lshrpc"),
-    lshrcar  = paste0(wave_letter, "lshrcar"),
-    lshrchd  = paste0(wave_letter, "lshrchd"),
-    lshrcare = paste0(wave_letter, "lshrcare"),
-    lshrcnr  = paste0(wave_letter, "lshrcnr"),
-    lshrelc  = paste0(wave_letter, "lshrelc"),
-    lshrodj  = paste0(wave_letter, "lshrodj"),
-    lshrgdn  = paste0(wave_letter, "lshrgdn"),
-    lshrcom  = paste0(wave_letter, "lshrcom"),
-    lshrvol  = paste0(wave_letter, "lshrvol"),
+    # ---- time use beyond housework, and wealth -------------------
+    lshrcar  = paste0(wave_letter, "lshrcar"),   # hours: caring for disabled spouse/relative
+    lshrchd  = paste0(wave_letter, "lshrchd"),   # hours: playing with your children
+    lshrcom  = paste0(wave_letter, "lshrcom"),   # hours: travelling to and from work
+    lshrvol  = paste0(wave_letter, "lshrvol"),   # hours: volunteer or charity work
     # Wealth module runs every four waves: 14, 18 and 22 inside 12-24.
-    pwsupei  = paste0(wave_letter, "pwsupei"),
     hwsupei  = paste0(wave_letter, "hwsupei"),
-    pwsuppi  = paste0(wave_letter, "pwsuppi"),
-    hwsuppi  = paste0(wave_letter, "hwsuppi"),
     hwnwip   = paste0(wave_letter, "hwnwip"),
     hwnwin   = paste0(wave_letter, "hwnwin"),
-    hwtwi    = paste0(wave_letter, "hwtwi"),
-    hwdebi   = paste0(wave_letter, "hwdebi"),
-    hwtdti   = paste0(wave_letter, "hwtdti"),
     
     # Housework and care
     lshrhw = paste0(wave_letter, "lshrhw"),
+    lshrerr = paste0(wave_letter, "lshrerr"),    # hours per week, household errands
+    lshrod  = paste0(wave_letter, "lshrod"),     # hours per week, outdoor tasks
     
     # ---- Social capital / networking ----
     lsclub  = paste0(wave_letter, "lsclub"),     # Active member of sporting/community/professional org (1=Yes)
@@ -1039,8 +1019,15 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
   needed_cols <- unique(c("xwaveid", unlist(v)))
   needed_cols <- needed_cols[!is.na(needed_cols)]
   raw <- haven::read_dta(file_path, col_select = dplyr::any_of(needed_cols))
-  # Report once how hhhqivw is stored.
-  .report_date_type(raw, v$hhhqivw)
+  # Report once how hhidate is stored.
+  .report_date_type(raw, v$hhidate)
+  # How far the date of the household questionnaire is from the person's own interview.
+  .gap <- abs(as.numeric(safe_date(raw, v$hhidate) - safe_date(raw, v$hhhqivw)))
+  if (any(!is.na(.gap)))
+    cat(sprintf(paste("  Interview dates: the household's differs from the person's",
+                      "for %.1f%%, by more than 30 days for %.1f%%\n"),
+                100 * mean(.gap > 0, na.rm = TRUE), 100 * mean(.gap > 30, na.rm = TRUE)))
+  rm(.gap)
   cat("  Loaded:", format(nrow(raw), big.mark = ","), "observations,",
       ncol(raw), "of", length(needed_cols), "mapped columns\n")
   
@@ -1264,7 +1251,7 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       ),
       
       # ---- other income aggregates ----
-      fy_benefits          = safe_numeric_zero(., v$bnfip),
+      fy_benefits          = safe_numeric_zero(., v$bnfapti),
       # THE THREE INCOME AGGREGATES DISAGREE ON THREE THINGS, and the column
       # names hide all three.
       .fy_disp_p = safe_numeric_zero(., v$tifditp),
@@ -1789,10 +1776,6 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       has_trade_any     = flag_any_set(edqota_raw),
       has_technical_any = flag_any_set(edqotc_raw),
       
-      # The number of qualifications.
-      qual_count = rowSums(across(c(starts_with("edqro"), starts_with("edqo")) & 
-                                    ends_with("_raw"), ~ .x == 1), na.rm = TRUE),
-      
       # Create detailed education pathway
       education_pathway = case_when(
         # === DOCTORATE PATHWAYS ===
@@ -2005,13 +1988,8 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       # ---- do the components add up? ----
       # The three components should exhaust the denominator: ehtjb + ehtuj + ehto is
       # about ehtse, and history_residual is the time left over.
-      history_components = ifelse(
-        is.na(actual_experience) & is.na(years_unemployed) &
-          is.na(years_not_in_lf),
-        NA_real_,
-        coalesce(actual_experience, 0) + coalesce(years_unemployed, 0) +
-          coalesce(years_not_in_lf, 0)
-      ),
+      # Missing when one of the three is missing, so that it does not count as 0.
+      history_components = actual_experience + years_unemployed + years_not_in_lf,
       history_residual = ifelse(
         is.na(history_components) | is.na(years_since_education), NA_real_,
         years_since_education - history_components
@@ -2185,6 +2163,15 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
         wave_num <= 21 & firm_size_raw == 1 ~ "Small",
         wave_num <= 21 & firm_size_raw %in% 2:3 ~ "Medium",
         wave_num <= 21 & firm_size_raw %in% 4:7 ~ "Large",
+        # An employer with one workplace (jbmmwp code 2) has the size of the
+        # workplace. Code 10 of jbmwps is "don't know, but fewer than 20". Code 11,
+        # "don't know, but 20 or more", fits no single category.
+        wave_num <= 21 & safe_numeric(., v$jbmmwp) == 2 &
+          safe_numeric(., v$jbmwps) %in% c(1:4, 10) ~ "Small",
+        wave_num <= 21 & safe_numeric(., v$jbmmwp) == 2 &
+          safe_numeric(., v$jbmwps) %in% 5:8 ~ "Medium",
+        wave_num <= 21 & safe_numeric(., v$jbmmwp) == 2 &
+          safe_numeric(., v$jbmwps) == 9 ~ "Large",
         
         # New waves >=22
         wave_num >= 22 & firm_size_raw %in% 1:4 ~ "Small",
@@ -2379,8 +2366,11 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       own_nonres_children_15to24 = safe_numeric_zero(., v$tcn1524),
       own_nonres_children_25plus = safe_numeric_zero(., v$tcn25),
       
-      # Step/foster/grandchildren with no parent in HH. Code 97 is "None".
+      # Step/foster/grandchildren with no parent in HH. Only people who are
+      # responsible for such a child get the question; the others have code 2 in
+      # rcstepg. Code 97 of rcstepn is "None".
       num_step_foster_grand = case_when(
+        safe_numeric_zero(., v$rcstepg) == 2 ~ 0,
         safe_numeric_zero(., v$rcstepn) == 97 ~ 0,
         TRUE ~ safe_numeric_zero(., v$rcstepn)),
       
@@ -2679,15 +2669,6 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       # it has run, do not read these as 0/1.
       ppl_in_wages_raw     = safe_numeric(., v$wscplre),
       ppl_in_fy_income_raw = safe_numeric(., v$wsfplre),
-      # the post-imputed pair and their flags. NOT coalesced onto
-      # the pre-imputed ones: a design that wants self-reports only should
-      # be able to have them, and one that wants coverage should be able
-      # to see how much of it is imputed. Both are on the panel and the
-      # choice is the caller's.
-      ppl_in_wages_imp     = safe_numeric(., v$wscplrei),
-      ppl_in_wages_impflag = safe_numeric(., v$wscplref),
-      ppl_in_fy_imp        = safe_numeric(., v$wsfplrei),
-      ppl_in_fy_impflag    = safe_numeric(., v$wsfplref),
       
       # ---- LEAVE AGAINST SEPARATION ----------------------
       # Entitlement and receipt arrive as _raw for the same reason. The
@@ -2703,15 +2684,14 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       # The interview date and its parts. ref_window_start is the anchor for every "past 12 months" item,
       # including the training gate; an event is inside that item's
       # reference period iff it falls between it and the interview.
-      interview_date  = safe_date(., v$hhhqivw),
-      interview_year  = .date_part(safe_date(., v$hhhqivw), "%Y"),
-      interview_month = .date_part(safe_date(., v$hhhqivw), "%m"),
-      interview_doy   = .date_part(safe_date(., v$hhhqivw), "%j"),
-      ref_window_start = safe_date(., v$hhhqivw) - 365,
+      # The date is the person's own, not that of the household questionnaire.
+      interview_date  = safe_date(., v$hhidate),
+      interview_year  = .date_part(safe_date(., v$hhidate), "%Y"),
+      interview_month = .date_part(safe_date(., v$hhidate), "%m"),
+      interview_doy   = .date_part(safe_date(., v$hhidate), "%j"),
+      ref_window_start = safe_date(., v$hhidate) - 365,
       ppl_howanswered_fy   = safe_numeric(., v$bnfpplh),
-      # bncpplh does NOT resolve in this release, so this column is all-NA and
-      # the current-payment receipt item bncppl has no how-answered companion.
-      ppl_howanswered_cur  = safe_numeric(., v$bncpplh),
+      # The current-payment receipt item bncppl has no how-answered companion.
       ppl_weeks_fy         = safe_numeric(., v$bnfpplw),
       # Every kind of paid leave but annual leave, so not family leave alone.
       paid_nonannual_leave_days = safe_numeric(., v$alop),
@@ -2800,7 +2780,8 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
       # 6L. CARE AND FLEXIBILITY
       # -----------------------------------------------------------
       
-      # Care intensity (housework hours)
+      # Housework hours, at most 100. Despite its name, care_intensity does not
+      # measure care: see care_own_children_hours and care_other_hours.
       housework_hours = safe_numeric_zero(., v$lshrhw),
       care_intensity = case_when(
         is.na(housework_hours) ~ NA_real_,
@@ -2819,6 +2800,8 @@ process_wave_complete <- function(wave_num, data_dir, wpi_data) {
                                            label = "commute"),
       volunteer_hours = pick_first_numeric(., v, VOLUNTEER_STEMS,
                                            label = "volunteer"),
+      errands_hours       = safe_numeric_zero(., v$lshrerr),
+      outdoor_tasks_hours = safe_numeric_zero(., v$lshrod),
       
       # Wealth module: waves 2, 6, 10, 14, 18, 22. Inside 12-24 that is
       # waves 14, 18 and 22, so three observations per person. Net
@@ -3103,7 +3086,7 @@ process_all_waves <- function(data_dir, wpi_data) {
   # ------------------------------------------------------------------
   # CHECKPOINT VERSION: bump this string whenever the wave processing logic
   # changes (variable construction, recoding, new variables).
-  CHECKPOINT_TAG <- "v21_53"
+  CHECKPOINT_TAG <- "v21_56"
   # Content-determining inputs. get_wave_vars() is called for a fixed
   # wave letter purely to enumerate the map deterministically; the
   # NAMES and the mnemonic SUFFIXES are what matter, not the letter.
@@ -3325,8 +3308,8 @@ process_all_waves <- function(data_dir, wpi_data) {
               format(sum(.hh_only), big.mark = ","),
               format(length(unique(combined_data$person_id[.hh_only])),
                      big.mark = ",")))
-  cat(sprintf(paste0("  Unknown from own children: %s person-waves. The cummax ",
-                     "below reads\n  them as 0.\n"),
+  cat(sprintf(paste0("  Unknown from own children: %s person-waves. They stay ",
+                     "missing\n  until a wave reports a child.\n"),
               format(sum(is.na(.ep_new)), big.mark = ",")))
 
   # ever_parent_ref is made absorbing exactly as the cummax below does it.
@@ -3563,11 +3546,16 @@ process_all_waves <- function(data_dir, wpi_data) {
   combined_data <- combined_data[order(combined_data$person_id, combined_data$wave), ]
   
   # Base R cummax via ave() — no tibble copies, minimal memory
+  # A wave without an answer on children stays unknown, unless an earlier wave
+  # reported a child.
+  .ep_unknown <- is.na(combined_data$ever_parent)
   combined_data$ever_parent <- as.integer(ave(
     as.numeric(coalesce(combined_data$ever_parent, 0L)),
     combined_data$person_id,
     FUN = cummax
   ))
+  combined_data$ever_parent[.ep_unknown & combined_data$ever_parent == 0L] <- NA_integer_
+  rm(.ep_unknown)
   gc()
   
   n_after <- sum(combined_data$ever_parent == 1, na.rm = TRUE)
@@ -3613,7 +3601,11 @@ process_all_waves <- function(data_dir, wpi_data) {
                   .tche, na.rm = TRUE)
   combined_data$ever_parent_life <- as.integer(ave(
     .ep_any, combined_data$person_id, FUN = function(x) max(x, na.rm = TRUE)))
-  rm(.ep_any, .tche)
+  # Unknown for a person whose status is unknown in every wave.
+  .ep_known <- ave(as.numeric(!is.na(combined_data$ever_parent)),
+                   combined_data$person_id, FUN = max) == 1
+  combined_data$ever_parent_life[!.ep_known & combined_data$ever_parent_life == 0L] <- NA_integer_
+  rm(.ep_any, .tche, .ep_known)
 
   combined_data$ever_mother_life <-
     ifelse(combined_data$female == 1, combined_data$ever_parent_life, NA_integer_)
@@ -3626,6 +3618,7 @@ process_all_waves <- function(data_dir, wpi_data) {
   combined_data$motherhood_status_life <- with(combined_data, case_when(
     female == 0              ~ NA_character_,
     ever_parent_life == 0    ~ "never_mother",
+    is.na(ever_parent)       ~ NA_character_,
     ever_parent == 0         ~ "pre_mother",
     num_children_under15 > 0 ~ "active_mother",
     TRUE                     ~ "post_mother"
@@ -3634,6 +3627,7 @@ process_all_waves <- function(data_dir, wpi_data) {
   combined_data$fatherhood_status_life <- with(combined_data, case_when(
     female == 1              ~ NA_character_,
     ever_parent_life == 0    ~ "never_father",
+    is.na(ever_parent)       ~ NA_character_,
     ever_parent == 0         ~ "pre_father",
     num_children_under15 > 0 ~ "active_father",
     TRUE                     ~ "post_father"
@@ -4203,24 +4197,25 @@ process_all_waves <- function(data_dir, wpi_data) {
     if (length(.oth_col)) combined_data[[.oth_col[1]]] else NA_real_
   
   # ---- 3. Total unpaid hours: scoped and clamped ------------------
-  # Housework plus the two mapped time-use items. Commute and
-  # volunteering are excluded deliberately: neither is household
-  # production. Components are clamped to the week.
+  # The five activities of the HILDA Statistical Report 2024, Box 2.4: errands,
+  # housework, outdoor tasks, care of own children, and care of a disabled or
+  # elderly relative. Commute and volunteering are excluded deliberately:
+  # neither is household production. Components are clamped to the week.
   cat("\n--- total unpaid hours ---\n")
   # Clamp each component, and the sum, to the 168-hour week.
   .clamp <- function(x) ifelse(is.na(x), NA_real_, pmin(pmax(x, 0), 168))
-  .cmp <- cbind(.clamp(combined_data$housework_hours),
+  .cmp <- cbind(.clamp(combined_data$errands_hours),
+                .clamp(combined_data$housework_hours),
+                .clamp(combined_data$outdoor_tasks_hours),
                 .clamp(combined_data$care_own_children_hours),
                 .clamp(combined_data$care_other_hours))
   # The total needs all of its parts, so that a missing part does not count as zero.
-  .cmp  <- .cmp[, colSums(!is.na(.cmp)) > 0, drop = FALSE]
-  .allc <- ncol(.cmp) > 0 & rowSums(is.na(.cmp)) == 0
+  .allc <- rowSums(is.na(.cmp)) == 0
   .raw_total <- ifelse(.allc, rowSums(.cmp), NA_real_)
   combined_data$total_unpaid_hours_raw    <- .raw_total
-  combined_data$total_unpaid_hours_capped <-
-    as.integer(!is.na(.raw_total) & .raw_total > 168)
+  combined_data$total_unpaid_hours_capped <- as.integer(.raw_total > 168)
   combined_data$total_unpaid_hours <- .clamp(.raw_total)
-  cat(sprintf("  components: housework%s%s\n",
+  cat(sprintf("  components: errands, housework, outdoor tasks%s%s\n",
               if (!is.na(care_child_col)) ", own-child care" else "",
               if (length(.oth_col)) ", other care" else ""))
   if (any(.allc)) {
@@ -4272,6 +4267,37 @@ process_all_waves <- function(data_dir, wpi_data) {
     cat("  positive/negative split and the difference is the wrong object.\n")
   }
   
+  # ---- 4b. The other totals ---------------------------------------
+  # total_unpaid_hours and history_components are missing when one of their parts
+  # is missing. The other totals below would count a missing part as 0. In
+  # Release 24 their parts are always missing together, so every count is 0.
+  .parts <- list(
+    noncash_total_weekly   = c("noncash_benefits_weekly", "noncash_other_jobs_weekly"),
+    weekly_compensation    = c("weekly_earnings_inc_ss", "noncash_total_weekly"),
+    fy_earnings_total      = c("annual_income", "fy_business_income"),
+    nonemployment_years    = c("years_unemployed", "years_not_in_lf"),
+    history_components     = c("actual_experience", "years_unemployed", "years_not_in_lf"),
+    hh_net_worth           = c("hh_net_worth_pos", "hh_net_worth_neg"),
+    total_own_children     = c("num_own_resident_children", "num_own_nonresident_children"),
+    num_children_under15   = c("num_children_0to4", "num_children_5to9", "num_children_10to14"),
+    num_dependent_children = c("num_children_0to4", "num_children_5to9",
+                               "num_children_10to14", "num_children_15to24"))
+  .hidden <- do.call(rbind, lapply(names(.parts), function(.nm) {
+    .p <- .parts[[.nm]]
+    if (!all(c(.nm, .p) %in% names(combined_data)))
+      return(data.frame(total = .nm, known = NA_integer_, part_missing = NA_integer_))
+    .k <- !is.na(combined_data[[.nm]])
+    .g <- Reduce(`|`, lapply(.p, function(.c) is.na(combined_data[[.c]])))
+    data.frame(total = .nm, known = sum(.k), part_missing = sum(.k & .g))
+  }))
+  cat("\n--- totals in which a missing part counts as 0 (person-waves) ---\n")
+  print(.hidden, row.names = FALSE)
+  if (any(.hidden$part_missing > 0, na.rm = TRUE))
+    cat("  *** A total with a count above 0 hides a missing part. Make it missing\n",
+        "  there, as history_components is.\n", sep = "") else
+    cat("  None: no total hides a missing part.\n")
+  rm(.parts, .hidden)
+
   # ---- 5. nlreapm: which code is the maternity reason -------------
   cat("\n--- nlreapm coding ---\n")
   combined_data$nlf_reason_maternity <- NA_integer_
@@ -4360,7 +4386,7 @@ process_all_waves <- function(data_dir, wpi_data) {
     mutate(
       # Period indicators
       period = case_when(
-        year %in% 2015:2019 ~ "Pre_COVID",
+        year %in% 2012:2019 ~ "Pre_COVID",
         year %in% 2020:2021 ~ "COVID",
         year %in% 2022:2024 ~ "Post_COVID"
       ),
@@ -4371,9 +4397,10 @@ process_all_waves <- function(data_dir, wpi_data) {
       educ_treatment = educ_years * treatment,
       educ_precarious = educ_years * (precarious_score >= 2),
       
-      # Interaction terms with absorbing motherhood
-      educ_ever_mother = educ_years * coalesce(ever_mother, 0L),
-      educ_ever_father = educ_years * coalesce(ever_father, 0L),
+      # Interaction terms with absorbing motherhood: 0 for the other sex, and
+      # missing where the status is unknown.
+      educ_ever_mother = educ_years * ifelse(female == 1, ever_mother, 0L),
+      educ_ever_father = educ_years * ifelse(female == 0, ever_father, 0L),
       
       # Centered education
       educ_centered = educ_years - mean(educ_years, na.rm = TRUE),
@@ -5079,7 +5106,7 @@ if ("interview_date" %in% names(panel_full)) {
       .groups   = "drop")
   .cov <- sum(!is.na(panel_full$interview_date))
   if (!nrow(.fw) || .cov == 0) {
-    cat("  *** NO DATES PARSED. hhhqivw resolved but safe_date() could not\n")
+    cat("  *** NO DATES PARSED. hhidate resolved but safe_date() could not\n")
     cat("      read it, so every column derived from it is NA. Check its\n")
     cat("      storage type before using any of them.\n")
   } else {
@@ -5745,7 +5772,7 @@ analysis_sample <- panel_full %>%
     hours_lshrcar, hours_lshrchd,
     care_own_children_hours, care_other_hours, total_unpaid_hours,
     total_unpaid_hours_raw, total_unpaid_hours_capped,
-    commute_hours, volunteer_hours,
+    commute_hours, volunteer_hours, errands_hours, outdoor_tasks_hours,
     # hh_super_balance, not super_balance. hwsupei is a household
     # aggregate and supports no individual comparison.
     hh_super_balance, hh_net_worth, hh_net_worth_pos, hh_net_worth_neg,
@@ -5847,7 +5874,7 @@ analysis_sample <- panel_full %>%
     ppl_entitled_mat, ppl_entitled_pat,
     ppl_received_cur, ppl_received_fy,
     ppl_amount_cur, ppl_weeks_cur, ppl_amount_fy, ppl_weeks_fy,
-    ppl_howanswered_fy, ppl_howanswered_cur,
+    ppl_howanswered_fy,
     weekly_earnings_inc_ss, salary_sacrificed_weekly,
     wage_imputed, wage_ss_imputed, fy_wage_imputed,
     # employer non-cash benefits.
@@ -5865,8 +5892,6 @@ analysis_sample <- panel_full %>%
     hourly_compensation_clean, real_hourly_compensation,
     ln_hourly_compensation_real,
     employer_childcare_weekly, employer_childcare,
-    ppl_in_wages_imp, ppl_in_wages_impflag,
-    ppl_in_fy_imp, ppl_in_fy_impflag,
     interview_date, interview_year, interview_month, interview_doy,
     ref_window_start,
     paid_nonannual_leave_days,
@@ -5957,15 +5982,30 @@ analysis_sample$education_level <- factor(
 education_pathway_order <- c(
   "Primary_Incomplete", "Primary_Complete", "Year_7", "Year_8", "Year_9",
   "Below_Year_10", "Year_10", "Year_11", "Year_12",
-  "Certificate_II", "Cert_III_Trade", "Cert_III_Technical", "Cert_III_Nursing", "Certificate_III",
-  "Cert_IV_Trade", "Cert_IV_Technical", "Certificate_IV",
-  "Diploma_Trade", "Diploma_Teaching", "Diploma_Nursing", "Diploma", "Advanced_Diploma", "AdvDiploma_Trade",
-  "Bachelor_General", "Bachelor_Honours_General", "Bachelor_Nursing", "Bachelor_Teaching",
-  "GradDipCert_General", "GradDipCert_Nursing", "GradDipCert_Teaching",
-  "Masters_General", "Masters_Teaching",
-  "Doctorate_General", "Doctorate_Teaching",
-  "Registered_Nurse"
+  "Certificate_I", "Certificate_II",
+  "Cert_III_Trade", "Cert_III_Technical", "Cert_III_Nursing", "Certificate_III",
+  "Cert_IV_Trade", "Cert_IV_Technical", "Cert_IV_Nursing", "Certificate_IV",
+  "Primary_Teaching_Cert", "Registered_Nurse",   # 14 years; the diplomas are 14.5
+  "Diploma_Trade", "Diploma_Technical", "Diploma_Business",
+  "Diploma_Teaching", "Diploma_Nursing", "Diploma",
+  "Secondary_Teaching_Cert", "AdvDiploma_Trade", "AdvDiploma_Technical",
+  "AdvDiploma_Teaching", "AdvDiploma_Nursing", "Advanced_Diploma",
+  "Bachelor_General", "Bachelor_Business", "Bachelor_Nursing", "Bachelor_Teaching",
+  "Bachelor_Honours_General", "Bachelor_Honours_Business",
+  "Bachelor_Honours_Nursing", "Bachelor_Honours_Teaching",
+  "GradDipCert_General", "GradDipCert_Business",
+  "GradDipCert_Nursing", "GradDipCert_Teaching",
+  "Masters_General", "Masters_Business", "Masters_Nursing", "Masters_Teaching",
+  "Doctorate_General", "Doctorate_Business", "Doctorate_Nursing", "Doctorate_Teaching"
 )
+# Every other label must be a level. These two are not: they mean that the
+# education is unknown, so they become missing.
+.path_new <- setdiff(unique(stats::na.omit(as.character(analysis_sample$education_pathway))),
+                     c(education_pathway_order, "No_Education_Data", "Other"))
+if (length(.path_new))
+  stop(BUILD_TAG, ": education_pathway has label(s) without a level: ",
+       paste(.path_new, collapse = ", "), call. = FALSE)
+rm(.path_new)
 
 
 analysis_sample$education_pathway <- factor(

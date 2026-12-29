@@ -40,7 +40,7 @@ source.
 ### 1b. The synthetic panel
 
 The synthetic panel is random data with the schema of the analysis panel that
-`01_build_panel.R` (build v21.53) writes: the same 415 columns, types, factor
+`01_build_panel.R` (build v21.56) writes: the same 412 columns, types, factor
 levels and panel attributes, plus `attr(, "synthetic") = TRUE`. It builds in
 the structure the designs depend on and plants effects of the kind the paper
 studies, so the estimates carry sensible signs; the generator documents both.
@@ -48,7 +48,7 @@ Its numbers change with the seed and the panel size, and must not be reported
 or cited. Every result in the manuscript comes from real mode on HILDA General
 Release 24.
 
-The paper uses about ninety of the 415 columns. The loader was written for a wider set of
+The paper uses about ninety of the 412 columns. The loader was written for a wider set of
 questions about work and family, and its other columns take no part in any estimate.
 
 ---
@@ -291,18 +291,21 @@ from it:
 
 - `identification_checks.R`, whose part H computes the bounds on trends. The second run
   repeated the stage's 34 earlier numbers exactly;
-- the loader, now build v21.53. Seven corrections change 11 of the 415 columns: firm size,
-  housework and unpaid hours, the flexibility indicator, the life event "fired or made
-  redundant", and the number of step, foster and grandchildren. No stage reads any of
-  these columns. On 29 December 2026 the new loader built both panels again, for Waves 12
-  to 24 and for Waves 7 to 24, and the other 404 columns were the same. `RUN_ALL.R`
-  expects the count for firm size from that build;
+- the loader, now build v21.56. Its corrections change 22 of the 415 columns, add the
+  weekly hours of errands and of outdoor tasks, and drop five columns that were always
+  empty. They concern firm size, housework and unpaid hours, the flexibility indicator, the
+  life event "fired or made redundant", the number of step, foster and grandchildren, the
+  date of the interview, public transfers, the total of the work history, and the labels
+  for the highest qualification and for the years before the pandemic. No stage reads any
+  of these columns. On 30 December 2026 the new loader built the panel for Waves 7 to 24
+  again. That panel holds every person-wave of the main one, and the other 388 columns were
+  the same. `RUN_ALL.R` expects the new loader's count for firm size;
 - the values that the checks expect, which now come from these two runs. They are in
   `RUN_ALL.R`, four stages, `check_text_numbers.R` and the two-date package;
 - one word in the note to Table 33, which `05_mechanisms.R` writes;
 - `RUN_FIGURES_PAPER.R`, which also draws the intervals for any workplace training in
   panel (a) of Figure 1;
-- the synthetic panel, which follows build v21.53.
+- the synthetic panel, which follows build v21.56.
 
 Two lines apply in synthetic mode only. `CS_event_study.R` accepts the synthetic panel,
 which is smaller than its floor of 15,000 persons, and `paper_numbers.R` warns instead of
